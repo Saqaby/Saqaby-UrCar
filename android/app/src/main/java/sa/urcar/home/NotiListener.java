@@ -88,7 +88,16 @@ public class NotiListener extends NotificationListenerService {
         navTap = n.contentIntent;
         navPkg = sbn.getPackageName();
     }
+    /**
+     * Android binds this listener by itself when the screen starts (or wakes and the system brings it back), before any
+     * app is opened: the service is started from here too, so the riding dhikr does not wait for the home screen.
+     */
+    @Override public void onCreate() {
+        super.onCreate();
+        try { if (PanelService.live == null) PanelService.start(this); } catch (Exception ignored) { }
+    }
     @Override public void onListenerConnected() {   // a navigation already running when the screen starts
+        try { if (PanelService.live == null) PanelService.start(this); } catch (Exception ignored) { }
         try { for (android.service.notification.StatusBarNotification sbn : getActiveNotifications()) nav(sbn); } catch (Exception ignored) { }
     }
 
