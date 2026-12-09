@@ -125,6 +125,23 @@ final class Listen {
                 p.getString("lib_sname", ""), p.getInt("lib_pos", 0));
     }
 
+    /** The place in the surah and its length, in ms (0 before it is ready). */
+    int position() { try { return mp != null ? mp.getCurrentPosition() : 0; } catch (Exception e) { return 0; } }
+    int duration() { try { return mp != null ? Math.max(0, mp.getDuration()) : 0; } catch (Exception e) { return 0; } }
+    /** To that place (the bar in the library); kept at once, so a stop right after goes on from there. */
+    void seekTo(int ms) {
+        if (mp == null) return;
+        try {
+            int d = duration();
+            if (d <= 0) return;
+            mp.seekTo(Math.max(0, Math.min(ms, d - 1000)));
+            save();
+        } catch (Exception ignored) { }
+        changed.run();
+    }
+    /** Forward or back by that many ms (the ±15 s buttons). */
+    void skip(int ms) { seekTo(position() + ms); }
+
     /** Pause or go on. */
     void toggle() {
         if (mp == null) return;

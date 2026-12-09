@@ -25,7 +25,15 @@ public class LibraryActivity extends Activity {
     private Ui.Theme th;
     private LinearLayout reciters;
     private GridLayout surahs;
-    private TextView now, pause, resume, space;
+    private TextView now, pause, resume, space, posText;
+    private LinearLayout seekRow;
+    private android.widget.SeekBar seek;
+    private boolean dragging;
+    /** «٣:٢٥» or «١:٠٣:٢٥». */
+    private static String time(int ms) {
+        int s = ms / 1000, h = s / 3600, m = (s % 3600) / 60;
+        return Ui.ar(h > 0 ? String.format(java.util.Locale.US, "%d:%02d:%02d", h, m, s % 60) : String.format(java.util.Locale.US, "%d:%02d", m, s % 60));
+    }
     private final TextView[] surahViews = new TextView[114];
     private String keptFor = "";   // the reciter whose downloaded surahs the frames show
     private final boolean[] kept = new boolean[114];
@@ -80,6 +88,36 @@ public class LibraryActivity extends Activity {
         LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, 0, 1);
         bl.topMargin = 16;
         root.addView(body, bl);
+        // the surah playing: back 15 s, the bar to move in it (drag or tap), forward 15 s, and where it is of how long
+        seekRow = new LinearLayout(this);
+        seekRow.setGravity(Gravity.CENTER_VERTICAL);
+        seekRow.setPadding(20, 10, 20, 10);
+        seekRow.setBackground(Ui.box(th.panel, th.line, 14));
+        TextView back = chip("رجوع ١٥ ث", false, () -> { Listen l = listen(); if (l != null) l.skip(-15000); refresh(); });
+        TextView fwd = chip("تقديم ١٥ ث", false, () -> { Listen l = listen(); if (l != null) l.skip(15000); refresh(); });
+        posText = Ui.text(this, 21, Ui.medium(this), th.fg);
+        posText.setTextDirection(View.TEXT_DIRECTION_LTR);
+        seek = new android.widget.SeekBar(this);
+        seek.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);   // filling from the right, as Arabic reads
+        seek.setProgressTintList(android.content.res.ColorStateList.valueOf(th.sand));
+        seek.setThumbTintList(android.content.res.ColorStateList.valueOf(th.sand));
+        seek.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(th.line));
+        seek.setMinimumHeight(56);
+        seek.setPadding(30, 20, 30, 20);
+        seek.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(android.widget.SeekBar b, int p, boolean user) { if (user) posText.setText(time(p) + " / " + time(b.getMax())); }
+            @Override public void onStartTrackingTouch(android.widget.SeekBar b) { dragging = true; }
+            @Override public void onStopTrackingTouch(android.widget.SeekBar b) { dragging = false; Listen l = listen(); if (l != null) l.seekTo(b.getProgress()); refresh(); }
+        });
+        seekRow.addView(back);
+        seekRow.addView(seek, new LinearLayout.LayoutParams(0, -2, 1));
+        seekRow.addView(posText);
+        LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(-2, -2);
+        fl.setMarginStart(14);
+        seekRow.addView(fwd, fl);
+        LinearLayout.LayoutParams srl = new LinearLayout.LayoutParams(-1, -2);
+        srl.topMargin = 12;
+        root.addView(seekRow, srl);
         LinearLayout bottom = new LinearLayout(this);   // go on from the last stop; the room left on the screen
         bottom.setGravity(Gravity.CENTER_VERTICAL);
         resume = Ui.text(this, 24, Ui.medium(this), th.sandInk);
@@ -218,6 +256,14 @@ public class LibraryActivity extends Activity {
         now.setText(on ? "سورة " + l.surah + "، " + l.reciter + (l.paused() ? " (موقوفة)" : "") : "اختر القارئ ثم السورة");
         pause.setText(on && l.paused() ? "تابع" : "إيقاف مؤقت");
         pause.setAlpha(on ? 1f : .4f);
+        int dur = on ? l.duration() : 0;
+        seekRow.setVisibility(on ? View.VISIBLE : View.GONE);
+        if (on && !dragging) {
+            if (seek.getMax() != Math.max(1, dur)) seek.setMax(Math.max(1, dur));
+            seek.setProgress(l.position());
+            seek.setEnabled(dur > 0);
+            posText.setText(dur > 0 ? time(l.position()) + " / " + time(dur) : "يُحمَّل…");
+        }
         String[] last = l == null ? null : l.last();
         resume.setVisibility(last == null ? View.GONE : View.VISIBLE);
         if (last != null) resume.setText("▶  تابع سورة " + last[0] + " بصوت " + last[1] + " من " + last[2]);
