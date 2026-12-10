@@ -228,8 +228,9 @@ final class Panel extends LinearLayout {
             keyIcons[i] = new Ui.Icon(c, icons[i], 0);
             keyLabels[i] = Ui.text(c, px(2.7f), med, 0);
             keyLabels[i].setText(labels[i]);
-            k.addView(keyIcons[i], new LayoutParams(px(6.4f), px(6.4f)));
-            k.addView(keyLabels[i], lp(px(1)));
+            // the sign alone, larger (the owner: the signs are clear without their names); the name for the screen reader
+            k.addView(keyIcons[i], new LayoutParams(px(8), px(8)));
+            k.setContentDescription(labels[i]);
             final Runnable r = runs[i];
             k.setOnClickListener(v -> r.run());
             LayoutParams l = new LayoutParams(0, LayoutParams.MATCH_PARENT, 1);
