@@ -280,7 +280,8 @@ public class LibraryActivity extends Activity {
         Listen l = listen();
         boolean on = l != null && l.on();
         now.setText(on ? (l.episode() ? l.surah : "سورة " + l.surah) + "، " + l.reciter + (l.paused() ? " (موقوفة)" : "") : "اختر القارئ ثم السورة");
-        if (on) {
+        speedBtn.setVisibility(on && l.episode() ? View.VISIBLE : View.GONE);   // the podcasts only: the Quran at one pace
+        if (on && l.episode()) {
             float sp = l.speed();
             String st = (sp == 1f ? "١" : sp == 1.5f ? "١٫٥" : "٢") + "×";
             if (!st.contentEquals(speedBtn.getText())) speedBtn.setText(st);

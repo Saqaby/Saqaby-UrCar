@@ -161,10 +161,10 @@ final class Listen {
         applySpeed();
         changed.run();
     }
-    /** Set on the player only while it plays: on a paused one, Android would start it. */
+    /** Set on the player only while it plays (on a paused one, Android would start it); the Quran always at its own pace. */
     private void applySpeed() {
         try {
-            if (mp != null && mp.isPlaying()) mp.setPlaybackParams(mp.getPlaybackParams().setSpeed(speed()));
+            if (mp != null && mp.isPlaying()) mp.setPlaybackParams(mp.getPlaybackParams().setSpeed(episode() ? speed() : 1f));
         } catch (Exception ignored) { }
     }
 
