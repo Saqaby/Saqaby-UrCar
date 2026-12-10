@@ -79,11 +79,6 @@ public class LibraryActivity extends Activity {
         top.addView(now, nl);
         // at any speed: the owner recites while driving with a passenger following on the screen, or the passenger recites
         top.addView(chip("ملقّن القرآن", false, () -> startActivity(new android.content.Intent(this, PrompterActivity.class))));
-        // the player's own signs, not words: ‖ / ▶ to pause and go on, ■ to stop
-        pauseIcon = new Ui.Icon(this, Ui.Icon.PAUSE, th.sand);
-        pause = iconBtn(pauseIcon, "إيقاف مؤقت", () -> { Listen l = listen(); if (l != null) l.toggle(); refresh(); });
-        top.addView(pause);
-        top.addView(iconBtn(new Ui.Icon(this, Ui.Icon.STOP, th.sand), "إيقاف", () -> { Listen l = listen(); if (l != null) l.stop(); refresh(); }));
         top.addView(chip("رجوع", false, this::finish));
         root.addView(top);
 
@@ -125,12 +120,22 @@ public class LibraryActivity extends Activity {
             @Override public void onStartTrackingTouch(android.widget.SeekBar b) { dragging = true; }
             @Override public void onStopTrackingTouch(android.widget.SeekBar b) { dragging = false; Listen l = listen(); if (l != null) l.seekTo(b.getProgress()); refresh(); }
         });
+        // the player together at the bar (the owner's wish: with the bar it belongs to): ⟲١٥ ‖/▶ ⟳١٥ ■, the bar, the time
+        pauseIcon = new Ui.Icon(this, Ui.Icon.PAUSE, th.sandInk);
+        pause = iconBtn(pauseIcon, "إيقاف مؤقت", () -> { Listen l = listen(); if (l != null) l.toggle(); refresh(); });
+        pause.setBackground(Ui.box(th.sand, 0, 32));   // the main one, in the accent and round
+        LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(72, 72);
+        pl.setMarginEnd(12);
+        pause.setLayoutParams(pl);
+        View stop = iconBtn(new Ui.Icon(this, Ui.Icon.STOP, th.sand), "إيقاف", () -> { Listen l = listen(); if (l != null) l.stop(); refresh(); });
         seekRow.addView(back);
-        seekRow.addView(seek, new LinearLayout.LayoutParams(0, -2, 1));
+        seekRow.addView(pause);
+        seekRow.addView(fwd);
+        seekRow.addView(stop);
+        LinearLayout.LayoutParams sbl = new LinearLayout.LayoutParams(0, -2, 1);
+        sbl.setMarginStart(6);
+        seekRow.addView(seek, sbl);
         seekRow.addView(posText);
-        LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(68, 64);
-        fl.setMarginStart(14);
-        seekRow.addView(fwd, fl);
         LinearLayout.LayoutParams srl = new LinearLayout.LayoutParams(-1, -2);
         srl.topMargin = 12;
         root.addView(seekRow, srl);
@@ -271,7 +276,7 @@ public class LibraryActivity extends Activity {
         boolean on = l != null && l.on();
         now.setText(on ? "سورة " + l.surah + "، " + l.reciter + (l.paused() ? " (موقوفة)" : "") : "اختر القارئ ثم السورة");
         int pk = on && l.paused() ? Ui.Icon.PLAY : Ui.Icon.PAUSE;
-        if (pauseIcon.kind != pk) pauseIcon.set(pk, th.sand);
+        if (pauseIcon.kind != pk) pauseIcon.set(pk, th.sandInk);
         pause.setContentDescription(pk == Ui.Icon.PLAY ? "تابع" : "إيقاف مؤقت");
         pause.setAlpha(on ? 1f : .4f);
         int dur = on ? l.duration() : 0;
