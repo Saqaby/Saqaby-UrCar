@@ -32,7 +32,9 @@ final class Listen {
 
     Listen(Context c) { this.c = c.getApplicationContext(); am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE); }
 
-    boolean on() { return mp != null; }
+    /** Playing, paused, or its file still coming down (the stream refused): the library shows it, not the last stop. */
+    boolean on() { return mp != null || fetching; }
+    volatile boolean fetching;
     boolean playing() { try { return mp != null && mp.isPlaying(); } catch (Exception e) { return false; } }
     boolean paused() { return mp != null && paused; }
 
@@ -83,14 +85,16 @@ final class Listen {
 
     private void download(AudioAttributes aa, String url, File f) {
         if (mp != null) { try { mp.release(); } catch (Exception ignored) { } mp = null; }
-        Toast.makeText(c, "تُنزَّل سورة " + surah + "…", Toast.LENGTH_SHORT).show();
+        Toast.makeText(c, (episode() ? "تُنزَّل " : "تُنزَّل سورة ") + surah + "…", Toast.LENGTH_SHORT).show();
+        fetching = true;
+        changed.run();
         new Thread(() -> {
             try {
                 File[] old = c.getCacheDir().listFiles();
                 if (old != null) for (File x : old) if (x.getName().startsWith("l_") && !x.equals(f)) x.delete();
                 Net.download(url, f);
-                h.post(() -> { if (focus != null) start(aa, f.getPath(), false, url, f); });
-            } catch (Exception e) { h.post(() -> fail("لم تُنزَّل: " + e.getMessage())); }
+                h.post(() -> { fetching = false; if (focus != null) start(aa, f.getPath(), false, url, f); });
+            } catch (Exception e) { h.post(() -> { fetching = false; fail("لم تُنزَّل: " + e.getMessage()); }); }
         }).start();
     }
 
@@ -114,7 +118,7 @@ final class Listen {
     /** {surah name, reciter name, position text} of the last stop, or null. */
     String[] last() {
         android.content.SharedPreferences p = Prefs.of(c);
-        if (p.getInt("lib_s", 0) == 0 || mp != null) return null;
+        if (p.getInt("lib_s", 0) == 0 || on()) return null;
         int sec = p.getInt("lib_pos", 0) / 1000;
         return new String[]{p.getString("lib_sname", ""), p.getString("lib_rname", ""), Ui.ar(String.format(java.util.Locale.US, "%d:%02d", sec / 60, sec % 60))};
     }
@@ -166,6 +170,7 @@ final class Listen {
         if (mp != null) { try { mp.release(); } catch (Exception ignored) { } mp = null; }
         if (focus != null) { am.abandonAudioFocusRequest(focus); focus = null; }
         paused = pausedByFocus = false;
+        if (fetching) { fetching = false; was = true; }   // a stop while it comes down: it is not played when it arrives (focus is gone)
         if (was) changed.run();
     }
 }

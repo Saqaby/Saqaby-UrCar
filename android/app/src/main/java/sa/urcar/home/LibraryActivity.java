@@ -286,7 +286,7 @@ public class LibraryActivity extends Activity {
             if (seek.getMax() != Math.max(1, dur)) seek.setMax(Math.max(1, dur));
             seek.setProgress(l.position());
             seek.setEnabled(dur > 0);
-            posText.setText(dur > 0 ? time(l.position()) + " / " + time(dur) : "يُحمَّل…");
+            posText.setText(dur > 0 ? time(l.position()) + " / " + time(dur) : l.fetching ? "يُنزَّل…" : "يُحمَّل…");
         }
         String[] last = l == null ? null : l.last();
         resume.setVisibility(last == null ? View.GONE : View.VISIBLE);

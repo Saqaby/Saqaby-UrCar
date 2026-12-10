@@ -2,7 +2,7 @@
 each part's episodes in the order they were published, with the feed's own audio links (played from there; nothing of
 the sound is copied). A part is told by its title: the last pattern of «parts» that matches wins (so «3 في المدينة»
 goes to the third part, not the second)."""
-import json, re, sys, urllib.request, email.utils
+import json, re, sys, urllib.request, urllib.parse, email.utils
 import xml.etree.ElementTree as ET
 
 def get(url):
@@ -25,7 +25,12 @@ for s in src['shows']:
         if which is None: continue
         when = email.utils.parsedate_to_datetime(it.findtext('pubDate')).timestamp() if it.findtext('pubDate') else 0
         dur = it.findtext('{http://www.itunes.com/dtds/podcast-1.0.dtd}duration') or ''
-        parts[which]['episodes'].append({'id': (it.findtext('guid') or enc.get('url'))[-40:], 'title': t, 'url': enc.get('url'), 'at': int(when), 'dur': dur})
+        url = enc.get('url')
+        # Anchor's link redirects to the file on CloudFront (https%3A… inside it): the file's own link, the screen's
+        # player then has no redirect to follow and can stream it (it fell back to downloading 50 MB first)
+        m = re.search(r'/podcast/play/\d+/(https%3A.+)$', url)
+        if m: url = urllib.parse.unquote(m.group(1))
+        parts[which]['episodes'].append({'id': (it.findtext('guid') or url)[-40:], 'title': t, 'url': url, 'at': int(when), 'dur': dur})
     for p in parts:
         p['episodes'].sort(key=lambda e: e['at'])
         print(s['name'], p['name'], len(p['episodes']), file=sys.stderr)
