@@ -156,7 +156,7 @@ final class Ui {
     /** The icons of the panel, drawn on a 24-unit grid like the preview's SVGs. */
     static final class Icon extends View {
         static final int PLAY = 1, PAUSE = 2, PREV = 3, NEXT = 4, YOUTUBE = 5, BT = 6, GEAR = 7, APPS = 8, RADIO = 9,
-                PIN = 10, SUN = 11, MOON = 12, CLOUD = 13, PHONES = 14, HOUSE = 15, BRIEFCASE = 16, MOSQUE = 17, FUEL = 18, DOWNLOAD = 19, TRASH = 20, DONE = 21, RAIN = 22, STORM = 23, FOG = 24, NAVI = 25, STAR = 26, CAR = 27, CLOCK = 28;
+                PIN = 10, SUN = 11, MOON = 12, CLOUD = 13, PHONES = 14, HOUSE = 15, BRIEFCASE = 16, MOSQUE = 17, FUEL = 18, DOWNLOAD = 19, TRASH = 20, DONE = 21, RAIN = 22, STORM = 23, FOG = 24, NAVI = 25, STAR = 26, CAR = 27, CLOCK = 28, STOP = 29, BACK15 = 30, FWD15 = 31;
         int kind;
         final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         Icon(Context c, int kind, int color) {
@@ -235,6 +235,24 @@ final class Ui {
                     c.drawLine(6.5f, 17.5f, 6.5f, 19, p); c.drawLine(17.5f, 17.5f, 17.5f, 19, p);
                     fill(); c.drawCircle(7.8f, 14.7f, .9f, p); c.drawCircle(16.2f, 14.7f, .9f, p); break;
                 case CLOCK: stroke(); p.setStrokeWidth(2); c.drawCircle(12, 12, 9, p); path.moveTo(12, 7); path.lineTo(12, 12); path.lineTo(15, 14); c.drawPath(path, p); break;
+                case STOP: fill(); c.drawRoundRect(new RectF(5.5f, 5.5f, 18.5f, 18.5f), 2, 2, p); break;
+                case BACK15: case FWD15: {   // a circle that is an arrow, «١٥» inside: back turns left, forward right
+                    boolean fwd = kind == FWD15;
+                    stroke(); p.setStrokeWidth(1.8f);
+                    RectF o = new RectF(3, 3.5f, 21, 21.5f);
+                    if (fwd) c.drawArc(o, -60, 300, false, p); else c.drawArc(o, -120, -300, false, p);
+                    fill();   // the arrow's head at the top
+                    path.reset();
+                    if (fwd) { path.moveTo(16.2f, 1.6f); path.lineTo(19.6f, 5.6f); path.lineTo(14.6f, 6.6f); }
+                    else { path.moveTo(7.8f, 1.6f); path.lineTo(4.4f, 5.6f); path.lineTo(9.4f, 6.6f); }
+                    path.close(); c.drawPath(path, p);
+                    p.setTextAlign(Paint.Align.CENTER);
+                    p.setTypeface(medium(getContext()));
+                    p.setTextSize(7.6f);
+                    Paint.FontMetrics fm = p.getFontMetrics();
+                    c.drawText("١٥", 12, 12.6f - (fm.ascent + fm.descent) / 2, p);
+                    break;
+                }
                 case STAR: fill(); path.moveTo(12, 3); path.lineTo(14.35f, 9.26f); path.lineTo(21.03f, 9.56f); path.lineTo(15.8f, 13.74f);
                     path.lineTo(17.58f, 20.19f); path.lineTo(12, 16.5f); path.lineTo(6.42f, 20.19f); path.lineTo(8.2f, 13.74f);
                     path.lineTo(2.97f, 9.56f); path.lineTo(9.65f, 9.26f); path.close(); c.drawPath(path, p); break;
