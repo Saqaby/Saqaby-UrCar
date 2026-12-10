@@ -32,9 +32,14 @@ jobs:
         env:
           URCAR_KEYSTORE: ${{ runner.temp }}/urcar.keystore
           URCAR_KEYSTORE_PASSWORD: ${{ secrets.URCAR_KEYSTORE_PASSWORD }}
+        # Maven Central answers 429 «Too Many Requests» to GitHub's runners at times (builds 114, 115): tried three times
         run: |
-          if [ "$SIGNED" = 1 ]; then gradle -p android :app:assembleRelease -PversionCode=${{ github.run_number }} --no-daemon
-          else gradle -p android :app:assembleDebug --no-daemon; fi
+          for try in 1 2 3; do
+            if [ "$SIGNED" = 1 ]; then gradle -p android :app:assembleRelease -PversionCode=${{ github.run_number }} --no-daemon && exit 0
+            else gradle -p android :app:assembleDebug --no-daemon && exit 0; fi
+            echo "::warning::build try $try failed; again in a minute"; sleep 60
+          done
+          exit 1
       - if: env.SIGNED == '1'
         run: |
           cp android/app/build/outputs/apk/release/app-release.apk urcar.apk
