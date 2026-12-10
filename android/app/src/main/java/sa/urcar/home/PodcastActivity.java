@@ -130,8 +130,8 @@ public class PodcastActivity extends Activity {
             int left = l == null ? 0 : l.episodeAt(id) / 1000;   // begun and not finished: it goes on from there
             if (on || left > 0) {
                 TextView m = Ui.text(this, 18, Ui.medium(this), on ? th.sand : th.muted);
-                String at = left > 0 ? "من " + Ui.ar(String.format(java.util.Locale.US, "%d:%02d", left / 60, left % 60)) : "";
-                m.setText(id.equals(playing) ? "يعمل الآن" : on ? "آخر ما سمعت" + (at.isEmpty() ? "" : "، " + at) : at);
+                String from = left > 0 ? "من " + Ui.ar(String.format(java.util.Locale.US, "%d:%02d", left / 60, left % 60)) : "";
+                m.setText(id.equals(playing) ? "يعمل الآن" : on ? "آخر ما سمعت" + (from.isEmpty() ? "" : "، " + from) : from);
                 row.addView(m);
             }
             row.setOnClickListener(v -> {
