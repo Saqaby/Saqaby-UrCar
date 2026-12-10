@@ -27,6 +27,7 @@ public class LibraryActivity extends Activity {
     private GridLayout surahs;
     private TextView now, resume, space, posText;
     private View pause;
+    private TextView speedBtn;
     private Ui.Icon pauseIcon;
     /** A square button with a sign in it (and its name for the screen reader). */
     private View iconBtn(Ui.Icon icon, String name, Runnable r) {
@@ -133,6 +134,9 @@ public class LibraryActivity extends Activity {
         seekRow.addView(pause);
         seekRow.addView(fwd);
         seekRow.addView(stop);
+        speedBtn = chip("١×", false, () -> { Listen l = listen(); if (l != null) l.nextSpeed(); refresh(); });   // 1 → 1.5 → 2 → 1
+        speedBtn.setContentDescription("سرعة التشغيل");
+        seekRow.addView(speedBtn);
         LinearLayout.LayoutParams sbl = new LinearLayout.LayoutParams(0, -2, 1);
         sbl.setMarginStart(6);
         seekRow.addView(seek, sbl);
@@ -276,6 +280,12 @@ public class LibraryActivity extends Activity {
         Listen l = listen();
         boolean on = l != null && l.on();
         now.setText(on ? (l.episode() ? l.surah : "سورة " + l.surah) + "، " + l.reciter + (l.paused() ? " (موقوفة)" : "") : "اختر القارئ ثم السورة");
+        if (on) {
+            float sp = l.speed();
+            String st = (sp == 1f ? "١" : sp == 1.5f ? "١٫٥" : "٢") + "×";
+            if (!st.contentEquals(speedBtn.getText())) speedBtn.setText(st);
+            speedBtn.setTextColor(sp == 1f ? th.fg : th.sand);
+        }
         int pk = on && l.paused() ? Ui.Icon.PLAY : Ui.Icon.PAUSE;
         if (pauseIcon.kind != pk) pauseIcon.set(pk, th.sandInk);
         pause.setContentDescription(pk == Ui.Icon.PLAY ? "تابع" : "إيقاف مؤقت");

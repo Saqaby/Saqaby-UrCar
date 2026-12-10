@@ -72,7 +72,7 @@ final class Listen {
             mp.setOnPreparedListener(m -> {
                 if (startAt > 0 && startAt < m.getDuration() - 3000) m.seekTo(startAt);
                 startAt = 0;
-                if (!paused) m.start();
+                if (!paused) { m.start(); applySpeed(); }
                 h.removeCallbacks(saver);
                 h.postDelayed(saver, 5000);
                 changed.run();
@@ -153,12 +153,27 @@ final class Listen {
     /** The last stop was an episode, and which (its id), or "". */
     String lastEpisode() { String r = Prefs.of(c).getString("lib_rid", ""); return Prefs.of(c).getInt("lib_s", 0) != 0 && r.startsWith("pod:") ? r.substring(4) : ""; }
 
+    /** The speed: 1, 1.5 or 2 (the library's button), kept for the next surah or episode. */
+    float speed() { return Prefs.of(c).getFloat("lib_speed", 1f); }
+    void nextSpeed() {
+        float s = speed();
+        Prefs.of(c).edit().putFloat("lib_speed", s < 1.25f ? 1.5f : s < 1.75f ? 2f : 1f).apply();
+        applySpeed();
+        changed.run();
+    }
+    /** Set on the player only while it plays: on a paused one, Android would start it. */
+    private void applySpeed() {
+        try {
+            if (mp != null && mp.isPlaying()) mp.setPlaybackParams(mp.getPlaybackParams().setSpeed(speed()));
+        } catch (Exception ignored) { }
+    }
+
     /** Pause or go on. */
     void toggle() {
         if (mp == null) return;
         try {
             if (mp.isPlaying()) { mp.pause(); paused = true; save(); }
-            else { paused = false; if (focus != null) am.requestAudioFocus(focus); mp.start(); }
+            else { paused = false; if (focus != null) am.requestAudioFocus(focus); mp.start(); applySpeed(); }
         } catch (Exception ignored) { }
         changed.run();
     }
