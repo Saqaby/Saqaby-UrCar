@@ -127,9 +127,11 @@ public class PodcastActivity extends Activity {
             LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1);
             tl.setMarginStart(12);
             row.addView(tt, tl);
-            if (on) {
-                TextView m = Ui.text(this, 18, Ui.medium(this), th.sand);
-                m.setText(id.equals(playing) ? "يعمل الآن" : "آخر ما سمعت");
+            int left = l == null ? 0 : l.episodeAt(id) / 1000;   // begun and not finished: it goes on from there
+            if (on || left > 0) {
+                TextView m = Ui.text(this, 18, Ui.medium(this), on ? th.sand : th.muted);
+                String at = left > 0 ? "من " + Ui.ar(String.format(java.util.Locale.US, "%d:%02d", left / 60, left % 60)) : "";
+                m.setText(id.equals(playing) ? "يعمل الآن" : on ? "آخر ما سمعت" + (at.isEmpty() ? "" : "، " + at) : at);
                 row.addView(m);
             }
             row.setOnClickListener(v -> {

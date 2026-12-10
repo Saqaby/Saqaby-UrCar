@@ -70,14 +70,16 @@ final class Listen {
                 mp.setDataSource(c, android.net.Uri.parse(src), hd);
             } else mp.setDataSource(src);
             mp.setOnPreparedListener(m -> {
-                if (startAt > 0 && startAt < m.getDuration() - 3000) m.seekTo(startAt);
+                // a stream whose length is not known yet (0 or -1) is sought all the same: it started from its beginning
+                int d = m.getDuration();
+                if (startAt > 0 && (d <= 0 || startAt < d - 3000)) m.seekTo(startAt);
                 startAt = 0;
                 if (!paused) { m.start(); applySpeed(); }
                 h.removeCallbacks(saver);
                 h.postDelayed(saver, 5000);
                 changed.run();
             });
-            mp.setOnCompletionListener(m -> { forget(); release(); });   // heard to its end: nothing to go on from
+            mp.setOnCompletionListener(m -> { if (episode()) Prefs.of(c).edit().remove("ep_" + rid.substring(4)).apply(); forget(); release(); });   // heard to its end: nothing to go on from
             mp.setOnErrorListener((m, w, e) -> { if (stream) download(aa, url, f); else fail("الخطأ " + w + "/" + e); return true; });
             mp.prepareAsync();
         } catch (Exception e) { if (stream) download(aa, url, f); else fail(e.getClass().getSimpleName()); }
@@ -112,6 +114,8 @@ final class Listen {
             if (mp == null || mp.getCurrentPosition() <= 0) return;
             Prefs.of(c).edit().putString("lib_rid", rid).putString("lib_rname", reciter).putString("lib_server", server)
                     .putInt("lib_s", num).putString("lib_sname", surah).putInt("lib_pos", Math.max(0, mp.getCurrentPosition() - 3000)).apply();
+            // each episode keeps its own place, as a podcast player does: tapped again later, it goes on from there
+            if (episode()) Prefs.of(c).edit().putInt("ep_" + rid.substring(4), Math.max(0, mp.getCurrentPosition() - 3000)).apply();
         } catch (Exception ignored) { }
     }
     private void forget() { Prefs.of(c).edit().remove("lib_s").remove("lib_pos").apply(); }
@@ -148,7 +152,11 @@ final class Listen {
     void skip(int ms) { seekTo(position() + ms); }
 
     /** A podcast's episode (PodcastActivity): played and remembered like a surah, its link in place of the reciter's folder. */
-    void playEpisode(String id, String show, String url, String title, int fromMs) { play("pod:" + id, show, url, -1, title, fromMs); }
+    void playEpisode(String id, String show, String url, String title, int fromMs) {
+        play("pod:" + id, show, url, -1, title, fromMs > 0 ? fromMs : Prefs.of(c).getInt("ep_" + id, 0));
+    }
+    /** Where an episode was left, in ms (0: not begun, or heard to its end). */
+    int episodeAt(String id) { return Prefs.of(c).getInt("ep_" + id, 0); }
     boolean episode() { return rid.startsWith("pod:"); }
     /** The last stop was an episode, and which (its id), or "". */
     String lastEpisode() { String r = Prefs.of(c).getString("lib_rid", ""); return Prefs.of(c).getInt("lib_s", 0) != 0 && r.startsWith("pod:") ? r.substring(4) : ""; }
@@ -164,8 +172,12 @@ final class Listen {
     /** Set on the player only while it plays (on a paused one, Android would start it); the Quran always at its own pace. */
     private void applySpeed() {
         try {
-            if (mp != null && mp.isPlaying()) mp.setPlaybackParams(mp.getPlaybackParams().setSpeed(episode() ? speed() : 1f));
-        } catch (Exception ignored) { }
+            if (mp != null && mp.isPlaying())   // fresh parameters (the player's own can refuse a change), the voice's pitch kept
+                mp.setPlaybackParams(new android.media.PlaybackParams().setSpeed(episode() ? speed() : 1f).setPitch(1f));
+        } catch (Exception e) {
+            if (episode() && speed() != 1f)   // the screen's player could not: said, not hidden (the owner saw the button change and nothing else)
+                Toast.makeText(c, "مشغّل الشاشة لا يغيّر السرعة: " + e.getClass().getSimpleName(), Toast.LENGTH_LONG).show();
+        }
     }
 
     /** Pause or go on. */
