@@ -78,6 +78,7 @@ public class LibraryActivity extends Activity {
         nl.setMarginStart(28);
         top.addView(now, nl);
         // at any speed: the owner recites while driving with a passenger following on the screen, or the passenger recites
+        top.addView(chip("بودكاست", false, () -> startActivity(new android.content.Intent(this, PodcastActivity.class))));
         top.addView(chip("ملقّن القرآن", false, () -> startActivity(new android.content.Intent(this, PrompterActivity.class))));
         top.addView(chip("رجوع", false, this::finish));
         root.addView(top);
@@ -274,7 +275,7 @@ public class LibraryActivity extends Activity {
     private void refresh() {
         Listen l = listen();
         boolean on = l != null && l.on();
-        now.setText(on ? "سورة " + l.surah + "، " + l.reciter + (l.paused() ? " (موقوفة)" : "") : "اختر القارئ ثم السورة");
+        now.setText(on ? (l.episode() ? l.surah : "سورة " + l.surah) + "، " + l.reciter + (l.paused() ? " (موقوفة)" : "") : "اختر القارئ ثم السورة");
         int pk = on && l.paused() ? Ui.Icon.PLAY : Ui.Icon.PAUSE;
         if (pauseIcon.kind != pk) pauseIcon.set(pk, th.sandInk);
         pause.setContentDescription(pk == Ui.Icon.PLAY ? "تابع" : "إيقاف مؤقت");
@@ -289,7 +290,8 @@ public class LibraryActivity extends Activity {
         }
         String[] last = l == null ? null : l.last();
         resume.setVisibility(last == null ? View.GONE : View.VISIBLE);
-        if (last != null) resume.setText("▶  تابع سورة " + last[0] + " بصوت " + last[1] + " من " + last[2]);
+        if (last != null) resume.setText(l.lastEpisode().isEmpty() ? "▶  تابع سورة " + last[0] + " بصوت " + last[1] + " من " + last[2]
+                : "▶  تابع " + last[1] + ": " + PodcastActivity.label(last[0]) + " من " + last[2]);
         space.setText("الإطار الذهبي: سورة على الشاشة تعمل بلا إنترنت.  المتاح على الشاشة " + LibStore.gb(LibStore.free(this)));
         frames();
         for (Object[] r : rows) {   // each reciter's download: its progress, a tick when complete; the bin when there is something

@@ -788,6 +788,8 @@ public class PanelService extends Service implements Panel.Actions {
     }
     /** The library's «تابع»: the last surah from the second it stopped. */
     void listenOn() { quietForLibrary(); library.resumeLast(); }
+    /** A podcast's episode, now (the khatma keeps its place, the radio stops). */
+    void listenEpisode(String id, String show, String url, String title) { quietForLibrary(); library.playEpisode(id, show, url, title, 0); }
     private void quietForLibrary() {
         if (khatma.on) { khatma.stop(); khatmaPausedByStop = false; }
         sound.stopRadio();

@@ -48,8 +48,9 @@ final class Listen {
             else if (fc == AudioManager.AUDIOFOCUS_LOSS) { mp.pause(); paused = true; changed.run(); }
         }).build();
         am.requestAudioFocus(focus);
-        String url = server + String.format(java.util.Locale.US, "%03d.mp3", s);
-        File f = new File(c.getCacheDir(), "l_" + reciterId + "_" + s + ".mp3");
+        // a podcast's episode (s < 0): «server» is its own audio link; a surah: the reciter's folder and its number
+        String url = s < 0 ? server : server + String.format(java.util.Locale.US, "%03d.mp3", s);
+        File f = new File(c.getCacheDir(), "l_" + reciterId.replaceAll("[^A-Za-z0-9_-]", "_") + "_" + s + ".mp3");
         File kept = LibStore.file(c, reciterId, s);
         if (kept.length() > 0) start(aa, kept.getPath(), false, url, kept);   // the reciter's downloaded recitation
         else if (f.length() > 0) start(aa, f.getPath(), false, url, f);
@@ -141,6 +142,12 @@ final class Listen {
     }
     /** Forward or back by that many ms (the ±15 s buttons). */
     void skip(int ms) { seekTo(position() + ms); }
+
+    /** A podcast's episode (PodcastActivity): played and remembered like a surah, its link in place of the reciter's folder. */
+    void playEpisode(String id, String show, String url, String title, int fromMs) { play("pod:" + id, show, url, -1, title, fromMs); }
+    boolean episode() { return rid.startsWith("pod:"); }
+    /** The last stop was an episode, and which (its id), or "". */
+    String lastEpisode() { String r = Prefs.of(c).getString("lib_rid", ""); return Prefs.of(c).getInt("lib_s", 0) != 0 && r.startsWith("pod:") ? r.substring(4) : ""; }
 
     /** Pause or go on. */
     void toggle() {
