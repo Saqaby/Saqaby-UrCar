@@ -1,0 +1,34 @@
+name: find-podcast
+# One-off: the public RSS feed of the podcast «مُنصِت» (Spotify for Podcasters / Anchor), which carries «قصة النور»,
+# and how its episodes are named. Removed once used.
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/find-podcast.yml']
+jobs:
+  find:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/124 Safari/537.36"
+          curl -sSL --max-time 40 -A "$UA" https://anchor.fm/monsit -o a.html -w "anchor %{http_code} %{url_effective}\n" || true
+          curl -sSL --max-time 40 -A "$UA" https://podcasters.spotify.com/pod/show/monsit -o b.html -w "spotify %{http_code} %{url_effective}\n" || true
+          grep -ohE 'https://anchor\.fm/s/[a-z0-9]+/podcast/rss' a.html b.html | sort -u | tee rss.txt
+          R=$(head -1 rss.txt)
+          [ -n "$R" ] || { echo "no rss found"; grep -oE '"rss[^"]*":"[^"]*"' a.html b.html | head; exit 0; }
+          curl -sSL --max-time 60 "$R" -o feed.xml -w "feed %{http_code} %{size_download}\n"
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          t = ET.parse('feed.xml').getroot().find('channel')
+          print('TITLE', t.findtext('title')); print('AUTHOR', t.findtext('{http://www.itunes.com/dtds/podcast-1.0.dtd}author'))
+          items = t.findall('item'); print('ITEMS', len(items))
+          n = 0
+          for it in items:
+              ti = it.findtext('title') or ''
+              if 'النور' in ti:
+                  n += 1
+                  enc = it.find('enclosure')
+                  if n <= 5 or n % 20 == 0: print('EP', ti, '|', it.findtext('pubDate'), '|', enc.get('url')[:90] if enc is not None else None)
+          print('NOOR EPISODES', n)
+          print('OTHER TITLES', sorted(set((it.findtext('title') or '').split('|')[0].strip()[:30] for it in items))[:40])
+          PY
