@@ -158,10 +158,9 @@
 "mp3quran": 20
 },
 {
-"id": "deeban",
-"name": "أحمد ديبان",
-"server": "https://cdn.mp3quran.net/audio/ahmad-deeban/r1/",
-"mp3quran": 265
+"id": "deeban-hadr",
+"name": "أحمد ديبان (حدر)",
+"server": "https://archive.org/download/002_20210119_202101zzzzz/"
 },
 {
 "id": "emadi",
