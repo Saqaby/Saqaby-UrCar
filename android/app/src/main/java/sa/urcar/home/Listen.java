@@ -56,6 +56,11 @@ final class Listen {
         File kept = LibStore.file(c, reciterId, s);
         if (kept.length() > 0) start(aa, kept.getPath(), false, url, kept);   // the reciter's downloaded recitation
         else if (f.length() > 0) start(aa, f.getPath(), false, url, f);
+        else if (Net.redirects(url)) {   // archive.org: its file's own server first, then streamed from there
+            fetching = true;
+            final String want = rid + "/" + num;
+            new Thread(() -> { String u = Net.direct(url); h.post(() -> { fetching = false; if (focus != null && want.equals(rid + "/" + num)) start(aa, u, true, url, f); }); }).start();
+        }
         else start(aa, url, true, url, f);
         changed.run();
     }

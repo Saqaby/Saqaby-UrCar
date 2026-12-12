@@ -5,7 +5,8 @@
   one, else all 114 in another style, else the fullest, then with «surahs» listing what it has (server + 001.mp3 …);
 - the surahs: their Arabic names from mp3quran.net's /api/v3/suwar, their ayah counts from fawazahmed0/quran-api's
   info.json (Unlicense; Tanzil's counts, sum 6236).
-A wanted name not found, or found without a complete Hafs murattal recitation, is left out and said.
+A wanted entry with a third item (a folder of 001.mp3 … 114.mp3, e.g. Ahmad Deban's hadr on archive.org) is
+  taken as it is. A wanted name not found, or found without a complete Hafs murattal recitation, is left out and said.
 """
 import json, re, urllib.request
 
@@ -19,7 +20,9 @@ by = {}
 for r in api: by.setdefault(norm(r["name"]), []).append(r)
 
 out, missing = [], []
-for rid, name in json.load(open("src/reciters_wanted.json", encoding="utf-8")):
+for rid, name, *own in json.load(open("src/reciters_wanted.json", encoding="utf-8")):
+    if own:   # a recitation not on mp3quran.net, with its own folder of 001.mp3 … 114.mp3 (archive.org)
+        out.append({"id": rid, "name": name, "server": own[0]}); continue
     # Hafs from Asim: all 114 murattal first, then all 114 in another style («تلاوة مميزة»), then the fullest
     cands = [(r, m) for r in by.get(norm(name), []) for m in r["moshaf"] if "حفص" in m["name"]]
     if not cands: missing.append(name); continue

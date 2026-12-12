@@ -168,6 +168,7 @@ final class Khatma {
         File f = cacheFile(s), kept = LibStore.file(c, reciterId(), s);
         if (kept.length() > 0) play(kept.getPath(), false, s);   // the reciter's recitation downloaded in the library
         else if (f.length() > 0) play(f.getPath(), false, s);   // already on the screen
+        else if (Net.redirects(url(s))) { final String u0 = url(s); new Thread(() -> { String u = Net.direct(u0); h.post(() -> play(u, true, s)); }).start(); }   // archive.org: from the file's own server
         else play(url(s), true, s);                        // streamed; if the screen's player refuses it, downloaded
         prefetch(s >= 114 ? 1 : s + 1);
     }

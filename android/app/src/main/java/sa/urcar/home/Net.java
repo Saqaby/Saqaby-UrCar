@@ -41,6 +41,24 @@ final class Net {
         } finally { h.disconnect(); }
     }
 
+    /** archive.org's «download» link answers with a redirect to the file's own server: that server's link, so the
+     *  screen's player streams it with no redirect to follow (it fell back to downloading the whole file on one). */
+    static boolean redirects(String url) { return url.startsWith("https://archive.org/download/"); }
+    static String direct(String url) {
+        try {
+            HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
+            h.setRequestMethod("HEAD");
+            h.setConnectTimeout(12000);
+            h.setReadTimeout(12000);
+            h.setInstanceFollowRedirects(true);
+            h.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 10) UrCar");
+            int code = h.getResponseCode();
+            String u = h.getURL().toString();
+            h.disconnect();
+            return code < 400 ? u : url;
+        } catch (Exception e) { return url; }
+    }
+
     /** To a file next to it first, renamed when complete, so a cut connection never leaves half a file in its place. */
     static void download(String url, File to) throws Exception {
         HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();

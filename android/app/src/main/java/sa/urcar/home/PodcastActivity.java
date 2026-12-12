@@ -16,7 +16,7 @@ import org.json.JSONObject;
 
 /**
  * «بودكاست» in the audio library: the podcasts the owner chose (assets/podcasts.json, podcasts.yml, from their public
- * RSS feeds; the sound plays from the feed's own links, nothing copied). Each show's parts as tabs, the episodes in
+ * RSS feeds or an archive.org item; the sound plays from their own links, nothing copied), the shows as chips. Each show's parts as tabs, the episodes in
  * order; one plays in the library's own player (its bar, ±15 s, its place remembered), the last heard marked, and
  * «تابع» goes on from where it stopped.
  */
@@ -43,6 +43,9 @@ public class PodcastActivity extends Activity {
         if (t.matches("\\d+")) return "الحلقة " + Ui.ar(t);
         return t.isEmpty() ? title : Ui.ar(t);
     }
+
+    /** An episode with its own number («n», archive.org) keeps its title as it is; a feed's is shortened by label(). */
+    static String name(JSONObject e) { return e.has("n") ? Ui.ar(e.optString("title")) : label(e.optString("title")); }
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -78,10 +81,20 @@ public class PodcastActivity extends Activity {
         String playing = l != null && l.on() && l.episode() ? l.rid.substring(4) : "";
         String last = l == null ? "" : l.lastEpisode();
         String mark = !playing.isEmpty() ? playing : last;
+        if (part < 0) for (int i = 0; i < shows.length(); i++) if (find(shows.optJSONObject(i).optJSONArray("parts"), mark) != null) show = i;   // opens on the one last heard
         JSONObject s = shows.optJSONObject(show);
         JSONArray parts = s.optJSONArray("parts");
         int[] at = find(parts, mark);
         if (part < 0) part = at != null ? at[0] : 0;
+
+        if (shows.length() > 1) {   // the shows: «قصة النور», «في ظلال السيرة» …
+            LinearLayout st = new LinearLayout(this);
+            for (int i = 0; i < shows.length(); i++) {
+                final int ii = i;
+                st.addView(chip(shows.optJSONObject(i).optString("name"), i == show, () -> { if (show != ii) { show = ii; part = 0; build(); } }));
+            }
+            list.addView(st, new LinearLayout.LayoutParams(-2, -2) {{ bottomMargin = 14; }});
+        }
 
         TextView name = Ui.text(this, 30, Ui.display(this), th.sand);
         name.setText(s.optString("name"));
@@ -93,7 +106,7 @@ public class PodcastActivity extends Activity {
         if (at != null && playing.isEmpty()) {   // go on with the last one heard, from where it stopped
             TextView go = Ui.text(this, 24, Ui.medium(this), th.sandInk);
             JSONObject e = parts.optJSONObject(at[0]).optJSONArray("episodes").optJSONObject(at[1]);
-            go.setText("▶  تابع: " + parts.optJSONObject(at[0]).optString("name") + "، " + label(e.optString("title")));
+            go.setText("▶  تابع: " + parts.optJSONObject(at[0]).optString("name") + "، " + name(e));
             go.setPadding(26, 16, 26, 16);
             go.setBackground(Ui.box(th.sand, 0, 14));
             go.setOnClickListener(v -> { if (PanelService.live != null) PanelService.live.listenOn(); finish(); });
@@ -118,11 +131,11 @@ public class PodcastActivity extends Activity {
             row.setPadding(22, 14, 22, 14);
             row.setBackground(on ? Ui.box(th.panel2, th.sand, 14) : Ui.box(th.panel, th.line, 14));
             TextView n = Ui.text(this, 22, Ui.medium(this), th.sand);
-            n.setText(Ui.ar(i + 1));
+            n.setText(Ui.ar(e.optInt("n", i + 1)));   // a show in parts of 100 goes on counting
             n.setGravity(Gravity.CENTER);
-            row.addView(n, new LinearLayout.LayoutParams(52, -2));
+            row.addView(n, new LinearLayout.LayoutParams(64, -2));
             TextView tt = Ui.text(this, 22, Ui.regular(this), th.fg);
-            tt.setText(label(t));
+            tt.setText(name(e));
             tt.setEllipsize(android.text.TextUtils.TruncateAt.END);
             LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1);
             tl.setMarginStart(12);
@@ -141,7 +154,7 @@ public class PodcastActivity extends Activity {
             });
             list.addView(row, new LinearLayout.LayoutParams(-1, -2) {{ topMargin = 8; }});
         }
-        list.addView(note("الحلقات من بودكاست «مُنصِت» العام وتعمل من رابطه مباشرة، وتحتاج إنترنت. تُحدَّث القائمة أسبوعيًا."));
+        list.addView(note("الحلقات من " + s.optString("source") + "، وتعمل من رابطها مباشرة دون نسخها، وتحتاج إنترنت. تُحدَّث القائمة أسبوعيًا."));
     }
     private static int[] find(JSONArray parts, String id) {
         if (id.isEmpty()) return null;
