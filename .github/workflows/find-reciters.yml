@@ -1,0 +1,36 @@
+name: find-reciters
+# Looks up reciters by name in mp3quran.net's own API (the khatma's source) and checks that their first surah answers;
+# also lists the audio files of archive.org items considered for the library.
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/find-reciters.yml']
+jobs:
+  find:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          curl -sS --max-time 40 "https://www.mp3quran.net/api/v3/reciters?language=ar" -o r_ar.json
+          python3 - <<'PY'
+          import json, re
+          strip = lambda s: re.sub('[ً-ْـ]', '', s)
+          d = json.load(open('r_ar.json'))
+          for r in d['reciters']:
+              if 'ديبان' in strip(r['name']):
+                  for m in r['moshaf']:
+                      print('RECITER', r['id'], r['name'], '|', m['id'], m['name'], '| surahs', m['surah_total'], '|', m['moshaf_type'], '|', m['server'])
+          PY
+          for s in 001 002 114; do curl -sS -o /dev/null -I -w "head $s %{http_code} %{size_download}\n" "https://server6.mp3quran.net/deban/$s.mp3" || true; done
+      - run: |
+          for it in 002_20210119_202101zzzzz zzzzzzzzzzzzzzzzzzzzzzzzzzz00915_202009; do curl -sSL --max-time 60 "https://archive.org/metadata/$it" -o $it.json; done
+          python3 - <<'PY'
+          import json
+          for it in ('002_20210119_202101zzzzz', 'zzzzzzzzzzzzzzzzzzzzzzzzzzz00915_202009'):
+              d = json.load(open(it + '.json'))
+              md = d.get('metadata', {})
+              print('ITEM', it, '|', md.get('title'), '|', md.get('creator'), '|', md.get('date'))
+              fs = [f for f in d.get('files', []) if f['name'].lower().endswith('.mp3')]
+              print('MP3', len(fs), 'sources', sorted(set(f.get('source') for f in fs)))
+              for f in sorted(fs, key=lambda f: f['name'])[:8] + sorted(fs, key=lambda f: f['name'])[-4:]: print('  ', f['name'], f.get('source'), f.get('length'), f.get('size'), f.get('bitrate'))
+          PY
+          curl -sSL --max-time 40 https://surahquran.com/mp3/Ahmed-Deban/ -o sq.html; grep -oE 'https?://[^"'"'"' ]+\.mp3' sq.html | sort -u | head -8; grep -oE 'حدر[^<]{0,60}' sq.html | head -5
