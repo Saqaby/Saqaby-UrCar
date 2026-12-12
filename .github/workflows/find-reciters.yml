@@ -1,5 +1,6 @@
 name: find-reciters
-# Looks up reciters by name in mp3quran.net's own API (the khatma's source) and checks that their first surah answers.
+# Looks up reciters by name in mp3quran.net's own API (the khatma's source) and checks that their first surah answers;
+# also lists the audio files of archive.org items considered for the library.
 on:
   workflow_dispatch:
   push:
@@ -9,16 +10,31 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - run: |
-          for lang in ar eng; do curl -sS --max-time 40 "https://www.mp3quran.net/api/v3/reciters?language=$lang" -o r_$lang.json; done
+          curl -sS --max-time 40 "https://www.mp3quran.net/api/v3/reciters?language=ar" -o r_ar.json
           python3 - <<'PY'
           import json, re
           strip = lambda s: re.sub('[ً-ْـ]', '', s)
-          for lang, wants in (('ar', ['العبيدي', 'عبيدي']), ('eng', ['obaid', 'ubaid', 'obeid', 'oubaid'])):
-              d = json.load(open('r_' + lang + '.json'))
-              print('##### lang', lang, 'reciters', len(d['reciters']))
-              for r in d['reciters']:
-                  n = strip(r['name']).lower()
-                  if any(w in n for w in wants):
-                      for m in r['moshaf']:
-                          print('RECITER', r['id'], r['name'], '|', m['name'], '| surahs', m['surah_total'], '|', m['server'])
+          d = json.load(open('r_ar.json'))
+          for r in d['reciters']:
+              if 'ديبان' in strip(r['name']):
+                  for m in r['moshaf']:
+                      print('RECITER', r['id'], r['name'], '|', m['id'], m['name'], '| surahs', m['surah_total'], '|', m['moshaf_type'], '|', m['server'])
           PY
+          for s in 001 002 114; do curl -sS -o /dev/null -I -w "head $s %{http_code} %{size_download}\n" "https://server6.mp3quran.net/deban/$s.mp3" || true; done
+      - run: |
+          for it in Fe_Thilal_Asiyrah FeThilalAsiyrah_2; do curl -sSL --max-time 60 "https://archive.org/metadata/$it" -o $it.json; done
+          python3 - <<'PY'
+          import json
+          for it in ('Fe_Thilal_Asiyrah', 'FeThilalAsiyrah_2'):
+              d = json.load(open(it + '.json'))
+              md = d.get('metadata', {})
+              print('ITEM', it, '|', md.get('title'), '|', md.get('creator'), '|', md.get('licenseurl'), '|', md.get('date'))
+              print('SERVER', d.get('d1'), d.get('dir'))
+              fs = [f for f in d.get('files', []) if f['name'].lower().endswith('.mp3')]
+              print('MP3', len(fs), 'sources', sorted(set(f.get('source') for f in fs)))
+              for f in fs[:6] + fs[-4:]: print('  ', f['name'], f.get('source'), f.get('length'), f.get('size'), f.get('title'))
+              dirs = sorted(set(f['name'].rsplit('/', 1)[0] for f in fs if '/' in f['name']))
+              print('DIRS', dirs[:20])
+          PY
+          f=$(python3 -c "import json;d=json.load(open('Fe_Thilal_Asiyrah.json'));print([x['name'] for x in d['files'] if x['name'].lower().endswith('.mp3')][0])")
+          curl -sS -o /dev/null -L -r 0-1000 -w "range %{http_code} %{url_effective}\n" "https://archive.org/download/Fe_Thilal_Asiyrah/$f"
