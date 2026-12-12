@@ -22,19 +22,15 @@ jobs:
           PY
           for s in 001 002 114; do curl -sS -o /dev/null -I -w "head $s %{http_code} %{size_download}\n" "https://server6.mp3quran.net/deban/$s.mp3" || true; done
       - run: |
-          for it in Fe_Thilal_Asiyrah FeThilalAsiyrah_2; do curl -sSL --max-time 60 "https://archive.org/metadata/$it" -o $it.json; done
+          for it in 002_20210119_202101zzzzz zzzzzzzzzzzzzzzzzzzzzzzzzzz00915_202009; do curl -sSL --max-time 60 "https://archive.org/metadata/$it" -o $it.json; done
           python3 - <<'PY'
           import json
-          for it in ('Fe_Thilal_Asiyrah', 'FeThilalAsiyrah_2'):
+          for it in ('002_20210119_202101zzzzz', 'zzzzzzzzzzzzzzzzzzzzzzzzzzz00915_202009'):
               d = json.load(open(it + '.json'))
               md = d.get('metadata', {})
-              print('ITEM', it, '|', md.get('title'), '|', md.get('creator'), '|', md.get('licenseurl'), '|', md.get('date'))
-              print('SERVER', d.get('d1'), d.get('dir'))
+              print('ITEM', it, '|', md.get('title'), '|', md.get('creator'), '|', md.get('date'))
               fs = [f for f in d.get('files', []) if f['name'].lower().endswith('.mp3')]
               print('MP3', len(fs), 'sources', sorted(set(f.get('source') for f in fs)))
-              for f in fs[:6] + fs[-4:]: print('  ', f['name'], f.get('source'), f.get('length'), f.get('size'), f.get('title'))
-              dirs = sorted(set(f['name'].rsplit('/', 1)[0] for f in fs if '/' in f['name']))
-              print('DIRS', dirs[:20])
+              for f in sorted(fs, key=lambda f: f['name'])[:8] + sorted(fs, key=lambda f: f['name'])[-4:]: print('  ', f['name'], f.get('source'), f.get('length'), f.get('size'), f.get('bitrate'))
           PY
-          f=$(python3 -c "import json;d=json.load(open('Fe_Thilal_Asiyrah.json'));print([x['name'] for x in d['files'] if x['name'].lower().endswith('.mp3')][0])")
-          curl -sS -o /dev/null -L -r 0-1000 -w "range %{http_code} %{url_effective}\n" "https://archive.org/download/Fe_Thilal_Asiyrah/$f"
+          curl -sSL --max-time 40 https://surahquran.com/mp3/Ahmed-Deban/ -o sq.html; grep -oE 'https?://[^"'"'"' ]+\.mp3' sq.html | sort -u | head -8; grep -oE 'حدر[^<]{0,60}' sq.html | head -5
