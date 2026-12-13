@@ -39,7 +39,9 @@
         <activity android:name=".PrompterActivity" android:exported="false" android:excludeFromRecents="true"
             android:configChanges="orientation|screenSize|keyboardHidden|uiMode" />
 
-        <service android:name=".PanelService" android:exported="false" />
+        <!-- type location: Android 10 gives a foreground service the GPS while another app (the navigation) is in front;
+             without it the trip, the riding and travel du'a, and the glare waited for the home screen -->
+        <service android:name=".PanelService" android:exported="false" android:foregroundServiceType="location" />
         <service android:name=".NotiListener" android:exported="true"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>

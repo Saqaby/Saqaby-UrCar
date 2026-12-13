@@ -83,7 +83,9 @@ public class PanelService extends Service implements Panel.Actions {
             boolean before = pr.contains("lat") || pr.contains("trip_start") || pr.contains("k_surah");
             pr.edit().putString("channel", before ? "test" : "stable").putBoolean("setup_done", before).apply();
         }
-        startForeground(1, notification());
+        // as a location service (the manifest's type): the GPS keeps coming while the navigation app is in front
+        if (android.os.Build.VERSION.SDK_INT >= 29) startForeground(1, notification(), android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
+        else startForeground(1, notification());
         quotes = new Quotes(this);
         try {
             java.io.InputStream in = getAssets().open("duas.json");
