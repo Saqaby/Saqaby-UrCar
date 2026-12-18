@@ -9,15 +9,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - run: |
-          curl -sSL --max-time 40 "https://www.youtube.com/feeds/videos.xml?playlist_id=PLCp8pahoEhI5pVaokIYvyzOpgDtDAVQEU" -o pl.xml
+          curl -sS --max-time 40 "https://itunes.apple.com/lookup?id=1638581998" -o lk.json; python3 -c "import json;r=json.load(open('lk.json'))['results'][0];print('FEED',r.get('feedUrl'),'|',r.get('collectionName'),'|',r.get('artistName'),'|',r.get('trackCount'))"
+          F=$(python3 -c "import json;print(json.load(open('lk.json'))['results'][0]['feedUrl'])"); curl -sSL --max-time 60 -A "Mozilla/5.0" "$F" -o feed.xml
           python3 - <<'PY'
           import xml.etree.ElementTree as ET
-          ns = {'a': 'http://www.w3.org/2005/Atom', 'yt': 'http://www.youtube.com/xml/schemas/2015', 'media': 'http://search.yahoo.com/mrss/'}
-          r = ET.parse('pl.xml').getroot()
-          print('TITLE', r.findtext('a:title', namespaces=ns), '| BY', r.findtext('a:author/a:name', namespaces=ns), '| CH', r.findtext('yt:channelId', namespaces=ns))
-          for e in r.findall('a:entry', ns): print('VID', e.findtext('yt:videoId', namespaces=ns), e.findtext('a:published', namespaces=ns)[:10], e.findtext('a:title', namespaces=ns))
+          ch = ET.parse('feed.xml').getroot().find('channel')
+          print('CH', ch.findtext('title'), '|', ch.findtext('{http://www.itunes.com/dtds/podcast-1.0.dtd}author'), '|', (ch.findtext('description') or '')[:200])
+          its = ch.findall('item'); print('ITEMS', len(its))
+          for it in its[:4] + its[-4:]:
+              e = it.find('enclosure'); print('IT', it.findtext('pubDate'), '|', it.findtext('title'), '|', it.findtext('{http://www.itunes.com/dtds/podcast-1.0.dtd}episode'), '|', it.findtext('{http://www.itunes.com/dtds/podcast-1.0.dtd}duration'), '|', e.get('url') if e is not None else None)
           PY
-          curl -sSL --max-time 40 -A "Mozilla/5.0" "https://www.youtube.com/playlist?list=PLCp8pahoEhI5pVaokIYvyzOpgDtDAVQEU" -o pl.html
-          grep -oE '"numVideosText":\{[^}]*\}|"stats":\[[^]]{0,200}' pl.html | head -3
-          grep -oE '<title>[^<]*' pl.html | head -1
-          grep -oE '"description":\{"simpleText":"[^"]{0,400}' pl.html | head -1
+          U=$(python3 -c "import xml.etree.ElementTree as ET;print(ET.parse('feed.xml').getroot().find('channel').find('item').find('enclosure').get('url'))"); curl -sS -o /dev/null -L -r 0-1000 -A "Mozilla/5.0" -w "range %{http_code} %{num_redirects} %{url_effective}\n" "$U"
