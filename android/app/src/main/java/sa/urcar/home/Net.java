@@ -41,9 +41,9 @@ final class Net {
         } finally { h.disconnect(); }
     }
 
-    /** archive.org's «download» link answers with a redirect to the file's own server: that server's link, so the
+    /** archive.org's «download» link (and Simplecast's) answers with a redirect to the file's own server: that server's link, so the
      *  screen's player streams it with no redirect to follow (it fell back to downloading the whole file on one). */
-    static boolean redirects(String url) { return url.startsWith("https://archive.org/download/"); }
+    static boolean redirects(String url) { return url.startsWith("https://archive.org/download/") || url.startsWith("https://injector.simplecastaudio.com/"); }
     static String direct(String url) {
         try {
             HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();

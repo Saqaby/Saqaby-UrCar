@@ -3,5 +3,7 @@
    "feed": "https://anchor.fm/s/28051c0c/podcast/rss", "match": ["قصة الن", "الجريوي"],
    "parts": [["الجزء الأول: في مكة", "مكة"], ["الجزء الثاني: في المدينة", "المدينة"], ["الجزء الثالث: في المدينة", "3 في المدينة|\\(3\\)"], ["أسئلة وأجوبة", "سؤالات"]]},
   {"name": "في ظلال السيرة", "by": "حمد الدريهم، إعداد محمد الصوياني", "source": "إذاعة القرآن الكريم، من أرشيف الإنترنت",
-   "archive": "Fe_Thilal_Asiyrah", "id": "zilal", "per": 100}
+   "archive": "Fe_Thilal_Asiyrah", "id": "zilal", "per": 100},
+  {"name": "صور من حياة الصحابة", "by": "كتاب عبدالرحمن رأفت الباشا، بصوت د. علي بشير أحمد", "source": "بودكاست Podcast Record",
+   "feed": "https://feeds.simplecast.com/VTlOcmqb", "match": [], "numbered": true, "per": 54}
 ]}

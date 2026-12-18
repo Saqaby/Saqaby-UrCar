@@ -35,14 +35,14 @@ def archive(s):
 for s in src['shows']:
     if 'archive' in s: out['shows'].append(archive(s)); continue
     ch = ET.fromstring(get(s['feed'])).find('channel')
-    parts = [{'name': p[0], 'episodes': []} for p in s['parts']]
+    parts = [{'name': p[0], 'episodes': []} for p in s.get('parts', [['', '']])]
     for it in ch.findall('item'):
         t = (it.findtext('title') or '').strip()
         if not all(m in t for m in s['match']): continue
         enc = it.find('enclosure')
         if enc is None or not enc.get('url'): continue
         which = None
-        for i, p in enumerate(s['parts']):
+        for i, p in enumerate(s.get('parts', [['', '']])):
             if re.search(p[1], t): which = i
         if which is None: continue
         when = email.utils.parsedate_to_datetime(it.findtext('pubDate')).timestamp() if it.findtext('pubDate') else 0
@@ -52,7 +52,17 @@ for s in src['shows']:
         # player then has no redirect to follow and can stream it (it fell back to downloading 50 MB first)
         m = re.search(r'/podcast/play/\d+/(https%3A.+)$', url)
         if m: url = urllib.parse.unquote(m.group(1))
-        parts[which]['episodes'].append({'id': (it.findtext('guid') or url)[-40:], 'title': t, 'url': url, 'at': int(when), 'dur': dur})
+        # Simplecast's link goes through two trackers (pscrb.fm, podderapp) before its own server: that server's link
+        m = re.search(r'/(injector\.simplecastaudio\.com/[^?]+?\.mp3)', url)
+        if m: url = 'https://' + m.group(1)
+        e = {'id': (it.findtext('guid') or url)[-40:], 'title': t, 'url': url, 'at': int(when), 'dur': dur}
+        if s.get('numbered'):   # the feed's own episode numbers (from 0): the order, and «n» from 1; the title kept whole
+            e['n'] = int(it.findtext('{http://www.itunes.com/dtds/podcast-1.0.dtd}episode')) + 1; e['at'] = e['n']
+        parts[which]['episodes'].append(e)
+    if 'parts' not in s:   # one list, in parts of «per», named by their numbers
+        eps = sorted(parts[0]['episodes'], key=lambda e: e['at']); per = s.get('per', 100)
+        ar = lambda x: str(x).translate(str.maketrans('0123456789', '٠١٢٣٤٥٦٧٨٩'))
+        parts = [{'name': ar(eps[i].get('n', i + 1)) + '–' + ar(eps[min(i + per, len(eps)) - 1].get('n', min(i + per, len(eps)))), 'episodes': eps[i:i + per]} for i in range(0, len(eps), per)]
     for p in parts:
         p['episodes'].sort(key=lambda e: e['at'])
         print(s['name'], p['name'], len(p['episodes']), file=sys.stderr)
