@@ -280,6 +280,29 @@ public class NotiListener extends NotificationListenerService {
         PlaybackState st = mc.getPlaybackState();
         return st != null && st.getState() == PlaybackState.STATE_PLAYING;
     }
+    /** Playing, or about to go on: loading mid-video (YouTube on a weak connection), seeking, going to the next one. */
+    static boolean busy(MediaController mc) {
+        PlaybackState st = mc.getPlaybackState();
+        if (st == null) return false;
+        switch (st.getState()) {
+            case PlaybackState.STATE_PLAYING: case PlaybackState.STATE_BUFFERING: case PlaybackState.STATE_CONNECTING:
+            case PlaybackState.STATE_FAST_FORWARDING: case PlaybackState.STATE_REWINDING:
+            case PlaybackState.STATE_SKIPPING_TO_NEXT: case PlaybackState.STATE_SKIPPING_TO_PREVIOUS: case PlaybackState.STATE_SKIPPING_TO_QUEUE_ITEM:
+                return true;
+            default: return false;
+        }
+    }
+    /** The other apps whose media session plays now or is about to go on (busy). */
+    static java.util.Set<String> busyPackages(Context c) {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        if (!allowed(c)) return out;
+        try {
+            MediaSessionManager m = (MediaSessionManager) c.getSystemService(Context.MEDIA_SESSION_SERVICE);
+            for (MediaController mc : m.getActiveSessions(new ComponentName(c, NotiListener.class)))
+                if (!mc.getPackageName().equals(c.getPackageName()) && busy(mc)) out.add(mc.getPackageName());
+        } catch (Exception ignored) { }
+        return out;
+    }
     static String appName(Context c, String pkg) {
         if (pkg.equals("com.tw.bt")) return "الجوال (بلوتوث)";
         try { return c.getPackageManager().getApplicationLabel(c.getPackageManager().getApplicationInfo(pkg, 0)).toString(); }

@@ -278,7 +278,9 @@ public class PanelService extends Service implements Panel.Actions {
     private boolean khatmaWasOn;
     private void guardKhatma() {
         if (!khatma.on) { khatmaWasOn = false; heldWhy = ""; return; }
-        java.util.Set<String> now = NotiListener.playingPackages(this);
+        // busy, not only «playing»: YouTube loading mid-video for two seconds counted as quiet, the khatma went on and
+        // took the sound, and YouTube stopped in the middle (the owner, after v131 let the trip start under YouTube)
+        java.util.Set<String> now = NotiListener.busyPackages(this);
         if (!khatmaWasOn) { khatmaWasOn = true; playingBefore.clear(); playingBefore.addAll(now); quiet = 0; }
         playingBefore.retainAll(now);   // one that stopped playing counts again when it plays again
         String why = inCall() ? "مكالمة" : null;
@@ -289,7 +291,9 @@ public class PanelService extends Service implements Panel.Actions {
             if (!why.equals(heldWhy)) { heldWhy = why; drawRadio(); }
             return;
         }
-        if (khatma.held() != null && !"focus".equals(khatma.held()) && ++quiet >= 2) {   // 2 seconds of quiet: it goes on
+        // still sound from another app (a session that says nothing, or between two videos): not quiet
+        if (((android.media.AudioManager) getSystemService(AUDIO_SERVICE)).isMusicActive()) { quiet = 0; return; }
+        if (khatma.held() != null && !"focus".equals(khatma.held()) && ++quiet >= 4) {   // 4 seconds of quiet: it goes on
             heldWhy = "";
             khatma.resume();
         }
@@ -367,6 +371,10 @@ public class PanelService extends Service implements Panel.Actions {
         return false;
     }
 
+    /** Another app plays, or is about to go on, or there is sound that is not ours. */
+    private boolean othersPlay() {
+        return !NotiListener.busyPackages(this).isEmpty() || ((android.media.AudioManager) getSystemService(AUDIO_SERVICE)).isMusicActive();
+    }
     /** Every two hours of a trip, a minute's reminder to rest; the khatma pauses after 3 minutes still and goes on when moving. */
     private void restAndStop(long now) {
         boolean moving = now - fixAt < 6000 && kmh >= 10;
@@ -378,7 +386,8 @@ public class PanelService extends Service implements Panel.Actions {
         if (moving) {
             stillSince = 0;
             if (khatma.on) khatmaMoved = true;
-            if (khatmaPausedByStop) { khatmaPausedByStop = false; if (!library.on()) khatma.start(); }
+            // moving again: on, unless something else plays now (YouTube started while parked is let be)
+            if (khatmaPausedByStop) { khatmaPausedByStop = false; if (!library.on() && !othersPlay()) khatma.start(); }
         } else {
             if (stillSince == 0) stillSince = now;
             if (khatma.on && khatmaMoved && now - stillSince > 3 * 60_000L) { khatma.stop(); khatmaPausedByStop = true; khatmaMoved = false; }
@@ -461,8 +470,7 @@ public class PanelService extends Service implements Panel.Actions {
                 suggestUntil = suggest == null ? 0 : now + 45_000;
                 if (Prefs.of(this).getBoolean("khatma_auto", true) && !khatma.on && !sound.radioOn) {
                     h.postDelayed(() -> {   // after the dhikr, and only if nothing else is playing
-                        MediaController mc = NotiListener.session(this);
-                        if (!khatma.on && !sound.radioOn && !library.on() && (mc == null || !NotiListener.playing(mc))) khatma.start();
+                        if (!khatma.on && !sound.radioOn && !library.on() && !othersPlay()) khatma.start();   // YouTube loading counts as playing
                     }, 20_000);
                 }
                 duaUntil = now + 60_000;
