@@ -1,0 +1,5 @@
+// Maven Central answers GitHub's runners with 429 at times: Google's mirror of it first, Central itself after
+pluginManagement { repositories { google(); maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }; mavenCentral(); gradlePluginPortal() } }
+dependencyResolutionManagement { repositories { google(); maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }; mavenCentral() } }
+rootProject.name = 'UrCar'
+include ':probe', ':app'
