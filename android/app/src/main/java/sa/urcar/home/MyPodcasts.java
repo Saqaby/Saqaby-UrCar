@@ -102,10 +102,17 @@ final class MyPodcasts {
         throw new Exception("لم أقرأ اسم القائمة من يوتيوب");
     }
 
-    /** The podcasts whose name matches: {name, by, feed, count} each (Apple's free search; no key, nothing about the driver sent). */
+    /** The feeds already added on this screen. */
+    static java.util.Set<String> feeds(Context c) {
+        java.util.Set<String> f = new java.util.HashSet<>();
+        for (JSONObject s : shows(c)) f.add(s.optString("feed"));
+        return f;
+    }
+
+    /** The podcasts whose name or whose author's name matches: {name, by, feed, count} each (Apple's free search; no key, nothing about the driver sent). */
     static List<String[]> search(String term) throws Exception {
         List<String[]> out = new ArrayList<>();
-        JSONArray r = new JSONObject(get("https://itunes.apple.com/search?media=podcast&limit=8&term=" + java.net.URLEncoder.encode(term, "UTF-8"))).optJSONArray("results");
+        JSONArray r = new JSONObject(get("https://itunes.apple.com/search?media=podcast&country=SA&limit=30&term=" + java.net.URLEncoder.encode(term, "UTF-8"))).optJSONArray("results");
         for (int i = 0; r != null && i < r.length(); i++) {
             JSONObject o = r.optJSONObject(i);
             if (o.optString("feedUrl").isEmpty()) continue;

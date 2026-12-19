@@ -63,7 +63,7 @@ public class PodcastActivity extends Activity {
         TextView title = Ui.text(this, 32, Ui.medium(this), th.fg);
         title.setText("بودكاست");
         top.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-        top.addView(chip("＋ أضف بودكاست", false, this::askLink));   // kept on this screen only (MyPodcasts)
+        top.addView(chip("＋ أضف بودكاست", false, () -> startActivity(new android.content.Intent(this, PodcastSearchActivity.class))));   // kept on this screen only (MyPodcasts)
         top.addView(chip("المكتبة الصوتية", false, this::finish));   // its player: the bar, ±15 s, pause and stop
         root.addView(top);
         ScrollView sv = new ScrollView(this);
@@ -75,79 +75,26 @@ public class PodcastActivity extends Activity {
     }
     @Override protected void onResume() {
         super.onResume();
+        shows = load(this);   // one added or taken off meanwhile
+        String o = openShow;
+        if (o != null) {
+            openShow = null;
+            for (int i = 0; i < shows.length(); i++) if (shows.optJSONObject(i).optString("id").equals(o)) { show = i; part = 0; }
+        }
         build();
         new Thread(() -> { if (MyPodcasts.refreshOld(this)) h.post(() -> { shows = load(this); if (!isFinishing()) build(); }); }).start();   // once a day
     }
 
-    // ------------------------------------------------------------------ «أضف بودكاست»
-    private void askLink() {
-        android.widget.EditText in = new android.widget.EditText(this);
-        in.setSingleLine(true);
-        in.setHint("رابط بودكاست أو قائمة تشغيل يوتيوب");
-        try {   // a link already copied: in the box
-            android.content.ClipboardManager cb = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-            CharSequence t = cb.hasPrimaryClip() ? cb.getPrimaryClip().getItemAt(0).getText() : null;
-            if (t != null && t.toString().trim().startsWith("http")) in.setText(t.toString().trim());
-        } catch (Exception ignored) { }
-        new android.app.AlertDialog.Builder(this)
-                .setTitle("أضف بودكاست")
-                .setMessage("الصق رابط البودكاست (Apple Podcasts أو RSS)، أو رابط قائمة تشغيل من يوتيوب ليُبحث عنها بين البودكاستات. "
-                        + "يُحفظ على هذه الشاشة وحدها.")
-                .setView(in)
-                .setPositiveButton("أضف", (d, w) -> addLink(in.getText().toString().trim()))
-                .setNegativeButton("إلغاء", null).show();
-    }
-    private void addLink(String link) {
-        if (!link.startsWith("http")) { toast("الصق رابطًا يبدأ بـ http"); return; }
-        toast(MyPodcasts.youtube(link) ? "يُبحث عن السلسلة بين البودكاستات…" : "تُجلب الحلقات…");
-        new Thread(() -> {
-            try {
-                if (MyPodcasts.youtube(link)) {
-                    String title = MyPodcasts.playlistTitle(link);
-                    java.util.List<String[]> found = MyPodcasts.search(title);
-                    h.post(() -> pick(title, found));
-                } else addFeed(MyPodcasts.feedOf(link));
-            } catch (Exception e) { h.post(() -> toast(msg(e))); }
-        }).start();
-    }
-    /** The podcasts named like the YouTube playlist: the driver picks the one that is the same series. */
-    private void pick(String title, java.util.List<String[]> found) {
-        if (isFinishing()) return;
-        if (found.isEmpty()) {
-            new android.app.AlertDialog.Builder(this).setTitle("«" + title + "»")
-                    .setMessage("لم أجد هذه السلسلة بودكاست. التطبيق لا يشغّل صوت يوتيوب نفسه، فلا تُضاف إلا إن كانت منشورة بودكاست.")
-                    .setPositiveButton("حسنًا", null).show();
-            return;
-        }
-        String[] items = new String[found.size()];
-        for (int i = 0; i < items.length; i++) {
-            String[] f = found.get(i);
-            items[i] = f[0] + (f[1].isEmpty() ? "" : " — " + f[1]) + ("0".equals(f[3]) ? "" : " (" + Ui.ar(f[3]) + " حلقة)");
-        }
-        new android.app.AlertDialog.Builder(this).setTitle("أيها «" + title + "»؟")
-                .setItems(items, (d, w) -> { toast("تُجلب الحلقات…"); new Thread(() -> addFeed(found.get(w)[2])).start(); })
-                .setNegativeButton("ولا واحدة", null).show();
-    }
-    /** On a thread: the feed fetched and kept; the page opens on it. */
-    private void addFeed(String feed) {
-        try {
-            JSONObject s = MyPodcasts.add(this, feed);
-            h.post(() -> {
-                shows = load(this);
-                for (int i = 0; i < shows.length(); i++) if (shows.optJSONObject(i).optString("id").equals(s.optString("id"))) show = i;
-                part = 0;
-                if (!isFinishing()) build();
-                toast("أُضيف «" + s.optString("name") + "»");
-            });
-        } catch (Exception e) { h.post(() -> toast(msg(e))); }
-    }
+    // ------------------------------------------------------------------ «أضف بودكاست»: its own page (PodcastSearchActivity)
+    /** The show just added on the search page: the page opens on it. */
+    static volatile String openShow;
     private void removeShow(JSONObject s) {
         new android.app.AlertDialog.Builder(this).setTitle("حذف «" + s.optString("name") + "»")
-                .setMessage("تُحذف من هذه الشاشة. يمكنك إضافتها مرة أخرى برابطها.")
+                .setMessage("تُحذف من هذه الشاشة. يمكنك إضافتها مرة أخرى من «أضف بودكاست».")
                 .setPositiveButton("احذف", (d, w) -> { MyPodcasts.remove(this, s.optString("id")); shows = load(this); show = 0; part = 0; build(); })
                 .setNegativeButton("لا", null).show();
     }
-    private static String msg(Exception e) {
+    static String msg(Exception e) {
         String m = e.getMessage();
         if (e instanceof java.net.UnknownHostException || e instanceof java.net.SocketTimeoutException) return "لا اتصال بالإنترنت. أعد المحاولة";
         if (m != null && m.matches(".*[\\u0600-\\u06FF].*")) return m;   // ours, in Arabic
