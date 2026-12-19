@@ -51,7 +51,8 @@ final class Listen {
                     @Override public void onPause() { if (mp != null && !paused) toggle(); }
                     @Override public void onStop() { stop(); }
                     @Override public void onSkipToNext() { if (on()) step.go(1); }
-                    @Override public void onSkipToPrevious() { if (on()) step.go(-1); }
+                    // «previous»: to the start of this one; pressed again within 3 seconds of its start, the one before
+                    @Override public void onSkipToPrevious() { if (!on()) return; if (position() > 3000) seekTo(0); else step.go(-1); }
                     @Override public void onSeekTo(long p) { seekTo((int) p); }
                 });
             }
