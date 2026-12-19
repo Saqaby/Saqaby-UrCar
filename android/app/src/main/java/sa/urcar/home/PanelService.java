@@ -106,6 +106,7 @@ public class PanelService extends Service implements Panel.Actions {
         khatma.changed = () -> h.post(this::drawRadio);
         library = new Listen(this);
         library.changed = () -> h.post(this::drawRadio);
+        library.step = d -> h.post(() -> libraryStep(d));   // the wheel's next and previous
         PrayerMath.method = Prefs.of(this).getString("calc", "isna");
         Ui.palette(this);
         if (!Prefs.of(this).getBoolean("vol_restored", false)) {   // the volume gestures (v106-109) may have left it low
@@ -792,6 +793,44 @@ public class PanelService extends Service implements Panel.Actions {
     void listenOn() { quietForLibrary(); library.resumeLast(); }
     /** A podcast's episode, now (the khatma keeps its place, the radio stops). */
     void listenEpisode(String id, String show, String url, String title) { quietForLibrary(); library.playEpisode(id, show, url, title, 0); }
+    /**
+     * The wheel's «next» (+1) or «previous» (-1) while the library plays: an episode, the show's next or previous one
+     * (across its parts); a surah, the next or previous surah the same reciter has. At either end it stays.
+     */
+    void libraryStep(int dir) {
+        Listen l = library;
+        if (l.episode()) {
+            String id = l.rid.substring(4);
+            org.json.JSONArray shows = PodcastActivity.load(this);
+            for (int i = 0; i < shows.length(); i++) {
+                java.util.List<org.json.JSONObject> all = new java.util.ArrayList<>();
+                org.json.JSONArray parts = shows.optJSONObject(i).optJSONArray("parts");
+                for (int p = 0; parts != null && p < parts.length(); p++) {
+                    org.json.JSONArray eps = parts.optJSONObject(p).optJSONArray("episodes");
+                    for (int k = 0; eps != null && k < eps.length(); k++) all.add(eps.optJSONObject(k));
+                }
+                for (int k = 0; k < all.size(); k++) {
+                    if (!all.get(k).optString("id").equals(id)) continue;
+                    int to = k + dir;
+                    if (to < 0 || to >= all.size()) { Toast.makeText(this, dir > 0 ? "هذه آخر حلقة" : "هذه أول حلقة", Toast.LENGTH_SHORT).show(); return; }
+                    org.json.JSONObject e = all.get(to);
+                    listenEpisode(e.optString("id"), shows.optJSONObject(i).optString("name"), e.optString("url"), e.optString("title"));
+                    return;
+                }
+            }
+            return;
+        }
+        org.json.JSONObject r = null;
+        for (int i = 0; i < khatma.reciters().length(); i++) if (khatma.reciters().optJSONObject(i).optString("id").equals(l.rid)) r = khatma.reciters().optJSONObject(i);
+        if (r == null) return;
+        int s = l.num + dir;
+        while (s >= 1 && s <= 114 && !Khatma.has(r, s)) s += dir;   // a reciter without every surah: the next he has
+        if (s < 1 || s > 114) return;
+        org.json.JSONObject su = khatma.surahs().optJSONObject(s - 1);
+        listen(r.optString("id"), r.optString("name"), r.optString("server"), s, su == null ? "" : su.optString("name"));
+    }
+    /** The khatma's media session off while the library holds the wheel's buttons, on again after (it is not playing then). */
+    void khatmaKeys(boolean on) { khatma.keys(on); }
     private void quietForLibrary() {
         if (khatma.on) { khatma.stop(); khatmaPausedByStop = false; }
         sound.stopRadio();

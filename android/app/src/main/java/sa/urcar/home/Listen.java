@@ -29,6 +29,55 @@ final class Listen {
     String reciter = "", surah = "", rid = "", server = "";
     int num;
     Runnable changed = () -> { };
+    /** The wheel's «next» (+1) and «previous» (-1): the next surah by the same reciter, or the next episode of the show (PanelService). */
+    interface Step { void go(int dir); }
+    Step step = d -> { };
+    private void notifyChanged() { session(); changed.run(); }
+
+    /**
+     * The steering wheel's buttons and the car's own display of what plays: a media session for the library, as the
+     * khatma has. Play and pause as its buttons, next and previous to the next surah (by the same reciter) or episode;
+     * the title, the reciter or show, and the length given to Android, for whatever shows them (the screen's media
+     * widget, and the instrument cluster if the car's own app passes on what a media session plays). No command is
+     * sent to the car's apps (AGENTS.md).
+     */
+    private android.media.session.MediaSession ms;
+    private void session() {
+        try {
+            if (ms == null) {
+                ms = new android.media.session.MediaSession(c, "UrCarLibrary");
+                ms.setCallback(new android.media.session.MediaSession.Callback() {
+                    @Override public void onPlay() { if (mp != null) { if (paused) toggle(); } else if (!fetching) resumeLast(); }
+                    @Override public void onPause() { if (mp != null && !paused) toggle(); }
+                    @Override public void onStop() { stop(); }
+                    @Override public void onSkipToNext() { if (on()) step.go(1); }
+                    @Override public void onSkipToPrevious() { if (on()) step.go(-1); }
+                    @Override public void onSeekTo(long p) { seekTo((int) p); }
+                });
+            }
+            if (!rid.isEmpty()) {
+                android.media.MediaMetadata.Builder md = new android.media.MediaMetadata.Builder()
+                        .putString(android.media.MediaMetadata.METADATA_KEY_TITLE, episode() ? surah : "سورة " + surah)
+                        .putString(android.media.MediaMetadata.METADATA_KEY_ARTIST, reciter)
+                        .putString(android.media.MediaMetadata.METADATA_KEY_ALBUM, episode() ? "بودكاست" : "المكتبة الصوتية");
+                if (duration() > 0) md.putLong(android.media.MediaMetadata.METADATA_KEY_DURATION, duration());
+                ms.setMetadata(md.build());
+            }
+            int st = mp == null ? (fetching ? android.media.session.PlaybackState.STATE_BUFFERING : android.media.session.PlaybackState.STATE_STOPPED)
+                    : paused ? android.media.session.PlaybackState.STATE_PAUSED : android.media.session.PlaybackState.STATE_PLAYING;
+            ms.setPlaybackState(new android.media.session.PlaybackState.Builder()
+                    .setActions(android.media.session.PlaybackState.ACTION_PLAY | android.media.session.PlaybackState.ACTION_PAUSE
+                            | android.media.session.PlaybackState.ACTION_PLAY_PAUSE | android.media.session.PlaybackState.ACTION_STOP
+                            | android.media.session.PlaybackState.ACTION_SKIP_TO_NEXT | android.media.session.PlaybackState.ACTION_SKIP_TO_PREVIOUS
+                            | android.media.session.PlaybackState.ACTION_SEEK_TO)
+                    .setState(st, position(), st == android.media.session.PlaybackState.STATE_PLAYING ? (episode() ? speed() : 1f) : 0f).build());
+            // the wheel's buttons go to one session: the library's while it plays or is paused, the khatma's (whose «play»
+            // starts it) when the library has stopped
+            boolean live = st != android.media.session.PlaybackState.STATE_STOPPED;
+            if (ms.isActive() != live) ms.setActive(live);
+            if (PanelService.live != null) PanelService.live.khatmaKeys(!live);
+        } catch (Exception ignored) { }
+    }
 
     Listen(Context c) { this.c = c.getApplicationContext(); am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE); }
 
@@ -47,7 +96,7 @@ final class Listen {
             if (mp == null) return;
             if (fc == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT || fc == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) { if (mp.isPlaying()) { mp.pause(); pausedByFocus = true; } }
             else if (fc == AudioManager.AUDIOFOCUS_GAIN) { if (pausedByFocus && !paused) { pausedByFocus = false; mp.start(); } }
-            else if (fc == AudioManager.AUDIOFOCUS_LOSS) { mp.pause(); paused = true; changed.run(); }
+            else if (fc == AudioManager.AUDIOFOCUS_LOSS) { mp.pause(); paused = true; notifyChanged(); }
         }).build();
         am.requestAudioFocus(focus);
         // a podcast's episode (s < 0): «server» is its own audio link; a surah: the reciter's folder and its number
@@ -62,7 +111,7 @@ final class Listen {
             new Thread(() -> { String u = Net.direct(url); h.post(() -> { fetching = false; if (focus != null && want.equals(rid + "/" + num)) start(aa, u, true, url, f); }); }).start();
         }
         else start(aa, url, true, url, f);
-        changed.run();
+        notifyChanged();
     }
 
     private void start(AudioAttributes aa, String src, boolean stream, String url, File f) {
@@ -82,7 +131,7 @@ final class Listen {
                 if (!paused) { m.start(); applySpeed(); }
                 h.removeCallbacks(saver);
                 h.postDelayed(saver, 5000);
-                changed.run();
+                notifyChanged();
             });
             mp.setOnCompletionListener(m -> { if (episode()) Prefs.of(c).edit().remove("ep_" + rid.substring(4)).apply(); forget(); release(); });   // heard to its end: nothing to go on from
             mp.setOnErrorListener((m, w, e) -> { if (stream) download(aa, url, f); else fail("الخطأ " + w + "/" + e); return true; });
@@ -94,7 +143,7 @@ final class Listen {
         if (mp != null) { try { mp.release(); } catch (Exception ignored) { } mp = null; }
         Toast.makeText(c, (episode() ? "تُنزَّل " : "تُنزَّل سورة ") + surah + "…", Toast.LENGTH_SHORT).show();
         fetching = true;
-        changed.run();
+        notifyChanged();
         new Thread(() -> {
             try {
                 File[] old = c.getCacheDir().listFiles();
@@ -151,7 +200,7 @@ final class Listen {
             mp.seekTo(Math.max(0, Math.min(ms, d - 1000)));
             save();
         } catch (Exception ignored) { }
-        changed.run();
+        notifyChanged();
     }
     /** Forward or back by that many ms (the ±15 s buttons). */
     void skip(int ms) { seekTo(position() + ms); }
@@ -172,7 +221,7 @@ final class Listen {
         float s = speed();
         Prefs.of(c).edit().putFloat("lib_speed", s < 1.25f ? 1.5f : s < 1.75f ? 2f : 1f).apply();
         applySpeed();
-        changed.run();
+        notifyChanged();
     }
     /** Set on the player only while it plays (on a paused one, Android would start it); the Quran always at its own pace. */
     private void applySpeed() {
@@ -192,7 +241,7 @@ final class Listen {
             if (mp.isPlaying()) { mp.pause(); paused = true; save(); }
             else { paused = false; if (focus != null) am.requestAudioFocus(focus); mp.start(); applySpeed(); }
         } catch (Exception ignored) { }
-        changed.run();
+        notifyChanged();
     }
 
     void stop() { save(); release(); }   // remembered, to go on from
@@ -203,6 +252,6 @@ final class Listen {
         if (focus != null) { am.abandonAudioFocusRequest(focus); focus = null; }
         paused = pausedByFocus = false;
         if (fetching) { fetching = false; was = true; }   // a stop while it comes down: it is not played when it arrives (focus is gone)
-        if (was) changed.run();
+        if (was) notifyChanged();
     }
 }

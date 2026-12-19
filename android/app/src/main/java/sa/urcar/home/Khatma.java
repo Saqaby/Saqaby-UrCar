@@ -70,6 +70,10 @@ final class Khatma {
             ms.setActive(true);
         } catch (Exception ignored) { }
     }
+    /** Off while the library plays (its own session has the wheel's buttons), on after; never while the khatma plays. */
+    void keys(boolean active) {
+        try { if (ms != null && !on && ms.isActive() != active) ms.setActive(active); } catch (Exception ignored) { }
+    }
     /** Back some seconds in the surah (the wheel's «previous»). */
     void back(int millis) {
         try { if (mp != null && on && held == null) mp.seekTo(Math.max(0, mp.getCurrentPosition() - millis)); } catch (Exception ignored) { }
