@@ -24,6 +24,22 @@ public class PodcastActivity extends Activity {
     private final Handler h = new Handler(Looper.getMainLooper());
     private Ui.Theme th;
     private LinearLayout list;
+    private ScrollView sv;
+    private PlayerBar bar;
+    private String shown = "";   // the episode marked when the list was built: another one playing, it is built again
+    /** Each second: the player, and the list again when what plays has changed (the next tapped, one ended, stopped). */
+    private final Runnable tick = new Runnable() { @Override public void run() { follow(); h.postDelayed(this, 1000); } };
+    private void follow() {
+        bar.update();
+        if (!mark().equals(shown)) build();
+    }
+    /** What the list marks: the episode playing, else the last one heard. */
+    private String mark() {
+        Listen l = listen();
+        if (l == null) return "";
+        String playing = l.on() && l.episode() ? l.rid.substring(4) : "";
+        return (playing.isEmpty() ? "last:" + l.lastEpisode() : "on:" + playing);
+    }
     private JSONArray shows;
     private int show, part = -1;
 
@@ -66,11 +82,14 @@ public class PodcastActivity extends Activity {
         top.addView(chip("＋ أضف بودكاست", false, () -> startActivity(new android.content.Intent(this, PodcastSearchActivity.class))));   // kept on this screen only (MyPodcasts)
         top.addView(chip("المكتبة الصوتية", false, this::finish));   // its player: the bar, ±15 s, pause and stop
         root.addView(top);
-        ScrollView sv = new ScrollView(this);
+        sv = new ScrollView(this);
         list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
         sv.addView(list);
         root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1) {{ topMargin = 14; }});
+        bar = new PlayerBar(this, th);   // the episode playing: its player here, so the page stays on the show
+        bar.changed = this::follow;
+        root.addView(bar, new LinearLayout.LayoutParams(-1, -2) {{ topMargin = 10; }});
         setContentView(root);
     }
     @Override protected void onResume() {
@@ -82,6 +101,7 @@ public class PodcastActivity extends Activity {
             for (int i = 0; i < shows.length(); i++) if (shows.optJSONObject(i).optString("id").equals(o)) { show = i; part = 0; }
         }
         build();
+        h.post(tick);
         new Thread(() -> { if (MyPodcasts.refreshOld(this)) h.post(() -> { shows = load(this); if (!isFinishing()) build(); }); }).start();   // once a day
     }
 
@@ -104,7 +124,12 @@ public class PodcastActivity extends Activity {
 
     private Listen listen() { return PanelService.live != null ? PanelService.live.libraryPlayer() : null; }
 
+    @Override protected void onPause() { h.removeCallbacks(tick); super.onPause(); }
+
     private void build() {
+        final int y = sv.getScrollY();   // built again while listening: the list stays where it was
+        shown = mark();
+        sv.post(() -> sv.scrollTo(0, y));
         list.removeAllViews();
         if (shows.length() == 0) { list.addView(note("لا بودكاست بعد.")); return; }
         Listen l = listen();
@@ -148,7 +173,7 @@ public class PodcastActivity extends Activity {
             go.setText("▶  تابع: " + parts.optJSONObject(at[0]).optString("name") + "، " + name(e));
             go.setPadding(26, 16, 26, 16);
             go.setBackground(Ui.box(th.sand, 0, 14));
-            go.setOnClickListener(v -> { if (PanelService.live != null) PanelService.live.listenOn(); finish(); });
+            go.setOnClickListener(v -> { if (PanelService.live != null) PanelService.live.listenOn(); follow(); });
             list.addView(go, new LinearLayout.LayoutParams(-1, -2) {{ topMargin = 16; }});
         }
 
@@ -193,7 +218,7 @@ public class PodcastActivity extends Activity {
             row.setOnClickListener(v -> {
                 if (PanelService.live == null) return;
                 PanelService.live.listenEpisode(id, s.optString("name"), url, t);
-                finish();   // to the library's player: its bar and its buttons
+                follow();   // the player at the bottom of this page; the list stays on the show
             });
             list.addView(row, new LinearLayout.LayoutParams(-1, -2) {{ topMargin = 8; }});
         }

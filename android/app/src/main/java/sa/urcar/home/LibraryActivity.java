@@ -25,30 +25,8 @@ public class LibraryActivity extends Activity {
     private Ui.Theme th;
     private LinearLayout reciters;
     private GridLayout surahs;
-    private TextView now, resume, space, posText;
-    private View pause;
-    private TextView speedBtn;
-    private Ui.Icon pauseIcon;
-    /** A square button with a sign in it (and its name for the screen reader). */
-    private View iconBtn(Ui.Icon icon, String name, Runnable r) {
-        android.widget.FrameLayout b = new android.widget.FrameLayout(this);
-        b.setBackground(Ui.box(th.panel, th.line, 14));
-        b.addView(icon, new android.widget.FrameLayout.LayoutParams(40, 40, Gravity.CENTER));
-        b.setContentDescription(name);
-        b.setOnClickListener(v -> r.run());
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(68, 64);
-        lp.setMarginEnd(12);
-        b.setLayoutParams(lp);
-        return b;
-    }
-    private LinearLayout seekRow;
-    private android.widget.SeekBar seek;
-    private boolean dragging;
-    /** «٣:٢٥» or «١:٠٣:٢٥». */
-    private static String time(int ms) {
-        int s = ms / 1000, h = s / 3600, m = (s % 3600) / 60;
-        return Ui.ar(h > 0 ? String.format(java.util.Locale.US, "%d:%02d:%02d", h, m, s % 60) : String.format(java.util.Locale.US, "%d:%02d", m, s % 60));
-    }
+    private TextView now, resume, space;
+    private PlayerBar bar;   // ⟲١٥ ‖/▶ ⟳١٥ ■, the speed, the bar and the time (the podcasts page has the same)
     private final TextView[] surahViews = new TextView[114];
     private String keptFor = "";   // the reciter whose downloaded surahs the frames show
     private final boolean[] kept = new boolean[114];
@@ -101,49 +79,12 @@ public class LibraryActivity extends Activity {
         LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, 0, 1);
         bl.topMargin = 16;
         root.addView(body, bl);
-        // the surah playing: back 15 s, the bar to move in it (drag or tap), forward 15 s, and where it is of how long
-        seekRow = new LinearLayout(this);
-        seekRow.setGravity(Gravity.CENTER_VERTICAL);
-        seekRow.setPadding(20, 10, 20, 10);
-        seekRow.setBackground(Ui.box(th.panel, th.line, 14));
-        View back = iconBtn(new Ui.Icon(this, Ui.Icon.BACK15, th.sand), "رجوع ١٥ ثانية", () -> { Listen l = listen(); if (l != null) l.skip(-15000); refresh(); });
-        View fwd = iconBtn(new Ui.Icon(this, Ui.Icon.FWD15, th.sand), "تقديم ١٥ ثانية", () -> { Listen l = listen(); if (l != null) l.skip(15000); refresh(); });
-        posText = Ui.text(this, 21, Ui.medium(this), th.fg);
-        posText.setTextDirection(View.TEXT_DIRECTION_LTR);
-        seek = new android.widget.SeekBar(this);
-        seek.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);   // filling from the right, as Arabic reads
-        seek.setProgressTintList(android.content.res.ColorStateList.valueOf(th.sand));
-        seek.setThumbTintList(android.content.res.ColorStateList.valueOf(th.sand));
-        seek.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(th.line));
-        seek.setMinimumHeight(56);
-        seek.setPadding(30, 20, 30, 20);
-        seek.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(android.widget.SeekBar b, int p, boolean user) { if (user) posText.setText(time(p) + " / " + time(b.getMax())); }
-            @Override public void onStartTrackingTouch(android.widget.SeekBar b) { dragging = true; }
-            @Override public void onStopTrackingTouch(android.widget.SeekBar b) { dragging = false; Listen l = listen(); if (l != null) l.seekTo(b.getProgress()); refresh(); }
-        });
-        // the player together at the bar (the owner's wish: with the bar it belongs to): ⟲١٥ ‖/▶ ⟳١٥ ■, the bar, the time
-        pauseIcon = new Ui.Icon(this, Ui.Icon.PAUSE, th.sandInk);
-        pause = iconBtn(pauseIcon, "إيقاف مؤقت", () -> { Listen l = listen(); if (l != null) l.toggle(); refresh(); });
-        pause.setBackground(Ui.box(th.sand, 0, 32));   // the main one, in the accent and round
-        LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(72, 72);
-        pl.setMarginEnd(12);
-        pause.setLayoutParams(pl);
-        View stop = iconBtn(new Ui.Icon(this, Ui.Icon.STOP, th.sand), "إيقاف", () -> { Listen l = listen(); if (l != null) l.stop(); refresh(); });
-        seekRow.addView(back);
-        seekRow.addView(pause);
-        seekRow.addView(fwd);
-        seekRow.addView(stop);
-        speedBtn = chip("١×", false, () -> { Listen l = listen(); if (l != null) l.nextSpeed(); refresh(); });   // 1 → 1.5 → 2 → 1
-        speedBtn.setContentDescription("سرعة التشغيل");
-        seekRow.addView(speedBtn);
-        LinearLayout.LayoutParams sbl = new LinearLayout.LayoutParams(0, -2, 1);
-        sbl.setMarginStart(6);
-        seekRow.addView(seek, sbl);
-        seekRow.addView(posText);
+        // the surah (or episode) playing: its player at its bar
+        bar = new PlayerBar(this, th);
+        bar.changed = this::refresh;
         LinearLayout.LayoutParams srl = new LinearLayout.LayoutParams(-1, -2);
         srl.topMargin = 12;
-        root.addView(seekRow, srl);
+        root.addView(bar, srl);
         LinearLayout bottom = new LinearLayout(this);   // go on from the last stop; the room left on the screen
         bottom.setGravity(Gravity.CENTER_VERTICAL);
         resume = Ui.text(this, 24, Ui.medium(this), th.sandInk);
@@ -280,25 +221,7 @@ public class LibraryActivity extends Activity {
         Listen l = listen();
         boolean on = l != null && l.on();
         now.setText(on ? (l.episode() ? l.surah : "سورة " + l.surah) + "، " + l.reciter + (l.paused() ? " (موقوفة)" : "") : "اختر القارئ ثم السورة");
-        speedBtn.setVisibility(on && l.episode() ? View.VISIBLE : View.GONE);   // the podcasts only: the Quran at one pace
-        if (on && l.episode()) {
-            float sp = l.speed();
-            String st = (sp == 1f ? "١" : sp == 1.5f ? "١٫٥" : "٢") + "×";
-            if (!st.contentEquals(speedBtn.getText())) speedBtn.setText(st);
-            speedBtn.setTextColor(sp == 1f ? th.fg : th.sand);
-        }
-        int pk = on && l.paused() ? Ui.Icon.PLAY : Ui.Icon.PAUSE;
-        if (pauseIcon.kind != pk) pauseIcon.set(pk, th.sandInk);
-        pause.setContentDescription(pk == Ui.Icon.PLAY ? "تابع" : "إيقاف مؤقت");
-        pause.setAlpha(on ? 1f : .4f);
-        int dur = on ? l.duration() : 0;
-        seekRow.setVisibility(on ? View.VISIBLE : View.GONE);
-        if (on && !dragging) {
-            if (seek.getMax() != Math.max(1, dur)) seek.setMax(Math.max(1, dur));
-            seek.setProgress(l.position());
-            seek.setEnabled(dur > 0);
-            posText.setText(dur > 0 ? time(l.position()) + " / " + time(dur) : l.fetching ? "يُنزَّل…" : "يُحمَّل…");
-        }
+        bar.update();
         String[] last = l == null ? null : l.last();
         resume.setVisibility(last == null ? View.GONE : View.VISIBLE);
         if (last != null) resume.setText(l.lastEpisode().isEmpty() ? "▶  تابع سورة " + last[0] + " بصوت " + last[1] + " من " + last[2]

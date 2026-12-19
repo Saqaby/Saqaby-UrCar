@@ -110,19 +110,19 @@ final class MyPodcasts {
     }
 
     /**
-     * The shows whose name or whose author's name matches, from three directories at once: Apple Podcasts (free, no
-     * key), Podcast Index (free, the app's key from the build: none, it is left out) and archive.org (free, no key:
-     * the audio collections, after the podcasts). {name, by, feed, count, source} each, a show found twice kept once.
+     * The shows whose name or whose author's name matches, from two directories at once: Apple Podcasts (free, no
+     * key) and Podcast Index (free, the app's key from the build: none, it is left out). archive.org is not searched
+     * (the owner's choice); an item of it added before still plays and is fetched again (fetchArchive). {name, by, feed, count, source} each, a show found twice kept once.
      * Nothing about the driver is sent: only the words searched for.
      */
     static List<String[]> search(String term) throws Exception {
-        final List<String[]>[] got = new List[3];
-        final Exception[] err = new Exception[3];
-        Thread[] t = new Thread[3];
-        for (int k = 0; k < 3; k++) {
+        final List<String[]>[] got = new List[2];
+        final Exception[] err = new Exception[2];
+        Thread[] t = new Thread[2];
+        for (int k = 0; k < 2; k++) {
             final int kk = k;
             t[k] = new Thread(() -> {
-                try { got[kk] = kk == 0 ? apple(term) : kk == 1 ? podcastIndex(term) : archive(term); }
+                try { got[kk] = kk == 0 ? apple(term) : podcastIndex(term); }
                 catch (Exception e) { err[kk] = e; }
             });
             t[k].start();
@@ -138,7 +138,7 @@ final class MyPodcasts {
                 if (seen.add(f) & seen.add(n)) out.add(r);
             }
         }
-        if (out.isEmpty() && got[0] == null && got[1] == null && got[2] == null && err[0] != null) throw err[0];   // all failed: offline
+        if (out.isEmpty() && got[0] == null && got[1] == null && err[0] != null) throw err[0];   // all failed: offline
         return out;
     }
     private static List<String[]> apple(String term) throws Exception {
@@ -167,21 +167,6 @@ final class MyPodcasts {
             JSONObject o = r.optJSONObject(i);
             if (o.optString("url").isEmpty()) continue;
             out.add(new String[]{o.optString("title"), o.optString("author"), o.optString("url"), String.valueOf(o.optInt("episodeCount")), "Podcast Index"});
-        }
-        return out;
-    }
-    /** archive.org's audio items whose title or creator matches; the feed is «archive:<identifier>». */
-    private static List<String[]> archive(String term) throws Exception {
-        List<String[]> out = new ArrayList<>();
-        String w = term.replaceAll("[\"():\\[\\]{}^~*?\\\\/!+-]", " ").replaceAll("\\s+", " ").trim();
-        if (w.isEmpty()) return out;
-        String q = "(title:(" + w + ") OR creator:(" + w + ")) AND mediatype:(audio)";
-        JSONObject j = new JSONObject(get("https://archive.org/advancedsearch.php?fl[]=identifier&fl[]=title&fl[]=creator&rows=15&output=json&q=" + enc(q)));
-        JSONArray r = j.optJSONObject("response") == null ? null : j.optJSONObject("response").optJSONArray("docs");
-        for (int i = 0; r != null && i < r.length(); i++) {
-            JSONObject o = r.optJSONObject(i);
-            String c = o.opt("creator") instanceof JSONArray ? o.optJSONArray("creator").optString(0) : o.optString("creator");
-            out.add(new String[]{o.optString("title"), c, "archive:" + o.optString("identifier"), "0", "أرشيف الإنترنت"});
         }
         return out;
     }
