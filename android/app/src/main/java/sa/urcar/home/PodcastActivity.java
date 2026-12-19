@@ -32,8 +32,10 @@ public class PodcastActivity extends Activity {
             java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
             byte[] buf = new byte[16384];
             for (int n; (n = in.read(buf)) > 0; ) b.write(buf, 0, n);
-            return new JSONObject(b.toString("UTF-8")).getJSONArray("shows");
-        } catch (Exception e) { return new JSONArray(); }
+            JSONArray a = new JSONObject(b.toString("UTF-8")).getJSONArray("shows");
+            for (JSONObject s : MyPodcasts.shows(c)) a.put(s);   // the ones added on this screen, after the app's own
+            return a;
+        } catch (Exception e) { JSONArray a = new JSONArray(); for (JSONObject s : MyPodcasts.shows(c)) a.put(s); return a; }
     }
     /** «قصة النور 3 في المدينة | 38 | الشيخ فهد الجريوي» → «الحلقة ٣٨»; one with a name of its own keeps it. */
     static String label(String title) {
@@ -61,6 +63,7 @@ public class PodcastActivity extends Activity {
         TextView title = Ui.text(this, 32, Ui.medium(this), th.fg);
         title.setText("بودكاست");
         top.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+        top.addView(chip("＋ أضف بودكاست", false, this::askLink));   // kept on this screen only (MyPodcasts)
         top.addView(chip("المكتبة الصوتية", false, this::finish));   // its player: the bar, ±15 s, pause and stop
         root.addView(top);
         ScrollView sv = new ScrollView(this);
@@ -70,7 +73,87 @@ public class PodcastActivity extends Activity {
         root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1) {{ topMargin = 14; }});
         setContentView(root);
     }
-    @Override protected void onResume() { super.onResume(); build(); }
+    @Override protected void onResume() {
+        super.onResume();
+        build();
+        new Thread(() -> { if (MyPodcasts.refreshOld(this)) h.post(() -> { shows = load(this); if (!isFinishing()) build(); }); }).start();   // once a day
+    }
+
+    // ------------------------------------------------------------------ «أضف بودكاست»
+    private void askLink() {
+        android.widget.EditText in = new android.widget.EditText(this);
+        in.setSingleLine(true);
+        in.setHint("رابط بودكاست أو قائمة تشغيل يوتيوب");
+        try {   // a link already copied: in the box
+            android.content.ClipboardManager cb = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            CharSequence t = cb.hasPrimaryClip() ? cb.getPrimaryClip().getItemAt(0).getText() : null;
+            if (t != null && t.toString().trim().startsWith("http")) in.setText(t.toString().trim());
+        } catch (Exception ignored) { }
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("أضف بودكاست")
+                .setMessage("الصق رابط البودكاست (Apple Podcasts أو RSS)، أو رابط قائمة تشغيل من يوتيوب ليُبحث عنها بين البودكاستات. "
+                        + "يُحفظ على هذه الشاشة وحدها.")
+                .setView(in)
+                .setPositiveButton("أضف", (d, w) -> addLink(in.getText().toString().trim()))
+                .setNegativeButton("إلغاء", null).show();
+    }
+    private void addLink(String link) {
+        if (!link.startsWith("http")) { toast("الصق رابطًا يبدأ بـ http"); return; }
+        toast(MyPodcasts.youtube(link) ? "يُبحث عن السلسلة بين البودكاستات…" : "تُجلب الحلقات…");
+        new Thread(() -> {
+            try {
+                if (MyPodcasts.youtube(link)) {
+                    String title = MyPodcasts.playlistTitle(link);
+                    java.util.List<String[]> found = MyPodcasts.search(title);
+                    h.post(() -> pick(title, found));
+                } else addFeed(MyPodcasts.feedOf(link));
+            } catch (Exception e) { h.post(() -> toast(msg(e))); }
+        }).start();
+    }
+    /** The podcasts named like the YouTube playlist: the driver picks the one that is the same series. */
+    private void pick(String title, java.util.List<String[]> found) {
+        if (isFinishing()) return;
+        if (found.isEmpty()) {
+            new android.app.AlertDialog.Builder(this).setTitle("«" + title + "»")
+                    .setMessage("لم أجد هذه السلسلة بودكاست. التطبيق لا يشغّل صوت يوتيوب نفسه، فلا تُضاف إلا إن كانت منشورة بودكاست.")
+                    .setPositiveButton("حسنًا", null).show();
+            return;
+        }
+        String[] items = new String[found.size()];
+        for (int i = 0; i < items.length; i++) {
+            String[] f = found.get(i);
+            items[i] = f[0] + (f[1].isEmpty() ? "" : " — " + f[1]) + ("0".equals(f[3]) ? "" : " (" + Ui.ar(f[3]) + " حلقة)");
+        }
+        new android.app.AlertDialog.Builder(this).setTitle("أيها «" + title + "»؟")
+                .setItems(items, (d, w) -> { toast("تُجلب الحلقات…"); new Thread(() -> addFeed(found.get(w)[2])).start(); })
+                .setNegativeButton("ولا واحدة", null).show();
+    }
+    /** On a thread: the feed fetched and kept; the page opens on it. */
+    private void addFeed(String feed) {
+        try {
+            JSONObject s = MyPodcasts.add(this, feed);
+            h.post(() -> {
+                shows = load(this);
+                for (int i = 0; i < shows.length(); i++) if (shows.optJSONObject(i).optString("id").equals(s.optString("id"))) show = i;
+                part = 0;
+                if (!isFinishing()) build();
+                toast("أُضيف «" + s.optString("name") + "»");
+            });
+        } catch (Exception e) { h.post(() -> toast(msg(e))); }
+    }
+    private void removeShow(JSONObject s) {
+        new android.app.AlertDialog.Builder(this).setTitle("حذف «" + s.optString("name") + "»")
+                .setMessage("تُحذف من هذه الشاشة. يمكنك إضافتها مرة أخرى برابطها.")
+                .setPositiveButton("احذف", (d, w) -> { MyPodcasts.remove(this, s.optString("id")); shows = load(this); show = 0; part = 0; build(); })
+                .setNegativeButton("لا", null).show();
+    }
+    private static String msg(Exception e) {
+        String m = e.getMessage();
+        if (e instanceof java.net.UnknownHostException || e instanceof java.net.SocketTimeoutException) return "لا اتصال بالإنترنت. أعد المحاولة";
+        if (m != null && m.matches(".*[\\u0600-\\u06FF].*")) return m;   // ours, in Arabic
+        return "لم يُضف: الرابط ليس بودكاست، أو لم يفتح";
+    }
+    private void toast(String s) { android.widget.Toast.makeText(this, s, android.widget.Toast.LENGTH_LONG).show(); }
 
     private Listen listen() { return PanelService.live != null ? PanelService.live.libraryPlayer() : null; }
 
@@ -82,6 +165,7 @@ public class PodcastActivity extends Activity {
         String last = l == null ? "" : l.lastEpisode();
         String mark = !playing.isEmpty() ? playing : last;
         if (part < 0) for (int i = 0; i < shows.length(); i++) if (find(shows.optJSONObject(i).optJSONArray("parts"), mark) != null) show = i;   // opens on the one last heard
+        if (show >= shows.length()) show = 0;
         JSONObject s = shows.optJSONObject(show);
         JSONArray parts = s.optJSONArray("parts");
         int[] at = find(parts, mark);
@@ -93,15 +177,23 @@ public class PodcastActivity extends Activity {
                 final int ii = i;
                 st.addView(chip(shows.optJSONObject(i).optString("name"), i == show, () -> { if (show != ii) { show = ii; part = 0; build(); } }));
             }
-            list.addView(st, new LinearLayout.LayoutParams(-2, -2) {{ bottomMargin = 14; }});
+            android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(this);   // more shows than the width
+            hs.setHorizontalScrollBarEnabled(false);
+            hs.addView(st);
+            list.addView(hs, new LinearLayout.LayoutParams(-1, -2) {{ bottomMargin = 14; }});
         }
 
         TextView name = Ui.text(this, 30, Ui.display(this), th.sand);
         name.setText(s.optString("name"));
         list.addView(name);
         TextView by = Ui.text(this, 20, Ui.regular(this), th.muted);
-        by.setText(s.optString("by") + " · " + s.optString("source"));
+        by.setText(s.optString("by").isEmpty() ? s.optString("source") : s.optString("by") + " · " + s.optString("source"));
         list.addView(by, new LinearLayout.LayoutParams(-2, -2) {{ topMargin = 2; }});
+        if (s.optBoolean("mine")) {   // added on this screen: it can be taken off
+            final JSONObject ms = s;
+            TextView del = chip("حذف هذه السلسلة", false, () -> removeShow(ms));
+            list.addView(del, new LinearLayout.LayoutParams(-2, -2) {{ topMargin = 10; }});
+        }
 
         if (at != null && playing.isEmpty()) {   // go on with the last one heard, from where it stopped
             TextView go = Ui.text(this, 24, Ui.medium(this), th.sandInk);
@@ -119,8 +211,12 @@ public class PodcastActivity extends Activity {
             JSONObject po = parts.optJSONObject(p);
             tabs.addView(chip(po.optString("name") + "  (" + Ui.ar(po.optJSONArray("episodes").length()) + ")", p == part, () -> { part = pp; build(); }));
         }
-        list.addView(tabs, new LinearLayout.LayoutParams(-2, -2) {{ topMargin = 18; }});
+        android.widget.HorizontalScrollView ts = new android.widget.HorizontalScrollView(this);   // a long show: many parts
+        ts.setHorizontalScrollBarEnabled(false);
+        ts.addView(tabs);
+        list.addView(ts, new LinearLayout.LayoutParams(-1, -2) {{ topMargin = 18; }});
 
+        if (part >= parts.length()) part = 0;
         JSONArray eps = parts.optJSONObject(part).optJSONArray("episodes");
         for (int i = 0; i < eps.length(); i++) {
             JSONObject e = eps.optJSONObject(i);
@@ -154,7 +250,8 @@ public class PodcastActivity extends Activity {
             });
             list.addView(row, new LinearLayout.LayoutParams(-1, -2) {{ topMargin = 8; }});
         }
-        list.addView(note("الحلقات من " + s.optString("source") + "، وتعمل من رابطها مباشرة دون نسخها، وتحتاج إنترنت. تُحدَّث القائمة أسبوعيًا."));
+        list.addView(note(s.optBoolean("mine") ? "أضفتها أنت، ومحفوظة على هذه الشاشة وحدها ولا تظهر في غيرها. تعمل من رابطها مباشرة وتحتاج إنترنت، وتُحدَّث يوميًا عند فتح هذه الصفحة."
+                : "الحلقات من " + s.optString("source") + "، وتعمل من رابطها مباشرة دون نسخها، وتحتاج إنترنت. تُحدَّث القائمة أسبوعيًا."));
     }
     private static int[] find(JSONArray parts, String id) {
         if (id.isEmpty()) return null;
