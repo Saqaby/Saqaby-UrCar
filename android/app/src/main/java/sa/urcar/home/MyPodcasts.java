@@ -109,20 +109,87 @@ final class MyPodcasts {
         return f;
     }
 
-    /** The podcasts whose name or whose author's name matches: {name, by, feed, count} each (Apple's free search; no key, nothing about the driver sent). */
+    /**
+     * The shows whose name or whose author's name matches, from three directories at once: Apple Podcasts (free, no
+     * key), Podcast Index (free, the app's key from the build: none, it is left out) and archive.org (free, no key:
+     * the audio collections, after the podcasts). {name, by, feed, count, source} each, a show found twice kept once.
+     * Nothing about the driver is sent: only the words searched for.
+     */
     static List<String[]> search(String term) throws Exception {
+        final List<String[]>[] got = new List[3];
+        final Exception[] err = new Exception[3];
+        Thread[] t = new Thread[3];
+        for (int k = 0; k < 3; k++) {
+            final int kk = k;
+            t[k] = new Thread(() -> {
+                try { got[kk] = kk == 0 ? apple(term) : kk == 1 ? podcastIndex(term) : archive(term); }
+                catch (Exception e) { err[kk] = e; }
+            });
+            t[k].start();
+        }
+        for (Thread x : t) x.join(35000);
         List<String[]> out = new ArrayList<>();
-        JSONArray r = new JSONObject(get("https://itunes.apple.com/search?media=podcast&country=SA&limit=30&term=" + java.net.URLEncoder.encode(term, "UTF-8"))).optJSONArray("results");
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (List<String[]> l : got) {
+            if (l == null) continue;
+            for (String[] r : l) {
+                String f = r[2].toLowerCase(java.util.Locale.US).replaceFirst("^https?://", "").replaceFirst("/+$", "");
+                String n = (r[0] + "|" + r[1]).replaceAll("\\s+", "");
+                if (seen.add(f) & seen.add(n)) out.add(r);
+            }
+        }
+        if (out.isEmpty() && got[0] == null && got[1] == null && got[2] == null && err[0] != null) throw err[0];   // all failed: offline
+        return out;
+    }
+    private static List<String[]> apple(String term) throws Exception {
+        List<String[]> out = new ArrayList<>();
+        JSONArray r = new JSONObject(get("https://itunes.apple.com/search?media=podcast&country=SA&limit=30&term=" + enc(term))).optJSONArray("results");
         for (int i = 0; r != null && i < r.length(); i++) {
             JSONObject o = r.optJSONObject(i);
             if (o.optString("feedUrl").isEmpty()) continue;
-            out.add(new String[]{o.optString("collectionName"), o.optString("artistName"), o.optString("feedUrl"), String.valueOf(o.optInt("trackCount"))});
+            out.add(new String[]{o.optString("collectionName"), o.optString("artistName"), o.optString("feedUrl"), String.valueOf(o.optInt("trackCount")), "Apple Podcasts"});
         }
         return out;
     }
+    /** Podcast Index's search (its API: the key, the time and SHA-1 of key + secret + time in the headers). */
+    private static List<String[]> podcastIndex(String term) throws Exception {
+        List<String[]> out = new ArrayList<>();
+        String key = BuildConfig.PI_KEY, secret = BuildConfig.PI_SECRET;
+        if (key.isEmpty() || secret.isEmpty()) return out;
+        String now = String.valueOf(System.currentTimeMillis() / 1000);
+        byte[] d = java.security.MessageDigest.getInstance("SHA-1").digest((key + secret + now).getBytes("UTF-8"));
+        StringBuilder hex = new StringBuilder();
+        for (byte b : d) hex.append(String.format("%02x", b));
+        java.util.Map<String, String> hd = new java.util.HashMap<>();
+        hd.put("X-Auth-Date", now); hd.put("X-Auth-Key", key); hd.put("Authorization", hex.toString());
+        JSONArray r = new JSONObject(get("https://api.podcastindex.org/api/1.0/search/byterm?max=30&q=" + enc(term), hd)).optJSONArray("feeds");
+        for (int i = 0; r != null && i < r.length(); i++) {
+            JSONObject o = r.optJSONObject(i);
+            if (o.optString("url").isEmpty()) continue;
+            out.add(new String[]{o.optString("title"), o.optString("author"), o.optString("url"), String.valueOf(o.optInt("episodeCount")), "Podcast Index"});
+        }
+        return out;
+    }
+    /** archive.org's audio items whose title or creator matches; the feed is «archive:<identifier>». */
+    private static List<String[]> archive(String term) throws Exception {
+        List<String[]> out = new ArrayList<>();
+        String w = term.replaceAll("[\"():\\[\\]{}^~*?\\\\/!+-]", " ").replaceAll("\\s+", " ").trim();
+        if (w.isEmpty()) return out;
+        String q = "(title:(" + w + ") OR creator:(" + w + ")) AND mediatype:(audio)";
+        JSONObject j = new JSONObject(get("https://archive.org/advancedsearch.php?fl[]=identifier&fl[]=title&fl[]=creator&rows=15&output=json&q=" + enc(q)));
+        JSONArray r = j.optJSONObject("response") == null ? null : j.optJSONObject("response").optJSONArray("docs");
+        for (int i = 0; r != null && i < r.length(); i++) {
+            JSONObject o = r.optJSONObject(i);
+            String c = o.opt("creator") instanceof JSONArray ? o.optJSONArray("creator").optString(0) : o.optString("creator");
+            out.add(new String[]{o.optString("title"), c, "archive:" + o.optString("identifier"), "0", "أرشيف الإنترنت"});
+        }
+        return out;
+    }
+    private static String enc(String s) throws Exception { return java.net.URLEncoder.encode(s, "UTF-8"); }
 
     // ------------------------------------------------------------------ the feed
     private static JSONObject fetch(String feed, String id) throws Exception {
+        if (feed.startsWith("archive:")) return fetchArchive(feed, id);
         XmlPullParser p = android.util.Xml.newPullParser();
         p.setInput(new java.io.StringReader(get(feed)));
         String name = "", by = "";
@@ -176,6 +243,49 @@ final class MyPodcasts {
                 .put("source", "أضفته أنت").put("feed", feed).put("mine", true).put("fetched", System.currentTimeMillis()).put("parts", parts);
     }
 
+    /** An archive.org item: its own audio files (not the copies it makes), in the order of their numbers, else of their names. */
+    private static JSONObject fetchArchive(String feed, String id) throws Exception {
+        String item = feed.substring(8);
+        JSONObject d = new JSONObject(get("https://archive.org/metadata/" + enc(item)));
+        JSONArray fs = d.optJSONArray("files");
+        List<JSONObject> eps = new ArrayList<>();
+        for (int i = 0; fs != null && i < fs.length(); i++) {
+            JSONObject f = fs.optJSONObject(i);
+            String n = f.optString("name"), low = n.toLowerCase(java.util.Locale.US);
+            if (!"original".equals(f.optString("source")) || !(low.endsWith(".mp3") || low.endsWith(".m4a") || low.endsWith(".ogg"))) continue;
+            eps.add(f);
+        }
+        if (eps.isEmpty()) throw new Exception("لا ملفات صوتية في هذه المادة من الأرشيف");
+        final Pattern num = Pattern.compile("(\\d+)");
+        Collections.sort(eps, (a, b) -> {
+            Matcher x = num.matcher(a.optString("name")), y = num.matcher(b.optString("name"));
+            if (x.find() && y.find()) { int c = Long.compare(Long.parseLong(x.group(1)), Long.parseLong(y.group(1))); if (c != 0) return c; }
+            return a.optString("name").compareTo(b.optString("name"));
+        });
+        JSONArray parts = new JSONArray();
+        int per = 100;
+        for (int i = 0; i < eps.size(); i += per) {
+            JSONArray list = new JSONArray();
+            for (int k = i; k < Math.min(i + per, eps.size()); k++) {
+                JSONObject f = eps.get(k);
+                String n = f.optString("name");
+                String t = f.optString("title", "").replaceFirst("^\\d+[_\\s.-]*", "").trim();
+                if (t.isEmpty()) t = n.replaceFirst("\\.[^.]+$", "").replace('_', ' ').trim();
+                int sec = (int) f.optDouble("length", 0);
+                StringBuilder path = new StringBuilder();
+                for (String seg : n.split("/")) path.append(path.length() > 0 ? "/" : "").append(enc(seg).replace("+", "%20"));
+                list.put(new JSONObject().put("id", id + "-" + Integer.toHexString(n.hashCode())).put("n", k + 1).put("title", t)
+                        .put("url", "https://archive.org/download/" + item + "/" + path).put("dur", sec > 0 ? String.format(java.util.Locale.US, "%d:%02d", sec / 60, sec % 60) : ""));
+            }
+            parts.put(new JSONObject().put("name", eps.size() <= per ? "الحلقات" : Ui.ar(i + 1) + "–" + Ui.ar(Math.min(i + per, eps.size()))).put("episodes", list));
+        }
+        JSONObject md = d.optJSONObject("metadata");
+        String name = md == null ? item : md.opt("title") instanceof JSONArray ? md.optJSONArray("title").optString(0) : md.optString("title", item);
+        String by = md == null ? "" : md.opt("creator") instanceof JSONArray ? md.optJSONArray("creator").optString(0) : md.optString("creator", "");
+        return new JSONObject().put("id", id).put("name", name).put("by", by).put("source", "أضفته أنت، من أرشيف الإنترنت")
+                .put("feed", feed).put("mine", true).put("fetched", System.currentTimeMillis()).put("parts", parts);
+    }
+
     // ------------------------------------------------------------------ the screen's own files
     private static File file(Context c, String id) { return new File(c.getFilesDir(), "mypod_" + id.replaceAll("[^A-Za-z0-9_-]", "_") + ".json"); }
     private static String read(File f) throws Exception {
@@ -191,8 +301,10 @@ final class MyPodcasts {
         try (FileOutputStream out = new FileOutputStream(part)) { out.write(s.getBytes("UTF-8")); }
         if (!part.renameTo(f)) throw new Exception("لم يُحفظ");
     }
-    private static String get(String url) throws Exception {
+    private static String get(String url) throws Exception { return get(url, null); }
+    private static String get(String url, java.util.Map<String, String> headers) throws Exception {
         HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
+        if (headers != null) for (java.util.Map.Entry<String, String> e : headers.entrySet()) h.setRequestProperty(e.getKey(), e.getValue());
         h.setConnectTimeout(15000);
         h.setReadTimeout(30000);
         h.setInstanceFollowRedirects(true);

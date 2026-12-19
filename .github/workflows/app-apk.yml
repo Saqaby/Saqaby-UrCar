@@ -32,6 +32,8 @@ jobs:
         env:
           URCAR_KEYSTORE: ${{ runner.temp }}/urcar.keystore
           URCAR_KEYSTORE_PASSWORD: ${{ secrets.URCAR_KEYSTORE_PASSWORD }}
+          PODCASTINDEX_KEY: ${{ secrets.PODCASTINDEX_KEY }}
+          PODCASTINDEX_SECRET: ${{ secrets.PODCASTINDEX_SECRET }}
         # Maven Central answers 429 «Too Many Requests» to GitHub's runners at times (builds 114, 115): tried three times
         run: |
           for try in 1 2 3; do

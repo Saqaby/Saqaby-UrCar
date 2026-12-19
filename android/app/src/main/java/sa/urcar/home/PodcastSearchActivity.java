@@ -16,8 +16,8 @@ import android.widget.TextView;
 import java.util.List;
 
 /**
- * «أضف بودكاست»: a search box, for the name of a podcast or of the one who gives it (Apple Podcasts' free directory,
- * which lists the shows of the other platforms too: Spotify, Anchor, Simplecast …), and the shows found; one tap
+ * «أضف بودكاست»: a search box, for the name of a podcast or of the one who gives it (Apple Podcasts, Podcast Index
+ * and archive.org's audio, MyPodcasts.search), and the shows found with where each was found; one tap
  * adds a show to this screen alone (MyPodcasts) and the podcasts page opens on it. A link pasted in the box works as
  * well: a podcast's (Apple Podcasts or RSS), or a YouTube playlist's, whose title is then searched for.
  */
@@ -73,8 +73,8 @@ public class PodcastSearchActivity extends Activity {
         sv.addView(list);
         root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1) {{ topMargin = 12; }});
         setContentView(root);
-        list.addView(note("ابحث بالاسم، مثل: «صور من حياة الصحابة» أو «علي بشير». تظهر البودكاستات المنشورة في Apple Podcasts "
-                + "وما تجمعه من Spotify وغيرها، واضغط على أحدها لإضافته. تُحفظ على هذه الشاشة وحدها. ويمكنك لصق رابط بودكاست أو قائمة تشغيل من يوتيوب."));
+        list.addView(note("ابحث بالاسم، مثل: «صور من حياة الصحابة» أو «علي بشير». يُبحث في Apple Podcasts وPodcast Index وأرشيف الإنترنت، "
+                + "واضغط على أحدها لإضافته. تُحفظ على هذه الشاشة وحدها. ويمكنك لصق رابط بودكاست أو قائمة تشغيل من يوتيوب."));
         box.requestFocus();
     }
 
@@ -103,7 +103,7 @@ public class PodcastSearchActivity extends Activity {
             return;
         }
         java.util.Set<String> have = MyPodcasts.feeds(this);
-        for (String[] f : found) {   // {name, by, feed, count}
+        for (String[] f : found) {   // {name, by, feed, count, source}
             final String feed = f[2];
             boolean added = have.contains(feed);
             LinearLayout r = new LinearLayout(this);
@@ -115,7 +115,7 @@ public class PodcastSearchActivity extends Activity {
             r.addView(n);
             TextView by = Ui.text(this, 19, Ui.regular(this), th.muted);
             String count = "0".equals(f[3]) ? "" : Ui.ar(f[3]) + " حلقة";
-            by.setText(join(f[1], count, added ? "مضاف ✓" : ""));
+            by.setText(join(f[1], count, f[4], added ? "مضاف ✓" : ""));   // and where it was found
             r.addView(by);
             r.setOnClickListener(v -> {
                 if (adding) return;
@@ -125,7 +125,7 @@ public class PodcastSearchActivity extends Activity {
             });
             list.addView(r, new LinearLayout.LayoutParams(-1, -2) {{ topMargin = 8; }});
         }
-        list.addView(note("من دليل Apple Podcasts. الحلقات تعمل من روابط أصحابها وتحتاج إنترنت."));
+        list.addView(note("من Apple Podcasts وPodcast Index وأرشيف الإنترنت (بعد البودكاستات). الحلقات تعمل من روابطها وتحتاج إنترنت، وما في الأرشيف رفعه أشخاص فقد يكون ناقصًا."));
     }
 
     /** The show fetched and kept on this screen; the podcasts page opens on it. «line»: the row to tell a failure on. */

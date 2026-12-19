@@ -9,14 +9,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - run: |
-          curl -sS --max-time 40 "https://itunes.apple.com/lookup?id=1638581998" -o lk.json; python3 -c "import json;r=json.load(open('lk.json'))['results'][0];print('FEED',r.get('feedUrl'),'|',r.get('collectionName'),'|',r.get('artistName'),'|',r.get('trackCount'))"
-          F=$(python3 -c "import json;print(json.load(open('lk.json'))['results'][0]['feedUrl'])"); curl -sSL --max-time 60 -A "Mozilla/5.0" "$F" -o feed.xml
-          python3 - <<'PY'
-          import xml.etree.ElementTree as ET
-          ch = ET.parse('feed.xml').getroot().find('channel')
-          print('CH', ch.findtext('title'), '|', ch.findtext('{http://www.itunes.com/dtds/podcast-1.0.dtd}author'), '|', (ch.findtext('description') or '')[:200])
-          its = ch.findall('item'); print('ITEMS', len(its))
-          for it in its[:4] + its[-4:]:
-              e = it.find('enclosure'); print('IT', it.findtext('pubDate'), '|', it.findtext('title'), '|', it.findtext('{http://www.itunes.com/dtds/podcast-1.0.dtd}episode'), '|', it.findtext('{http://www.itunes.com/dtds/podcast-1.0.dtd}duration'), '|', e.get('url') if e is not None else None)
-          PY
-          U=$(python3 -c "import xml.etree.ElementTree as ET;print(ET.parse('feed.xml').getroot().find('channel').find('item').find('enclosure').get('url'))"); curl -sS -o /dev/null -L -r 0-1000 -A "Mozilla/5.0" -w "range %{http_code} %{num_redirects} %{url_effective}\n" "$U"
+          for w in "في ظلال السيرة" "الدريهم" "صور من حياة الصحابة"; do
+            q="(title:($w) OR creator:($w)) AND mediatype:(audio)"
+            curl -sS -G --max-time 40 "https://archive.org/advancedsearch.php" --data-urlencode "q=$q" -d "fl[]=identifier" -d "fl[]=title" -d "fl[]=creator" -d rows=15 -d output=json -o a.json
+            python3 -c "import json,sys;d=json.load(open('a.json'))['response'];print('Q',sys.argv[1],d['numFound']);[print('  ',x['identifier'],'|',x.get('title'),'|',x.get('creator')) for x in d['docs'][:6]]" "$w"
+          done
