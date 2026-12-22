@@ -349,6 +349,17 @@ final class Drive extends LinearLayout {
 
     private static final String[] DIRS = {"شمال", "شمال شرق", "شرق", "جنوب شرق", "جنوب", "جنوب غرب", "غرب", "شمال غرب"};
 
+    /** Standing a while («العصري»): what the wheel shows in place of the speed, {over it, the number, under it}; null: the speed. */
+    String[] parked;
+    float parkedPart, dim;   // how much of the wait has gone; how far the light wheel is dimmed (after Isha)
+    void showParked(String[] p, float part) {
+        if (java.util.Arrays.equals(p, parked) && Math.abs(part - parkedPart) < .004f) return;
+        parked = p; parkedPart = part;
+        set(heading, p != null ? p[0] : compass.bearing < 0 ? "الاتجاه أثناء السير" : DIRS[Math.round(compass.bearing / 45f) % 8]);
+        dial.invalidate();
+    }
+    void showDim(float f) { if (Math.abs(f - dim) > .03f || f != dim && (f == 0 || f == 1)) { dim = f; dial.invalidate(); } }
+
     /** kmh < 0: no GPS fix; bearing < 0: unknown (only while moving does GPS give one). */
     void showSpeed(int kmh, float bearing, int limit) {
         boolean now = Ui.blocks() && limit > 0 && kmh > limit - (over ? 3 : 0);   // back only when clearly under: no flicker at the edge
@@ -360,8 +371,8 @@ final class Drive extends LinearLayout {
         if (bearing >= 0) {
             compass.bearing = bearing;
             compass.invalidate();
-            set(heading, DIRS[Math.round(bearing / 45f) % 8]);
-        } else if (compass.bearing < 0) set(heading, "الاتجاه أثناء السير");
+            if (parked == null) set(heading, DIRS[Math.round(bearing / 45f) % 8]);
+        } else if (compass.bearing < 0 && parked == null) set(heading, "الاتجاه أثناء السير");
     }
     /** What a tap on the orange line does (the rest reminder: a search for a station); null: nothing. */
     void setAlertAction(Runnable r) { alertBox.setOnClickListener(r == null ? null : v -> r.run()); alertBox.setClickable(r != null); }
@@ -489,6 +500,19 @@ final class Drive extends LinearLayout {
         h.lineTo(x - s * .7f, y + s); h.lineTo(x - s * .7f, y - s * .1f); h.lineTo(x - s, y - s * .1f); h.close();
         cv.drawPath(h, p);
     }
+    /** The Kaaba: a black block with its gold band, on a white round so that it is seen on any ground. */
+    static void kaaba(Canvas cv, float x, float y, float s) {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(0xffffffff); cv.drawCircle(x, y, s * 1.6f, p);
+        p.setColor(0xff101010); cv.drawRoundRect(x - s * .88f, y - s * .92f, x + s * .88f, y + s * .92f, s * .16f, s * .16f, p);
+        p.setColor(0xfff5c21b); cv.drawRect(x - s * .88f, y - s * .5f, x + s * .88f, y - s * .14f, p);
+    }
+    /** The home's mark kept clear of the Kaaba's: where the two would touch, the home gives way (the qibla stays exact). */
+    static float apart(float home, float qibla, float least) {
+        if (home < 0 || qibla < 0) return home;
+        float d = ((home - qibla) % 360 + 540) % 360 - 180;
+        return Math.abs(d) >= least ? home : (qibla + (d < 0 ? -least : least) + 360) % 360;
+    }
     void showHome(float b) { if (Math.abs(compass.home - b) > .5f) { compass.home = b; compass.invalidate(); } }
 
     /** A compass rose that turns: the car's arrow points up, north («ش») moves around it. */
@@ -540,15 +564,14 @@ final class Drive extends LinearLayout {
                 cv.restore();
             }
             label.setColor(gold);
-            if (home >= 0) { cv.save(); cv.rotate(home, cx, cy); house(cv, cx, cy - r * .9f, r * .15f, 0xff4fbf7a); cv.restore(); }   // the home, green
-            if (qibla >= 0) {   // the qibla: a gold mark on the rim, in the same turning frame as north
+            if (home >= 0) { cv.save(); cv.rotate(apart(home, qibla, 20), cx, cy); house(cv, cx, cy - r * .9f, r * .15f, 0xff4fbf7a); cv.restore(); }   // the home, green
+            if (qibla >= 0) {   // the qibla: the Kaaba on the rim, in the same turning frame as north
                 cv.save();
                 cv.rotate(qibla, cx, cy);
-                kaaba.setStyle(Paint.Style.FILL);
-                cv.drawRect(cx - r * .11f, cy - r * 1.0f, cx + r * .11f, cy - r * .78f, kaaba);
                 kaaba.setStyle(Paint.Style.STROKE);
                 kaaba.setStrokeWidth(r * .04f);
                 cv.drawLine(cx, cy - r * .74f, cx, cy - r * .5f, kaaba);
+                kaaba(cv, cx, cy - r * .89f, r * .12f);
                 cv.restore();
             }
             cv.restore();

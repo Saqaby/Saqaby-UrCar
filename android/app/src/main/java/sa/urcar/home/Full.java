@@ -404,7 +404,7 @@ final class Full extends FrameLayout {
     }
 
     // ---------------------------------------------------------------- the compass
-    /** The rose turns with the car (its arrow up), the eight points in Arabic, the qibla as a gold Kaaba mark. */
+    /** The rose turns with the car (its arrow up), the eight points in Arabic, the qibla as the Kaaba. */
     final class Rose extends View {
         float bearing = -1, qibla = -1, home = -1, shown;
         private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG), mark = new Paint(Paint.ANTI_ALIAS_FLAG), label = new Paint(Paint.ANTI_ALIAS_FLAG),
@@ -443,13 +443,13 @@ final class Full extends FrameLayout {
                 cv.drawText(pts[i], cx, cy - r * .62f, label);
                 cv.restore();
             }
-            if (home >= 0) { cv.save(); cv.rotate(home, cx, cy); Drive.house(cv, cx, cy - r * 1.0f, r * .09f, 0xff4fbf7a); cv.restore(); }
+            if (home >= 0) { cv.save(); cv.rotate(Drive.apart(home, qibla, 13), cx, cy); Drive.house(cv, cx, cy - r * 1.0f, r * .09f, 0xff4fbf7a); cv.restore(); }
             if (qibla >= 0) {
                 cv.save();
                 cv.rotate(qibla, cx, cy);
-                cv.drawRect(cx - r * .07f, cy - r * 1.08f, cx + r * .07f, cy - r * .94f, kaaba);
                 kaaba.setStrokeWidth(r * .02f);
                 cv.drawLine(cx, cy - r * .9f, cx, cy - r * .4f, kaaba);
+                Drive.kaaba(cv, cx, cy - r * 1.0f, r * .08f);
                 cv.restore();
             }
             cv.restore();

@@ -37,7 +37,7 @@ public class LibraryActivity extends Activity {
         super.onCreate(b);
         th = new Ui.Theme(PanelService.live != null && PanelService.live.dayNow());
         Khatma k = PanelService.live != null ? PanelService.live.khatmaPlayer() : new Khatma(this);
-        rec = k.reciters();
+        rec = favourites(k.reciters());
         sur = k.surahs();
         if (Ui.youth()) { round(); return; }
         LinearLayout root = new LinearLayout(this);
@@ -109,7 +109,7 @@ public class LibraryActivity extends Activity {
     private Round.Belt people, belt;
     private Round.Page page;
     private TextView[] say;
-    private LinearLayout getAll, erase;
+    private LinearLayout getAll, erase, love;
     private final java.util.List<Object[]> faces = new java.util.ArrayList<>();   // {reciter id, ring}
     private final TextView[] numbers = new TextView[114];
     private int playingSurah = -1;
@@ -139,6 +139,7 @@ public class LibraryActivity extends Activity {
         page.stage.addView(col, cl);
 
         say = page.say(th);
+        love = page.word(Ui.Icon.STAR, "مفضلة", th, false, () -> favour(chosen()));
         getAll = page.word(Ui.Icon.DOWNLOAD, "تنزيل", th, false, () -> { JSONObject r = reciter(); if (r != null) download(r, r.optString("id"), r.optString("name"), r.optString("server")); });
         erase = page.word(Ui.Icon.TRASH, "حذف", th, false, () -> { JSONObject r = reciter(); if (r != null) delete(r.optString("id"), r.optString("name")); });
         page.word(Ui.Icon.BOOK, "الملقّن", th, false, () -> startActivity(new android.content.Intent(this, PrompterActivity.class)));
@@ -164,7 +165,7 @@ public class LibraryActivity extends Activity {
             numbers[i] = n; surahViews[i] = t;
         }
         roundReciters();
-        for (int i = 0; i < rec.length(); i++) if (rec.optJSONObject(i).optString("id").equals(chosen())) people.from(i);
+        for (int i = 0; i < rec.length(); i++) if (rec.optJSONObject(i).optString("id").equals(chosen())) people.from(i < 5 ? 0 : i);   // the first five together, the favourites among them
         Listen l = listen();
         int at = l != null && l.on() && !l.episode() ? l.num : 0;
         if (at > 0) belt.show(at - 1);
@@ -184,6 +185,7 @@ public class LibraryActivity extends Activity {
             boolean on = id.equals(chosen());
             int hue = Ui.vivid() ? Ui.mix(Round.hue(th, i), 0xff000000, th.day ? .4f : .5f) : Ui.mix(th.panel, th.sand, .14f);
             Ring ring = new Ring(this, name, on ? th.sand : hue, on ? th.sandInk : Ui.vivid() ? 0xffffffff : th.fg, th, r);
+            ring.star = fav(id);
             ring.setContentDescription(name);
             ring.setOnClickListener(v -> { Prefs.put(this, "lib_reciter", id); build(); });
             people.cells.addView(ring);
@@ -195,6 +197,12 @@ public class LibraryActivity extends Activity {
     private void roundRefresh() {
         disc.update();
         String id = chosen();
+        boolean fav = fav(id);
+        if (!Boolean.valueOf(fav).equals(love.getTag())) {   // lit: one of the favourites
+            love.setTag(fav);
+            ((Ui.Icon) love.getChildAt(0)).set(Ui.Icon.STAR, fav ? th.sand : th.fg);
+            love.setContentDescription(fav ? "أزل القارئ من المفضلة" : "أضف القارئ إلى المفضلة");
+        }
         JSONObject r = reciter();
         for (Object[] f : faces) ((Ring) f[1]).have(LibStore.count(this, (String) f[0]));
         int have = LibStore.count(this, id), total = r == null ? 114 : Khatma.total(r);
@@ -231,6 +239,7 @@ public class LibraryActivity extends Activity {
         private final int fill, ink, total;
         private final Ui.Theme th;
         private int have = -1;
+        boolean star;   // a favourite
         Ring(android.content.Context c, String name, int fill, int ink, Ui.Theme th, JSONObject r) {
             super(c);
             String[] w = name.replaceAll("\\s*\\(.*?\\)", "").trim().split("\\s+");   // the names between are left to the line at the bottom
@@ -244,6 +253,14 @@ public class LibraryActivity extends Activity {
             p.setStyle(android.graphics.Paint.Style.FILL); p.setColor(fill); c.drawCircle(x, y, r * .9f, p);
             p.setStyle(android.graphics.Paint.Style.STROKE); p.setStrokeWidth(w); p.setColor(th.line); c.drawCircle(x, y, r - w / 2, p);
             if (have > 0) { p.setColor(th.sand); c.drawArc(new android.graphics.RectF(x - r + w / 2, y - r + w / 2, x + r - w / 2, y + r - w / 2), -90, 360f * Math.min(1, have / (float) total), false, p); }
+            if (star) {   // at the foot of the circle, on its rim
+                android.graphics.Path s = new android.graphics.Path();
+                float sy = y + r * .84f, q = r * .13f;
+                for (int i = 0; i < 10; i++) { double a = Math.PI * i / 5; float d = i % 2 == 0 ? q : q * .45f; float px = x + (float) Math.sin(a) * d, py = sy - (float) Math.cos(a) * d; if (i == 0) s.moveTo(px, py); else s.lineTo(px, py); }
+                s.close();
+                p.setStyle(android.graphics.Paint.Style.FILL); p.setColor(th.bg); c.drawCircle(x, sy, r * .16f, p);
+                p.setColor(0xfff5c21b); c.drawPath(s, p);
+            }
             p.setStyle(android.graphics.Paint.Style.FILL); p.setColor(ink); p.setTypeface(Ui.ruqaa(getContext())); p.setTextAlign(android.graphics.Paint.Align.CENTER);
             p.setTextSize(r * .46f);
             float wide = Math.max(p.measureText(first), p.measureText(family));
@@ -268,6 +285,26 @@ public class LibraryActivity extends Activity {
         }
     }
 
+    // ---------------------------------------------------------------- the favourites: «,id,id,» in the order they were chosen, first in the list
+    private boolean fav(String id) { return Prefs.of(this).getString("lib_fav", "").contains("," + id + ","); }
+    private JSONArray favourites(JSONArray all) {
+        JSONArray out = new JSONArray();
+        for (String id : Prefs.of(this).getString("lib_fav", "").split(","))
+            for (int i = 0; i < all.length(); i++) if (!id.isEmpty() && all.optJSONObject(i).optString("id").equals(id)) out.put(all.optJSONObject(i));
+        for (int i = 0; i < all.length(); i++) if (!fav(all.optJSONObject(i).optString("id"))) out.put(all.optJSONObject(i));
+        return out;
+    }
+    private void favour(String id) {
+        String s = Prefs.of(this).getString("lib_fav", "");
+        boolean was = fav(id);
+        s = was ? s.replace("," + id + ",", ",") : (s.isEmpty() ? "," : s) + id + ",";
+        Prefs.put(this, "lib_fav", s.equals(",") ? "" : s);
+        rec = favourites((PanelService.live != null ? PanelService.live.khatmaPlayer() : new Khatma(this)).reciters());
+        build();
+        if (people != null) for (int i = 0; i < rec.length(); i++) if (rec.optJSONObject(i).optString("id").equals(id)) people.from(i < 5 ? 0 : i);
+        android.widget.Toast.makeText(this, was ? "أُزيل من المفضلة" : "صار في أول القائمة", android.widget.Toast.LENGTH_SHORT).show();
+    }
+
     private Listen listen() { return PanelService.live != null ? PanelService.live.libraryPlayer() : null; }
     private String chosen() {
         String id = Prefs.of(this).getString("lib_reciter", "");
@@ -284,7 +321,8 @@ public class LibraryActivity extends Activity {
             boolean on = id.equals(chosen());
             LinearLayout row = new LinearLayout(this);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            TextView t = chip(name, on, () -> { Prefs.put(this, "lib_reciter", id); build(); });
+            TextView t = chip(fav(id) ? "★ " + name : name, on, () -> { Prefs.put(this, "lib_reciter", id); build(); });
+            t.setOnLongClickListener(v -> { favour(id); return true; });   // no room for a star of its own beside the names
             LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1);
             row.addView(t, tl);
             // «تنزيل الكل»: an arrow, its progress («٢٣/١١٤») while it runs, a tick when all are here
@@ -391,7 +429,7 @@ public class LibraryActivity extends Activity {
         resume.setVisibility(last == null ? View.GONE : View.VISIBLE);
         if (last != null) resume.setText(l.lastEpisode().isEmpty() ? "▶  تابع سورة " + last[0] + " بصوت " + last[1] + " من " + last[2]
                 : "▶  تابع " + last[1] + ": " + PodcastActivity.label(last[0]) + " من " + last[2]);
-        space.setText("الإطار الذهبي: سورة على الشاشة تعمل بلا إنترنت.  المتاح على الشاشة " + LibStore.gb(LibStore.free(this)));
+        space.setText("الإطار الذهبي: تعمل بلا إنترنت.  ضغطة مطولة على القارئ: مفضلة.  المتاح على الشاشة " + LibStore.gb(LibStore.free(this)));
         frames();
         for (Object[] r : rows) {   // each reciter's download: its progress, a tick when complete; the bin when there is something
             String id = (String) r[0];

@@ -168,6 +168,7 @@ public class PanelService extends Service implements Panel.Actions {
             homeTick(now);
             glare(now);
             askCity(now);
+            if (kmh >= 4) stoodAt = 0; else if (stoodAt == 0) stoodAt = now;   // a tunnel keeps the last speed: not standing
             if (panel != null && HomeActivity.resumed) draw(now);
             strip(now);
             background(now);
@@ -196,14 +197,14 @@ public class PanelService extends Service implements Panel.Actions {
             int since = (int) ((now - day.at(cur)) / 60_000L);
             panel.showPrayer(since < 1 ? "حان الآن" : "الصلاة الحالية", day.name(cur, now), Day.clockOf(day.at(cur)),
                     since < 1 ? "وقت الأذان" : "مضى على الأذان " + Ui.minutes(since), day.ramadan(now), day.ramadanDays(now), true);
-            panel.showWay(-1);
+            panel.showWay(way = -1);
         } else {
             long[] n = day.next(now);
             panel.showPrayer("الصلاة القادمة", day.name((int) n[0], now), Day.clockOf(n[1]),
                     "باقٍ " + Ui.remaining(Math.max(60, Math.round((n[1] - now) / 1000.0))), day.ramadan(now), day.ramadanDays(now), false);
             long before = day.at(PrayerMath.ISHA) - 24 * 3600_000L;   // before the Fajr: last night's Isha, near enough
             for (int k : Day.FIVE) if (day.at(k) <= now) before = Math.max(before, day.at(k));
-            panel.showWay(n[1] > before ? (now - before) / (float) (n[1] - before) : -1);
+            panel.showWay(way = n[1] > before ? (now - before) / (float) (n[1] - before) : -1);
             // half an hour before an adhan the card turns back to the prayer, once
             String key = n[0] + "@" + n[1];
             if (n[1] - now <= Day.BEFORE_MIN * 60_000L && !key.equals(turnedFor)) { turnedFor = key; panel.showPage("p"); }
@@ -226,6 +227,8 @@ public class PanelService extends Service implements Panel.Actions {
         drawRadio();
         if (drive != null) {
             boolean fresh = now - fixAt < 6000, moving = fresh && kmh >= 10;
+            drive.showParked(Ui.youth() && stoodAt > 0 && now - stoodAt >= STILL_MS ? parkedNow(now, cur) : null, Math.max(0, way));
+            drive.showDim(d ? 0 : lateNow(now));
             drive.showSpeed(fresh ? Math.round(kmh) : (fixAt == 0 ? -1 : 0), fresh ? bearing : -1, limitNow());
             drive.showQibla(day.qibla());
             // Radarbot first; else dust (dustNow)
@@ -249,6 +252,28 @@ public class PanelService extends Service implements Panel.Actions {
             if (now < duaUntil && duas.get(duaKind) != null) drive.showQuote(duas.get(duaKind), moving);
             else drive.showQuote(quotes.at(now), moving);   // one text the whole hour: v7 took a short one while moving, so each stop changed it
         }
+    }
+    /** Standing this long, the wheel of «العصري» turns from the speed to the prayer; not at a short stop. */
+    private static final long STILL_MS = 20_000;
+    private long stoodAt;
+    private float way = -1;
+    /** What the wheel says while the car stands: the iqama awaited, the time since the adhan, or the wait to the next one. */
+    private String[] parkedNow(long now, int cur) {
+        int[] a = awaitingIqama(now);
+        if (cur >= 0 && now - day.at(cur) < 60_000L) return new String[]{"حان الآن أذان", day.name(cur, now), ""};
+        if (a != null) return new String[]{"إقامة " + day.name(a[0], now) + " بعد", Ui.ar(a[1]), minuteWord(a[1])};
+        if (cur >= 0) { int m = (int) ((now - day.at(cur)) / 60_000L); return new String[]{"منذ أذان " + day.name(cur, now), Ui.ar(m), minuteWord(m)}; }
+        long[] n = day.next(now);
+        long s = Math.max(60, Math.round((n[1] - now) / 1000.0));
+        int h = (int) (s / 3600), m = (int) (s % 3600 / 60);
+        return new String[]{"باقٍ على " + day.name((int) n[0], now), Ui.ar(h > 0 ? h + ":" + Ui.pad(m) : "" + m), h > 0 ? "ساعة ودقيقة" : minuteWord(m)};
+    }
+    private static String minuteWord(int m) { return m >= 3 && m <= 10 ? "دقائق" : "دقيقة"; }
+    /** From Isha on, over an hour, the light wheel dims (0 to 1); whole until the sunrise. */
+    private float lateNow(long now) {
+        if (!Smart.on(this, "dimwheel", true)) return 0;
+        long isha = day.at(PrayerMath.ISHA);
+        return now >= isha ? Math.min(1, (now - isha) / 3600_000f) : now < day.at(PrayerMath.SUNRISE) ? 1 : 0;
     }
     private String turnedFor = "";
 

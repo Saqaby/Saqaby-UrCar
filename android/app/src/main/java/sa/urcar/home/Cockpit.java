@@ -327,6 +327,7 @@ final class Cockpit extends FrameLayout {
             boolean light = light(d.ts);
             Ui.Theme s = light ? new Ui.Theme(true) : d.ts;   // the light wheel: the day's ink and accent
             int[] b = light ? new int[]{Ui.mix(0xffffffff, s.sand, .05f), Ui.mix(0xffffffff, s.sand, .16f)} : Ui.block(s);
+            if (light && d.dim > 0) for (int i = 0; i < 2; i++) b[i] = Ui.mix(b[i], 0xff000000, .2f * d.dim);   // late: easier on the eyes
             float r = getWidth() / 2f, x = r, y = r;
             q.setStyle(Paint.Style.FILL);
             q.setColor(0xff000000);   // whole: a shader takes the paint's alpha, and the last drawing left it at the unlit arc's
@@ -354,8 +355,8 @@ final class Cockpit extends FrameLayout {
                 t.setColor(i == 0 ? s.sand : s.fg);
                 c.drawText(side[i], x + (float) Math.sin(a) * r * .91f, y - (float) Math.cos(a) * r * .91f + r * .035f, t);
             }
-            if (d.compass.home >= 0) mark(c, d.compass.home - turn, 0xff2fe3a4, false);
-            if (d.compass.qibla >= 0) mark(c, d.compass.qibla - turn, d.ts.sand, true);
+            if (d.compass.home >= 0) mark(c, Drive.apart(d.compass.home, d.compass.qibla, 14) - turn, false);
+            if (d.compass.qibla >= 0) mark(c, d.compass.qibla - turn, true);
             q.setAlpha(255); q.setColor(s.fg);
             Path car = new Path();   // the car's own mark, still, at the top of the face
             car.moveTo(x, y - r * .84f); car.lineTo(x + r * .05f, y - r * .755f); car.lineTo(x - r * .05f, y - r * .755f); car.close();
@@ -369,19 +370,22 @@ final class Cockpit extends FrameLayout {
             float step = 240f / n;
             for (int i = 0; i < n; i++) {
                 float at = i / (n - 1f);
-                boolean lit = kmh > 0 && i * Drive.Dial.MAX / n < kmh;
+                boolean lit = d.parked != null ? i < Math.round(n * d.parkedPart) : kmh > 0 && i * Drive.Dial.MAX / n < kmh;   // standing: the wait for the prayer
                 q.setColor(lit ? light ? Ui.vivid() ? Ui.mix(s.sand, 0xffe0246e, at) : s.sand : Ui.heat(s, at) : light ? Ui.alpha(s.sand, .18f) : s.line);
                 c.drawArc(arc, 150 + i * step + step * .16f, step * .68f, false, q);
             }
             q.setStyle(Paint.Style.FILL);
-            String v = kmh < 0 ? "—" : Ui.ar(kmh);
-            t.setTextSize(r * (v.length() > 2 ? .54f : .66f)); t.setColor(s.fg);
+            String v = d.parked != null ? d.parked[1] : kmh < 0 ? "—" : Ui.ar(kmh);
+            t.setTextSize(r * (v.length() > 2 ? .54f : .66f));
+            float wide = t.measureText(v);
+            if (wide > r * 1.08f) t.setTextSize(t.getTextSize() * r * 1.08f / wide);
+            t.setColor(s.fg);
             android.graphics.Rect box = new android.graphics.Rect();
             t.getTextBounds("٨", 0, 1, box);
             c.drawText(v, x, y - r * .03f - (box.top + box.bottom) / 2f, t);
             t.setTypeface(Ui.medium(getContext())); t.setTextSize(r * .1f); t.setColor(light ? s.fg : s.muted);
-            c.drawText("كم/س", x, y + r * .39f, t);
-            if (limit > 0) {   // the road's limit: a badge on the rim
+            c.drawText(d.parked != null ? d.parked[2] : "كم/س", x, y + r * .39f, t);
+            if (limit > 0 && d.parked == null) {   // the road's limit: a badge on the rim
                 float br = r * .15f, bx = x + r * .62f, by = y + r * .62f;
                 q.setColor(b[1]); c.drawCircle(bx, by, br * 1.18f, q);
                 t.setTypeface(Ui.display(getContext()));
@@ -389,17 +393,13 @@ final class Cockpit extends FrameLayout {
                 t.setStyle(Paint.Style.FILL);
             }
         }
-        /** On the rim: the Kaaba (a block with its band) or the home (a house), upright. */
-        private void mark(Canvas c, float deg, int color, boolean kaaba) {
+        /** On the rim, upright: the Kaaba, or the home (a house). */
+        private void mark(Canvas c, float deg, boolean kaaba) {
             float r = getWidth() / 2f, a = (float) Math.toRadians(deg);
             float mx = r + (float) Math.sin(a) * r * .91f, my = r - (float) Math.cos(a) * r * .91f, s = r * .065f;
-            q.setAlpha(255); q.setColor(TILE); c.drawCircle(mx, my, s * 1.6f, q);
-            if (!kaaba) { Drive.house(c, mx, my, s * .95f, color); return; }
-            q.setColor(color);
-            c.drawRoundRect(mx - s * .8f, my - s * .85f, mx + s * .8f, my + s * .85f, s * .2f, s * .2f, q);
-            q.setColor(TILE);
-            c.drawRect(mx - s * .8f, my - s * .4f, mx + s * .8f, my - s * .12f, q);
+            if (kaaba) { Drive.kaaba(c, mx, my, s); return; }
+            q.setAlpha(255); q.setColor(Ui.TILE_INK); c.drawCircle(mx, my, s * 1.6f, q);
+            Drive.house(c, mx, my, s * .95f, 0xff2fe3a4);
         }
-        private static final int TILE = Ui.TILE_INK;
     }
 }

@@ -225,8 +225,8 @@ final class Wide extends FrameLayout {
                     q.setAlpha(255);
                 }
             }
-            if (home >= 0) sign(c, x(home, per, w), ry + rh / 2, 0xff2fe3a4, false);
-            if (qibla >= 0) sign(c, x(qibla, per, w), ry + rh / 2, over || !th.day || Ui.vivid() ? th.sand : 0xffffffff, true);
+            if (home >= 0) sign(c, x(Drive.apart(home, qibla, 11), per, w), ry + rh / 2, 0xff2fe3a4);
+            if (qibla >= 0) Drive.kaaba(c, x(qibla, per, w), ry + rh / 2, 2.9f * u);
             c.restore();
             q.setColor(th.fg);
             Path m = new Path();   // the car's mark under the middle
@@ -259,12 +259,9 @@ final class Wide extends FrameLayout {
             if (limit > 0) { t.setTypeface(Ui.display(x0)); Drive.Sign.draw(c, t, w / 2 + 44 * u, 67 * u, 8.4f * u, limit); }
         }
         private float x(float deg, float per, float w) { return w / 2 + (((deg - turned) % 360 + 540) % 360 - 180) * per; }
-        private void sign(Canvas c, float x, float y, int color, boolean kaaba) {
+        private void sign(Canvas c, float x, float y, int color) {
             q.setStyle(Paint.Style.FILL); q.setColor(Ui.TILE_INK); c.drawCircle(x, y, 4.6f * u, q);
-            float s = 2.6f * u;
-            if (!kaaba) { Drive.house(c, x, y, s, color); return; }
-            q.setColor(color); c.drawRoundRect(new RectF(x - s * .85f, y - s * .9f, x + s * .85f, y + s * .9f), s * .2f, s * .2f, q);
-            q.setColor(Ui.TILE_INK); c.drawRect(x - s * .85f, y - s * .42f, x + s * .85f, y - s * .14f, q);
+            Drive.house(c, x, y, 2.6f * u, color);
         }
 
         private void clock(Canvas c) {

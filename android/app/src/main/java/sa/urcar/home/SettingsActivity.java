@@ -159,6 +159,12 @@ public class SettingsActivity extends Activity {
         look.addView(chip("نهاري", t.equals("light"), () -> { Prefs.put(this, "theme", "light"); changed(); }));
         look.addView(chip("ليلي", t.equals("dark"), () -> { Prefs.put(this, "theme", "dark"); changed(); }));
         list.addView(look);
+
+        if (Ui.youth()) {
+            head("تخفيف الدائرة بعد العشاء");
+            toggle("dimwheel", true, null);
+            list.addView(note("في الوضع الليلي تغمق دائرة السرعة قليلًا بالتدريج خلال ساعة من أذان العشاء، وتبقى كذلك حتى الشروق، فلا تبهر العين في الطريق المظلم."));
+        }
     }
 
     private void road() {
@@ -433,6 +439,20 @@ public class SettingsActivity extends Activity {
     }
 
     private void about() {
+        head("أبلغ عن مشكلة");
+        try {
+            LinearLayout.LayoutParams ql = new LinearLayout.LayoutParams(-2, -2);
+            ql.gravity = android.view.Gravity.CENTER_HORIZONTAL; ql.topMargin = 8; ql.bottomMargin = 8;
+            list.addView(new Qr.Look(this, new Qr(Report.link(this).getBytes("UTF-8")), Math.min(430, Math.round(getResources().getDisplayMetrics().widthPixels * .38f))), ql);
+        } catch (Exception e) { list.addView(note("تعذر رسم الرمز: صوّر السطور أدناه.")); }
+        list.addView(note("صوّر الرمز بكاميرا جوالك: يفتح واتساب برسالة جاهزة فيها السطور أدناه. اكتب فيها ما حدث، ثم اختر لمن ترسلها."));
+        TextView what = Ui.text(this, 17, Ui.regular(this), th.fg);
+        what.setSingleLine(false);
+        what.setTextDirection(View.TEXT_DIRECTION_LTR);
+        what.setText(Report.text(this));
+        list.addView(what, new LinearLayout.LayoutParams(-1, -2));
+        list.addView(note("لا يرسل التطبيق شيئًا من نفسه، وليس في الرسالة موقعك ولا رحلاتك ولا رقم جهازك."));
+
         head("عن التطبيق");
         String v;
         try { v = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { v = "?"; }
