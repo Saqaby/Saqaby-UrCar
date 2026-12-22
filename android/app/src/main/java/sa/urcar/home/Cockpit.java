@@ -76,6 +76,7 @@ final class Cockpit extends FrameLayout {
         word(wings[3], openQuote);
         wheelTexts();
         dock(driverRight);
+        p.paintRadio(false);   // the library's name was made just now, after Panel had given its colours: by night nothing else would colour it
         p.look = d.look = this::paint;
         paint();
     }
@@ -240,13 +241,15 @@ final class Cockpit extends FrameLayout {
         if (g.getChildAt(0) instanceof Ui.Icon) g.getChildAt(0).setLayoutParams(new LinearLayout.LayoutParams(px(6), px(6)));
     }
 
+    /** By night the wheel is light, near white (the owner's wish); by day, and over the limit, it is the block's own colour. */
+    private static boolean light(Ui.Theme s) { return !s.day && s.slot != Ui.OVER; }
     void paint() {
         Ui.Theme th = new Ui.Theme(p.isDay());
         setBackgroundColor(th.bg);
         for (Wing g : wings) g.look(th.on(g.slot));
         dock.setBackground(Ui.box(th.panel, 0, px(20)));
         dock.findViewWithTag("line").setBackgroundColor(th.line);
-        if (!d.ts.day && d.ts.slot != Ui.OVER) { d.trip.setTextColor(0xffffffff); d.heading.setTextColor(Ui.vivid() ? d.ts.sand : 0xffffffff); }   // on the lighter wheel the small lines in full white
+        if (light(d.ts)) { Ui.Theme k = new Ui.Theme(true); d.trip.setTextColor(k.fg); d.heading.setTextColor(k.sand); }   // dark letters on the light wheel
         wheel.invalidate();
     }
 
@@ -321,15 +324,15 @@ final class Cockpit extends FrameLayout {
             return super.onTouchEvent(e);
         }
         @Override protected void onDraw(Canvas c) {
-            Ui.Theme s = d.ts;
-            int[] b = face(s);
-            boolean light = light(s), soft = light && !Ui.vivid();
+            boolean light = light(d.ts);
+            Ui.Theme s = light ? new Ui.Theme(true) : d.ts;   // the light wheel: the day's ink and accent
+            int[] b = light ? new int[]{Ui.mix(0xffffffff, s.sand, .05f), Ui.mix(0xffffffff, s.sand, .16f)} : Ui.block(s);
             float r = getWidth() / 2f, x = r, y = r;
             q.setStyle(Paint.Style.FILL);
             q.setShader(new LinearGradient(0, 0, 0, 2 * r, b[0], b[1], Shader.TileMode.CLAMP));
             c.drawCircle(x, y, r, q);
             q.setShader(null);
-            q.setColor(Color.argb(light ? 30 : 46, 0, 0, 0));   // the rim darker, the face inside it
+            q.setColor(light ? Ui.alpha(s.sand, .1f) : Color.argb(46, 0, 0, 0));   // the rim darker, the face inside it
             Path rim = new Path();
             rim.addCircle(x, y, r, Path.Direction.CW); rim.addCircle(x, y, r * .82f, Path.Direction.CCW);
             c.drawPath(rim, q);
@@ -347,11 +350,11 @@ final class Cockpit extends FrameLayout {
             t.setTypeface(Ui.display(getContext())); t.setTextSize(r * .13f);
             for (int i = 0; i < 4; i++) {
                 double a = Math.toRadians(i * 90 - turn);
-                t.setColor(i == 0 ? soft ? Ui.mix(s.sand, 0xffffffff, .4f) : s.sand : s.fg);
+                t.setColor(i == 0 ? s.sand : s.fg);
                 c.drawText(side[i], x + (float) Math.sin(a) * r * .91f, y - (float) Math.cos(a) * r * .91f + r * .035f, t);
             }
             if (d.compass.home >= 0) mark(c, d.compass.home - turn, 0xff2fe3a4, false);
-            if (d.compass.qibla >= 0) mark(c, d.compass.qibla - turn, s.sand, true);
+            if (d.compass.qibla >= 0) mark(c, d.compass.qibla - turn, d.ts.sand, true);
             q.setAlpha(255); q.setColor(s.fg);
             Path car = new Path();   // the car's own mark, still, at the top of the face
             car.moveTo(x, y - r * .84f); car.lineTo(x + r * .05f, y - r * .755f); car.lineTo(x - r * .05f, y - r * .755f); car.close();
@@ -366,7 +369,7 @@ final class Cockpit extends FrameLayout {
             for (int i = 0; i < n; i++) {
                 float at = i / (n - 1f);
                 boolean lit = kmh > 0 && i * Drive.Dial.MAX / n < kmh;
-                q.setColor(lit ? soft ? Ui.mix(Ui.heat(s, at), 0xffffffff, .3f) : Ui.heat(s, at) : light ? 0x42000000 : s.line);   // unlit: a shade darker than the ground, whatever its colour
+                q.setColor(lit ? light ? Ui.vivid() ? Ui.mix(s.sand, 0xffe0246e, at) : s.sand : Ui.heat(s, at) : light ? Ui.alpha(s.sand, .18f) : s.line);
                 c.drawArc(arc, 150 + i * step + step * .16f, step * .68f, false, q);
             }
             q.setStyle(Paint.Style.FILL);
@@ -384,14 +387,6 @@ final class Cockpit extends FrameLayout {
                 Drive.Sign.draw(c, t, bx, by, br, limit);
                 t.setStyle(Paint.Style.FILL);
             }
-        }
-        /** The wheel's ground by night, lighter than the block's own (the owner: by night only); by day, and over the limit, the block's own. */
-        private boolean light(Ui.Theme s) { return !s.day && s.slot != Ui.OVER; }
-        private int[] face(Ui.Theme s) {
-            if (!light(s)) return Ui.block(s);
-            if (Ui.vivid()) return new int[]{Ui.mix(s.top, 0xffffffff, .2f), Ui.mix(s.foot, s.top, .75f)};
-            Ui.Theme t = new Ui.Theme(false);
-            return new int[]{Ui.mix(t.bg, t.sand, .54f), Ui.mix(t.bg, t.sand, .38f)};
         }
         /** On the rim: the Kaaba (a block with its band) or the home (a house), upright. */
         private void mark(Canvas c, float deg, int color, boolean kaaba) {
