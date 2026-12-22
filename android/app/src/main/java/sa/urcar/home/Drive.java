@@ -217,8 +217,8 @@ final class Drive extends LinearLayout {
     private LayoutParams lp(int top) { LayoutParams l = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT); l.topMargin = top; return l; }
 
     private boolean over;
-    /** The speed's card; in «الشبابي» red all over while above the limit (red letters on its blue were hard to see). */
-    private Ui.Theme wing() { return Ui.youth() ? tq : ts; }   // the next step stands on the speed's card, in «الشبابي» on the word's
+    /** The speed's card; in «العصري» red all over while above the limit (red letters on its blue were hard to see). */
+    private Ui.Theme wing() { return Ui.youth() ? tq : ts; }   // the next step stands on the speed's card, in «العصري» on the word's
     private void paintSpeed() {
         ts = th.on(over ? Ui.OVER : Ui.SPEED);
         speedCard.setBackground(Ui.card(ts, px(2.6f), false));

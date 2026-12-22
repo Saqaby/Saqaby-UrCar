@@ -39,6 +39,7 @@ public class LibraryActivity extends Activity {
         Khatma k = PanelService.live != null ? PanelService.live.khatmaPlayer() : new Khatma(this);
         rec = k.reciters();
         sur = k.surahs();
+        if (Ui.youth()) { round(); return; }
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
@@ -103,6 +104,151 @@ public class LibraryActivity extends Activity {
         build();
     }
 
+    // ---------------------------------------------------------------- «العصري»: the player a disc, the reciters and the surahs belts beside it
+    private Round.Disc disc;
+    private Round.Belt people, belt;
+    private Round.Page page;
+    private TextView[] say;
+    private LinearLayout getAll, erase;
+    private final java.util.List<Object[]> faces = new java.util.ArrayList<>();   // {reciter id, ring}
+    private final TextView[] numbers = new TextView[114];
+    private int playingSurah = -1;
+
+    private void round() {
+        page = new Round.Page(this, th, this::finish);
+        float u = page.u;
+        boolean left = !Round.right(this);
+        int d = Math.round(Math.min(76 * u, getResources().getDisplayMetrics().widthPixels * .36f)), m = Math.round(2.4f * u);
+        disc = new Round.Disc(this, th, Ui.SOUND, d, "اختر القارئ ثم السورة");
+        disc.changed = this::refresh;
+        android.widget.FrameLayout.LayoutParams dl = new android.widget.FrameLayout.LayoutParams(d, d, Gravity.CENTER_VERTICAL | (left ? Gravity.LEFT : Gravity.RIGHT));
+        dl.leftMargin = dl.rightMargin = m;
+        page.stage.addView(disc, dl);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        people = new Round.Belt(this, 1, 19 * u, 1.2f * u);
+        col.addView(people, new LinearLayout.LayoutParams(-1, Math.round(23.5f * u)));
+        belt = new Round.Belt(this, 5, 27 * u, 1.3f * u);
+        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, 0, 1);
+        bl.topMargin = Math.round(1.6f * u);
+        col.addView(belt, bl);
+        android.widget.FrameLayout.LayoutParams cl = new android.widget.FrameLayout.LayoutParams(-1, -1);
+        cl.leftMargin = left ? d + 2 * m : m; cl.rightMargin = left ? m : d + 2 * m; cl.topMargin = m;
+        page.stage.addView(col, cl);
+
+        say = page.say(th);
+        getAll = page.word(Ui.Icon.DOWNLOAD, "تنزيل", th, false, () -> { JSONObject r = reciter(); if (r != null) download(r, r.optString("id"), r.optString("name"), r.optString("server")); });
+        erase = page.word(Ui.Icon.TRASH, "حذف", th, false, () -> { JSONObject r = reciter(); if (r != null) delete(r.optString("id"), r.optString("name")); });
+        page.word(Ui.Icon.BOOK, "الملقّن", th, false, () -> startActivity(new android.content.Intent(this, PrompterActivity.class)));
+        page.word(Ui.Icon.MIC, "بودكاست", th, true, () -> startActivity(new android.content.Intent(this, PodcastActivity.class)));
+        setContentView(page);
+
+        for (int i = 0; i < sur.length(); i++) {
+            final int s = i + 1;
+            final String name = sur.optJSONObject(i).optString("name");
+            LinearLayout row = new LinearLayout(this);
+            row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(Math.round(1.1f * u), 0, Math.round(2 * u), 0);
+            TextView n = Ui.text(this, 2.9f * u, Ui.display(this), th.fg), t = Ui.text(this, 3.3f * u, Ui.medium(this), th.fg);
+            n.setText(Ui.ar(s)); n.setGravity(Gravity.CENTER);
+            t.setText(name); t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            row.addView(n, new LinearLayout.LayoutParams(Math.round(7.4f * u), Math.round(7.4f * u)));
+            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1);
+            tl.setMarginStart(Math.round(1.4f * u));
+            row.addView(t, tl);
+            row.setOnClickListener(v -> play(s, name));
+            belt.cells.addView(row);
+            numbers[i] = n; surahViews[i] = t;
+        }
+        roundReciters();
+        for (int i = 0; i < rec.length(); i++) if (rec.optJSONObject(i).optString("id").equals(chosen())) people.show(i);
+        Listen l = listen();
+        int at = l != null && l.on() && !l.episode() ? l.num : 0;
+        if (at > 0) belt.show(at - 1);
+    }
+    private JSONObject reciter() {
+        for (int i = 0; i < rec.length(); i++) if (rec.optJSONObject(i).optString("id").equals(chosen())) return rec.optJSONObject(i);
+        return null;
+    }
+    /** The reciters: a round letter each, the ring round it how much of their recitation is on the screen. */
+    private void roundReciters() {
+        float u = page.u;
+        people.cells.removeAllViews();
+        faces.clear();
+        for (int i = 0; i < rec.length(); i++) {
+            JSONObject r = rec.optJSONObject(i);
+            final String id = r.optString("id"), name = r.optString("name");
+            boolean on = id.equals(chosen());
+            LinearLayout cell = new LinearLayout(this);
+            cell.setOrientation(LinearLayout.VERTICAL);
+            cell.setGravity(Gravity.CENTER_HORIZONTAL);
+            Ring ring = new Ring(this, name.substring(0, 1), on ? Round.hue(th, i) : th.panel, on ? Round.hueInk(th) : th.fg, th, r);
+            cell.addView(ring, new LinearLayout.LayoutParams(Math.round(14.5f * u), Math.round(14.5f * u)));
+            TextView t = Ui.text(this, 2.7f * u, Ui.medium(this), on ? th.sand : th.muted);
+            t.setSingleLine(false); t.setMaxLines(2); t.setGravity(Gravity.CENTER); t.setLineSpacing(0, .82f);
+            t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            t.setText(name);
+            cell.addView(t, new LinearLayout.LayoutParams(-1, -2) {{ topMargin = Math.round(.8f * page.u); }});
+            cell.setOnClickListener(v -> { Prefs.put(this, "lib_reciter", id); build(); });
+            people.cells.addView(cell);
+            faces.add(new Object[]{id, ring});
+        }
+        keptFor = "";
+        roundRefresh();
+    }
+    private void roundRefresh() {
+        disc.update();
+        String id = chosen();
+        JSONObject r = reciter();
+        for (Object[] f : faces) ((Ring) f[1]).have(LibStore.count(this, (String) f[0]));
+        int have = LibStore.count(this, id), total = r == null ? 114 : Khatma.total(r);
+        Integer busy = LibStore.running.get(id);
+        say[0].setText(r == null ? "" : r.optString("name"));
+        say[1].setText(busy != null ? "يُنزَّل: " + Ui.ar(have) + " من " + Ui.ar(total) + "، اضغط للإيقاف" : have >= total ? "كامل على الشاشة، يعمل بلا إنترنت"
+                : (have > 0 ? Ui.ar(have) + " من " + Ui.ar(total) + " على الشاشة" : "يعمل عبر الإنترنت") + "، المتاح " + LibStore.gb(LibStore.free(this)));
+        ((TextView) getAll.getChildAt(1)).setText(busy != null ? "إيقاف" : "تنزيل");
+        ((Ui.Icon) getAll.getChildAt(0)).set(busy != null ? Ui.Icon.STOP : Ui.Icon.DOWNLOAD, th.fg);
+        getAll.setVisibility(have >= total && busy == null ? View.GONE : View.VISIBLE);
+        erase.setVisibility(have > 0 || busy != null ? View.VISIBLE : View.GONE);
+        Listen l = listen();
+        int now = l != null && l.on() && !l.episode() && l.rid.equals(id) ? l.num : 0;
+        boolean all = !id.equals(keptFor) || now != playingSurah;
+        keptFor = id; playingSurah = now;
+        float u = page.u;
+        for (int i = 0; i < 114; i++) {   // the number filled: that surah is on the screen; the whole pill lit: it plays
+            if (numbers[i] == null) continue;
+            boolean k = LibStore.file(this, id, i + 1).length() > 0, on = i + 1 == now;
+            if (!all && k == kept[i]) continue;
+            kept[i] = k;
+            View row = (View) numbers[i].getParent();
+            row.setAlpha(r == null || Khatma.has(r, i + 1) ? 1 : .3f);
+            row.setBackground(Ui.box(on ? th.sand : th.panel, 0, 10 * u));
+            surahViews[i].setTextColor(on ? th.sandInk : th.fg);
+            numbers[i].setBackground(Ui.box(on ? th.sandInk : k ? th.sand : Ui.mix(th.panel2, th.fg, .06f), 0, 8 * u));
+            numbers[i].setTextColor(on ? th.sand : k ? th.sandInk : th.muted);
+        }
+    }
+    private static final class Ring extends View {
+        private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final String letter;
+        private final int fill, ink, total;
+        private final Ui.Theme th;
+        private int have = -1;
+        Ring(android.content.Context c, String letter, int fill, int ink, Ui.Theme th, JSONObject r) { super(c); this.letter = letter; this.fill = fill; this.ink = ink; this.th = th; total = Math.max(1, Khatma.total(r)); }
+        void have(int n) { if (n != have) { have = n; invalidate(); } }
+        @Override protected void onDraw(android.graphics.Canvas c) {
+            float r = Math.min(getWidth(), getHeight()) / 2f, x = getWidth() / 2f, y = getHeight() / 2f, w = r * .09f;
+            p.setStyle(android.graphics.Paint.Style.FILL); p.setColor(fill); c.drawCircle(x, y, r * .82f, p);
+            p.setStyle(android.graphics.Paint.Style.STROKE); p.setStrokeWidth(w); p.setColor(th.line); c.drawCircle(x, y, r - w / 2, p);
+            if (have > 0) { p.setColor(th.sand); c.drawArc(new android.graphics.RectF(x - r + w / 2, y - r + w / 2, x + r - w / 2, y + r - w / 2), -90, 360f * Math.min(1, have / (float) total), false, p); }
+            p.setStyle(android.graphics.Paint.Style.FILL); p.setColor(ink); p.setTypeface(Ui.display(getContext())); p.setTextSize(r * .8f); p.setTextAlign(android.graphics.Paint.Align.CENTER);
+            android.graphics.Rect b = new android.graphics.Rect();
+            p.getTextBounds(letter, 0, letter.length(), b);
+            c.drawText(letter, x, y - b.exactCenterY(), p);
+        }
+    }
+
     private Listen listen() { return PanelService.live != null ? PanelService.live.libraryPlayer() : null; }
     private String chosen() {
         String id = Prefs.of(this).getString("lib_reciter", "");
@@ -110,6 +256,7 @@ public class LibraryActivity extends Activity {
     }
 
     private void build() {
+        if (disc != null) { roundReciters(); return; }
         reciters.removeAllViews();
         rows.clear();
         for (int i = 0; i < rec.length(); i++) {
@@ -216,6 +363,7 @@ public class LibraryActivity extends Activity {
     }
 
     private void refresh() {
+        if (disc != null) { roundRefresh(); return; }
         Listen l = listen();
         boolean on = l != null && l.on();
         now.setText(on ? (l.episode() ? l.surah : "سورة " + l.surah) + "، " + l.reciter + (l.paused() ? " (موقوفة)" : "") : "اختر القارئ ثم السورة");

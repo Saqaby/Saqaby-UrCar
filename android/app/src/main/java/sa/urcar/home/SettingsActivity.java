@@ -18,11 +18,25 @@ public class SettingsActivity extends Activity {
     private LinearLayout list, side, content;
     private ScrollView body;
     private Ui.Theme th;
+    private Round.Page page;
+    private Round.Masonry cards;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         Ui.palette(this);
         th = new Ui.Theme(false);
+        if (Ui.youth()) {   // «العصري»: the sections on the dock, the chosen one's cards in two columns over it
+            page = new Round.Page(this, th, this::finish);
+            body = new ScrollView(this);
+            int g = Math.round(2 * page.u);
+            body.setPadding(g, g, g, 0);
+            body.setClipToPadding(false);
+            cards = new Round.Masonry(this, g);
+            body.addView(cards, new FrameLayout.LayoutParams(-1, -2));
+            page.stage.addView(body, new FrameLayout.LayoutParams(-1, -1));
+            setContentView(page);
+            return;
+        }
         // the sections down the side (the start, RTL), the chosen one's cards beside them
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.HORIZONTAL);
@@ -72,6 +86,7 @@ public class SettingsActivity extends Activity {
 
     private void build() {
         String tab = Prefs.of(this).getString("set_tab", "screen");
+        if (page != null) tabs(tab); else {
         side.removeAllViews();
         TextView title = Ui.text(this, 32, Ui.display(this), th.fg);
         title.setText("الإعدادات");
@@ -91,6 +106,7 @@ public class SettingsActivity extends Activity {
         side.addView(back, new LinearLayout.LayoutParams(-1, -2));
 
         content.removeAllViews();
+        }
         switch (tab) {
             case "road": road(); break;
             case "quran": quran(); break;
@@ -104,10 +120,10 @@ public class SettingsActivity extends Activity {
     private void screen() {
         head("التصميم");
         LinearLayout st = grid();
-        for (String[] o : new String[][]{{"classic", "الكلاسيكي"}, {"youth", "الشبابي"}})
+        for (String[] o : new String[][]{{"classic", "الكلاسيكي"}, {"youth", "العصري"}})
             st.addView(chip(o[1], Ui.style.equals(o[0]), () -> { Prefs.of(this).edit().putString("style", o[0]).putString("palette", Ui.palette).apply(); Ui.palette(this); changed(); recreate(); }));
         list.addView(st);
-        list.addView(note("بناء الشاشة. الكلاسيكي: بطاقات في عمودين. الشبابي: السرعة دائرة كبيرة في الوسط والبوصلة إطارها، وحولها البطاقات، والأزرار شريط في الأسفل."));
+        list.addView(note("بناء الشاشة. الكلاسيكي: بطاقات في عمودين. العصري: السرعة دائرة كبيرة في الوسط والبوصلة إطارها، وحولها البطاقات، والأزرار شريط في الأسفل."));
 
         head("الألوان");
         LinearLayout pal = grid();
@@ -448,7 +464,49 @@ public class SettingsActivity extends Activity {
     }
 
     /** A section: a card of its own with its title; what follows goes into it. */
+    private static final int[] SIGNS = {Ui.Icon.SCREEN, Ui.Icon.NAVI, Ui.Icon.BOOK, Ui.Icon.STAR, Ui.Icon.CAR, Ui.Icon.INFO};
+    private static final String[] SHORT = {"الشاشة", "الطريق", "القرآن", "الذكية", "الجهاز", "عن التطبيق"};
+    private void tabs(String tab) {
+        cards.removeAllViews();
+        page.dress(th, this::finish);
+        float u = page.u;
+        for (int k = 0; k < TABS.length; k++) {
+            int i = Round.right(this) ? k : TABS.length - 1 - k;   // from the right whichever side the way back is on
+            final String id = TABS[i][0];
+            boolean on = id.equals(tab);
+            LinearLayout b = new LinearLayout(this);
+            b.setOrientation(LinearLayout.VERTICAL);
+            b.setGravity(android.view.Gravity.CENTER);
+            if (on) b.setBackground(Ui.box(Round.hue(th, i), 0, 20 * u));
+            b.addView(new Ui.Icon(this, SIGNS[i], on ? Round.hueInk(th) : th.muted), new LinearLayout.LayoutParams(Math.round(5 * u), Math.round(5 * u)));
+            TextView t = Ui.text(this, 2.6f * u, Ui.medium(this), on ? Round.hueInk(th) : th.fg);
+            t.setText(SHORT[i]);
+            b.addView(t, new LinearLayout.LayoutParams(-2, -2));
+            b.setContentDescription(TABS[i][1]);
+            b.setOnClickListener(v -> { Prefs.put(this, "set_tab", id); body.scrollTo(0, 0); build(); });
+            LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(0, Math.round(11.6f * u), 1);
+            l.setMarginStart(Math.round(1.2f * u));
+            page.dock.addView(b, l);
+        }
+    }
+    /** A card of «العصري»: its name a coloured tab on its corner. */
+    private void roundHead(String t) {
+        float u = page.u;
+        int i = cards.getChildCount();
+        list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        list.setPadding(Math.round(3.4f * u), Math.round(3 * u), Math.round(3.4f * u), Math.round(3 * u));
+        list.setBackground(Ui.box(th.panel, 0, 4 * u));
+        TextView h = Ui.text(this, 3.3f * u, Ui.medium(this), Round.hueInk(th));
+        h.setText(t);
+        h.setPadding(Math.round(3 * u), Math.round(.9f * u), Math.round(3 * u), Math.round(.9f * u));
+        h.setBackground(Ui.box(Round.hue(th, i), 0, 6 * u));
+        list.addView(h, new LinearLayout.LayoutParams(-2, -2) {{ bottomMargin = Math.round(2.2f * page.u); }});
+        cards.addView(list, new android.view.ViewGroup.LayoutParams(-1, -2));
+    }
     private void head(String t) {
+        if (page != null) { roundHead(t); return; }
         list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
         list.setPadding(28, 22, 28, 26);
@@ -475,7 +533,7 @@ public class SettingsActivity extends Activity {
                 View ch = getChildAt(i);
                 measureChild(ch, MeasureSpec.makeMeasureSpec(w, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
                 int cw = ch.getMeasuredWidth() + 14;
-                if (x > 0 && x + cw > w) { x = 0; y += rowH + 12; rowH = 0; }
+                if (x > 0 && x + cw - 14 > w) { x = 0; y += rowH + 12; rowH = 0; }
                 x += cw; rowH = Math.max(rowH, ch.getMeasuredHeight());
             }
             setMeasuredDimension(w, y + rowH);
@@ -496,6 +554,10 @@ public class SettingsActivity extends Activity {
         c.setText(text);
         c.setPadding(28, 20, 28, 20);
         c.setBackground(Ui.box(th.panel, on ? th.sand : th.line, 14));
+        if (page != null) {   // a pill, the chosen one filled
+            c.setTextColor(on ? th.sandInk : th.fg);
+            c.setBackground(Ui.box(on ? th.sand : Ui.mix(th.panel2, th.fg, .06f), 0, 60));
+        }
         c.setOnClickListener(v -> r.run());
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
         lp.setMarginEnd(14);

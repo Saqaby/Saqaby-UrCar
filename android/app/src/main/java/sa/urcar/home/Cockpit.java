@@ -17,7 +17,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
- * The home screen of «الشبابي»: the same contents in another structure (the owner asked for a new build, not new
+ * The home screen of «العصري»: the same contents in another structure (the owner asked for a new build, not new
  * colours). One large wheel in the middle: the speed, with the compass as its turning rim. Round it four wings cut to
  * the wheel's curve: the clock and the prayer on the driver's side, the sounds and the word of the hour (or the
  * navigation's next step) on the other. Across the foot a dock of round buttons.

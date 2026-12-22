@@ -35,7 +35,7 @@ final class Ui {
         palette = p.equals("azure") || p.equals("steel") ? "silver" : p.equals("emerald") ? "green" : p;   // earlier names
     }
 
-    /** «الشبابي»: the wheel and its wings (Cockpit), a round heavy letter, larger curves. */
+    /** «العصري»: the wheel and its wings (Cockpit), a round heavy letter, larger curves. */
     static boolean youth() { return style.equals("youth"); }
     /** «الزاهي»: each card a block of its own colour, no hairlines. */
     static boolean vivid() { return palette.equals("vivid"); }
@@ -329,7 +329,8 @@ final class Ui {
     /** The icons of the panel, drawn on a 24-unit grid like the preview's SVGs. */
     static final class Icon extends View {
         static final int PLAY = 1, PAUSE = 2, PREV = 3, NEXT = 4, YOUTUBE = 5, BT = 6, GEAR = 7, APPS = 8, RADIO = 9,
-                PIN = 10, SUN = 11, MOON = 12, CLOUD = 13, PHONES = 14, HOUSE = 15, BRIEFCASE = 16, MOSQUE = 17, FUEL = 18, DOWNLOAD = 19, TRASH = 20, DONE = 21, RAIN = 22, STORM = 23, FOG = 24, NAVI = 25, STAR = 26, CAR = 27, CLOCK = 28, STOP = 29, BACK15 = 30, FWD15 = 31, EDIT = 32;
+                PIN = 10, SUN = 11, MOON = 12, CLOUD = 13, PHONES = 14, HOUSE = 15, BRIEFCASE = 16, MOSQUE = 17, FUEL = 18, DOWNLOAD = 19, TRASH = 20, DONE = 21, RAIN = 22, STORM = 23, FOG = 24, NAVI = 25, STAR = 26, CAR = 27, CLOCK = 28, STOP = 29, BACK15 = 30, FWD15 = 31, EDIT = 32,
+                BACK = 33, MAP = 34, NEXTUP = 35, MIC = 36, SCREEN = 37, BOOK = 38, INFO = 39;
         int kind;
         final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         Icon(Context c, int kind, int color) {
@@ -431,6 +432,15 @@ final class Ui {
                 case STAR: fill(); path.moveTo(12, 3); path.lineTo(14.35f, 9.26f); path.lineTo(21.03f, 9.56f); path.lineTo(15.8f, 13.74f);
                     path.lineTo(17.58f, 20.19f); path.lineTo(12, 16.5f); path.lineTo(6.42f, 20.19f); path.lineTo(8.2f, 13.74f);
                     path.lineTo(2.97f, 9.56f); path.lineTo(9.65f, 9.26f); path.close(); c.drawPath(path, p); break;
+                case BACK: stroke(); p.setStrokeWidth(2.6f); c.drawLine(4.5f, 12, 19, 12, p); path.moveTo(12.8f, 5.6f); path.lineTo(19.2f, 12); path.lineTo(12.8f, 18.4f); c.drawPath(path, p); break;   // back is to the right
+                case NEXTUP: stroke(); p.setStrokeWidth(2.6f); path.moveTo(15, 5); path.lineTo(8, 12); path.lineTo(15, 19); c.drawPath(path, p); break;   // on is to the left
+                case MAP: stroke(); path.moveTo(3, 6.5f); path.lineTo(9, 4); path.lineTo(15, 6.5f); path.lineTo(21, 4); path.lineTo(21, 17.5f); path.lineTo(15, 20); path.lineTo(9, 17.5f); path.lineTo(3, 20); path.close();
+                    c.drawPath(path, p); c.drawLine(9, 4, 9, 17.5f, p); c.drawLine(15, 6.5f, 15, 20, p); break;
+                case MIC: stroke(); c.drawRoundRect(new RectF(8.5f, 2.5f, 15.5f, 14), 3.5f, 3.5f, p); c.drawArc(new RectF(5, 5, 19, 18), 0, 180, false, p); c.drawLine(12, 18, 12, 21.5f, p); break;
+                case SCREEN: stroke(); c.drawRoundRect(new RectF(2.5f, 4.5f, 21.5f, 17), 2, 2, p); c.drawLine(8, 20.5f, 16, 20.5f, p); break;
+                case BOOK: stroke(); path.moveTo(12, 6.5f); path.quadTo(8, 3.8f, 2.8f, 5); path.lineTo(2.8f, 18.5f); path.quadTo(8, 17.3f, 12, 20); path.quadTo(16, 17.3f, 21.2f, 18.5f); path.lineTo(21.2f, 5); path.quadTo(16, 3.8f, 12, 6.5f);
+                    path.lineTo(12, 20); c.drawPath(path, p); break;
+                case INFO: stroke(); c.drawCircle(12, 12, 9, p); c.drawLine(12, 11, 12, 16.5f, p); fill(); c.drawCircle(12, 7.6f, 1.3f, p); break;
                 default: break;
             }
             c.restore();

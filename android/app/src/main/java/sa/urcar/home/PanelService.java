@@ -987,6 +987,22 @@ public class PanelService extends Service implements Panel.Actions {
     /** «أماكني»: the owner's places as cards. */
     void places() { launch(new Intent(this, PlacesActivity.class)); }
     /** Where the car is (the last fix): {lat, lon}. */
+    /** The day for the clock's page: the five prayers' names and times, and where the moment stands among them (0 at Fajr, 4 at Isha). */
+    Object[] dayPath() {
+        long now = System.currentTimeMillis();
+        day.ensure(now);
+        String[] n = new String[5], c = new String[5];
+        float pos = -.5f;
+        for (int i = 0; i < 5; i++) {
+            long t = day.at(Day.FIVE[i]);
+            n[i] = day.name(Day.FIVE[i], now);
+            String s = Day.clockOf(t);
+            c[i] = s.substring(0, s.indexOf(' '));
+            if (now >= t) { long b = i < 4 ? day.at(Day.FIVE[i + 1]) : 0; pos = i < 4 ? i + Math.min(1, (now - t) / (float) (b - t)) : Math.min(4.5f, 4 + (now - t) / (6 * 3600_000f) * .5f); }
+        }
+        if (pos < 0) pos = Math.max(-.5f, (now - day.at(Day.FIVE[0])) / (5 * 3600_000f) * .5f);
+        return new Object[]{n, c, pos};
+    }
     double[] here() { return new double[]{day.lat, day.lon}; }
     /** A point shown on the map, no way started: Google Maps when it is there (it names what is around), else the navigation app. */
     void showOnMap(double la, double lo) {

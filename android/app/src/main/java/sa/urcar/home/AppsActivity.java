@@ -72,11 +72,49 @@ public class AppsActivity extends Activity {
             lp.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f);
             grid.addView(cell, lp);
         }
+        if (Ui.youth()) { round(grid, title.getText().toString()); return; }
         ScrollView sv = new ScrollView(this);
         sv.addView(grid);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, 0, 1);
         lp.topMargin = 16;
         root.addView(sv, lp);
         setContentView(root);
+    }
+
+    /** «العصري»: the same apps as round signs in a honeycomb, the dock at the foot. */
+    private void round(GridLayout from, String title) {
+        Ui.Theme th = new Ui.Theme(PanelService.live != null && PanelService.live.dayNow());
+        Round.Page page = new Round.Page(this, th, this::finish);
+        float u = page.u;
+        Round.Honey honey = new Round.Honey(this, Math.round(23 * u), Math.round(23.5f * u));
+        while (from.getChildCount() > 0) {
+            LinearLayout cell = (LinearLayout) from.getChildAt(0);
+            from.removeViewAt(0);
+            ImageView icon = (ImageView) cell.getChildAt(0);
+            TextView label = (TextView) cell.getChildAt(1);
+            cell.removeAllViews();
+            cell.setBackground(null);
+            cell.setPadding(0, 0, 0, 0);
+            cell.setGravity(Gravity.CENTER_HORIZONTAL);
+            android.widget.FrameLayout ball = new android.widget.FrameLayout(this);
+            int i = honey.getChildCount();
+            ball.setBackground(Ui.box(Ui.vivid() ? Ui.mix(th.panel, Round.hue(th, i), th.day ? .35f : .4f) : Ui.mix(th.panel, th.sand, .16f), 0, 20 * u));
+            int s = Math.round(16 * u), k = Math.round(9.4f * u);
+            ball.addView(icon, new android.widget.FrameLayout.LayoutParams(k, k, Gravity.CENTER));
+            cell.addView(ball, new LinearLayout.LayoutParams(s, s));
+            label.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 2.7f * u);
+            label.setTextColor(th.fg);
+            cell.addView(label, new LinearLayout.LayoutParams(-1, -2) {{ topMargin = Math.round(.8f * u); }});
+            honey.addView(cell, new android.view.ViewGroup.LayoutParams(-2, -2));
+        }
+        ScrollView sv = new ScrollView(this);
+        sv.setPadding(Math.round(2 * u), Math.round(3 * u), Math.round(2 * u), 0);
+        sv.setClipToPadding(false);
+        sv.addView(honey);
+        page.stage.addView(sv, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        TextView[] say = page.say(th);
+        say[0].setText(title);
+        say[1].setText(Ui.ar(honey.getChildCount()) + (honey.getChildCount() >= 3 && honey.getChildCount() <= 10 ? " تطبيقات" : " تطبيقًا"));
+        setContentView(page);
     }
 }

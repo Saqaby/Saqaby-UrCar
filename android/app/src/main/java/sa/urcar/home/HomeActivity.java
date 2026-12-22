@@ -167,11 +167,12 @@ public class HomeActivity extends Activity {
     }
 
     /** A card opened to the whole screen; «رجوع», a tap or the back key closes it. */
-    private Full full;
+    private View full;
     private void showFull(String kind) {
         closeFull();
         PanelService s = PanelService.live;
-        full = new Full(this, kind, s != null && s.dayNow(), this::closeFull, () -> { closeFull(); if (PanelService.live != null) PanelService.live.openNav(); });
+        Runnable nav = () -> { closeFull(); if (PanelService.live != null) PanelService.live.openNav(); };
+        full = Ui.youth() ? new Wide(this, kind, s != null && s.dayNow(), this::closeFull, nav) : new Full(this, kind, s != null && s.dayNow(), this::closeFull, nav);
         root.addView(full, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }
     private void closeFull() {
@@ -179,10 +180,11 @@ public class HomeActivity extends Activity {
         if (clockFull != null) { root.removeView(clockFull); clockFull = null; }
     }
     /** The clock card to the whole screen: the dial with hands, and the dates. */
-    private ClockFull clockFull;
+    private View clockFull;
     void showClock() {
         closeFull();
-        clockFull = new ClockFull(this, PanelService.live != null && PanelService.live.dayNow(), this::closeFull);
+        boolean day = PanelService.live != null && PanelService.live.dayNow();
+        clockFull = Ui.youth() ? new Wide(this, "clock", day, this::closeFull, () -> { }) : new ClockFull(this, day, this::closeFull);
         root.addView(clockFull, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }
 

@@ -30,7 +30,7 @@ public class PodcastActivity extends Activity {
     /** Each second: the player, and the list again when what plays has changed (the next tapped, one ended, stopped). */
     private final Runnable tick = new Runnable() { @Override public void run() { follow(); h.postDelayed(this, 1000); } };
     private void follow() {
-        bar.update();
+        if (disc != null) disc.update(); else bar.update();
         if (!mark().equals(shown)) build();
     }
     /** What the list marks: the episode playing, else the last one heard. */
@@ -69,6 +69,7 @@ public class PodcastActivity extends Activity {
         super.onCreate(b);
         th = new Ui.Theme(PanelService.live != null && PanelService.live.dayNow());
         shows = load(this);
+        if (Ui.youth()) { round(); return; }
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
@@ -111,6 +112,7 @@ public class PodcastActivity extends Activity {
     @Override protected void onPause() { h.removeCallbacks(tick); super.onPause(); }
 
     private void build() {
+        if (disc != null) { roundBuild(); return; }
         final int y = sv.getScrollY();   // built again while listening: the list stays where it was
         shown = mark();
         sv.post(() -> sv.scrollTo(0, y));
@@ -209,6 +211,135 @@ public class PodcastActivity extends Activity {
         list.addView(note(s.optBoolean("mine") ? "أضفتها أنت، ومحفوظة على هذه الشاشة وحدها ولا تظهر في غيرها. تعمل من رابطها مباشرة وتحتاج إنترنت، وتُحدَّث يوميًا عند فتح هذه الصفحة."
                 : "الحلقات من " + s.optString("source") + "، وتعمل من رابطها مباشرة دون نسخها، وتحتاج إنترنت. تُحدَّث القائمة أسبوعيًا."));
     }
+    // ---------------------------------------------------------------- «العصري»: the player a disc, the shows, their parts and the episodes belts beside it
+    private Round.Disc disc;
+    private Round.Page page;
+    private Round.Belt shelf, belt;
+    private LinearLayout parts;
+    private android.widget.HorizontalScrollView partsRow;
+    private TextView[] say;
+    private View erase;
+    private String belted = "";   // the show and part in the belt: another one, it starts at its place
+
+    private void round() {
+        page = new Round.Page(this, th, this::finish);
+        float u = page.u;
+        boolean left = !Round.right(this);
+        int d = Math.round(Math.min(76 * u, getResources().getDisplayMetrics().widthPixels * .36f)), m = Math.round(2.4f * u);
+        disc = new Round.Disc(this, th, Ui.QUOTE, d, "اختر حلقة");
+        disc.changed = this::follow;
+        android.widget.FrameLayout.LayoutParams dl = new android.widget.FrameLayout.LayoutParams(d, d, Gravity.CENTER_VERTICAL | (left ? Gravity.LEFT : Gravity.RIGHT));
+        dl.leftMargin = dl.rightMargin = m;
+        page.stage.addView(disc, dl);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        shelf = new Round.Belt(this, 1, 34 * u, 1.6f * u);
+        col.addView(shelf, new LinearLayout.LayoutParams(-1, Math.round(17 * u)));
+        partsRow = new android.widget.HorizontalScrollView(this);
+        partsRow.setHorizontalScrollBarEnabled(false);
+        partsRow.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        parts = new LinearLayout(this);
+        partsRow.addView(parts);
+        col.addView(partsRow, new LinearLayout.LayoutParams(-1, -2) {{ topMargin = Math.round(1.8f * page.u); }});
+        belt = new Round.Belt(this, 4, 48 * u, 1.3f * u);
+        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, 0, 1);
+        bl.topMargin = Math.round(1.8f * u);
+        col.addView(belt, bl);
+        android.widget.FrameLayout.LayoutParams cl = new android.widget.FrameLayout.LayoutParams(-1, -1);
+        cl.leftMargin = left ? d + 2 * m : m; cl.rightMargin = left ? m : d + 2 * m; cl.topMargin = m;
+        page.stage.addView(col, cl);
+        say = page.say(th);
+        erase = page.word(Ui.Icon.TRASH, "حذف السلسلة", th, false, () -> { JSONObject s = shows.optJSONObject(show); if (s != null && s.optBoolean("mine")) removeShow(s); });
+        page.word(Ui.Icon.PHONES, "القرآن", th, true, this::finish);
+        setContentView(page);
+    }
+    private void roundBuild() {
+        shown = mark();
+        float u = page.u;
+        disc.update();
+        final int fromEnd = belt.cells.getWidth() - belt.getScrollX();
+        Listen l = listen();
+        String playing = l != null && l.on() && l.episode() ? l.rid.substring(4) : "", last = l == null ? "" : l.lastEpisode(), mark = !playing.isEmpty() ? playing : last;
+        shelf.cells.removeAllViews(); parts.removeAllViews(); belt.cells.removeAllViews();
+        erase.setVisibility(View.GONE);
+        if (shows.length() == 0) { say[0].setText("لا بودكاست بعد"); return; }
+        if (part < 0) for (int i = 0; i < shows.length(); i++) if (find(shows.optJSONObject(i).optJSONArray("parts"), mark) != null) show = i;
+        if (show >= shows.length()) show = 0;
+        JSONObject s = shows.optJSONObject(show);
+        JSONArray ps = s.optJSONArray("parts");
+        int[] at = find(ps, mark);
+        if (part < 0) part = at != null ? at[0] : 0;
+        if (part >= ps.length()) part = 0;
+        for (int i = 0; i < shows.length(); i++) {   // the shows: covers of their own colour, the open one whole
+            final int ii = i;
+            JSONObject o = shows.optJSONObject(i);
+            boolean on = i == show;
+            LinearLayout c = new LinearLayout(this);
+            c.setOrientation(LinearLayout.VERTICAL);
+            c.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+            c.setGravity(Gravity.CENTER_VERTICAL);
+            c.setPadding(Math.round(3 * u), 0, Math.round(3 * u), 0);
+            c.setBackground(Ui.box(on ? Round.hue(th, i + 1) : th.panel, 0, 5 * u));
+            TextView n = Ui.text(this, 3.9f * u, Ui.display(this), on ? Round.hueInk(th) : th.fg);
+            n.setText(o.optString("name")); n.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            TextView b = Ui.text(this, 2.4f * u, Ui.regular(this), on ? Round.hueInk(th) : th.muted);
+            b.setText(o.optString("by")); b.setSingleLine(false); b.setMaxLines(2); b.setEllipsize(android.text.TextUtils.TruncateAt.END); b.setLineSpacing(0, .85f);
+            c.addView(n, new LinearLayout.LayoutParams(-1, -2));
+            c.addView(b, new LinearLayout.LayoutParams(-1, -2));
+            c.setOnClickListener(v -> { if (show != ii) { show = ii; part = 0; build(); } });
+            shelf.cells.addView(c);
+        }
+        for (int p = 0; p < ps.length(); p++) {
+            final int pp = p;
+            JSONObject o = ps.optJSONObject(p);
+            parts.addView(Round.pill(this, th, o.optString("name") + "  (" + Ui.ar(o.optJSONArray("episodes").length()) + ")", p == part, () -> { part = pp; build(); }));
+        }
+        JSONArray eps = ps.optJSONObject(part).optJSONArray("episodes");
+        for (int i = 0; i < eps.length(); i++) {
+            JSONObject e = eps.optJSONObject(i);
+            final String id = e.optString("id"), url = e.optString("url"), t = e.optString("title");
+            boolean on = id.equals(playing), was = !on && id.equals(mark);
+            int left = l == null ? 0 : l.episodeAt(id) / 1000;
+            LinearLayout row = new LinearLayout(this);
+            row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(Math.round(1.4f * u), 0, Math.round(2.2f * u), 0);
+            row.setBackground(Ui.box(on ? th.sand : th.panel, was ? th.sand : 0, 10 * u));
+            TextView n = Ui.text(this, 3.3f * u, Ui.display(this), on ? th.sand : left > 0 || was ? th.sandInk : th.fg);
+            n.setText(Ui.ar(e.optInt("n", i + 1))); n.setGravity(Gravity.CENTER);
+            n.setBackground(Ui.box(on ? th.sandInk : left > 0 || was ? th.sand : Ui.mix(th.panel2, th.fg, .06f), 0, 10 * u));   // begun: its number filled
+            row.addView(n, new LinearLayout.LayoutParams(Math.round(8.6f * u), Math.round(8.6f * u)));
+            LinearLayout words = new LinearLayout(this);
+            words.setOrientation(LinearLayout.VERTICAL);
+            TextView a = Ui.text(this, 2.9f * u, Ui.medium(this), on ? th.sandInk : th.fg);
+            a.setText(name(e)); a.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            words.addView(a, new LinearLayout.LayoutParams(-1, -2));
+            String from = left > 0 ? "من " + Ui.ar(String.format(java.util.Locale.US, "%d:%02d", left / 60, left % 60)) : "";
+            String state = on ? "يعمل الآن" : was ? "آخر ما سمعت" + (from.isEmpty() ? "" : "، " + from) : from;
+            if (!state.isEmpty()) {
+                a.setSingleLine(true);
+                TextView b = Ui.text(this, 2.4f * u, Ui.regular(this), on ? th.sandInk : th.sand);
+                b.setText(state);
+                words.addView(b, new LinearLayout.LayoutParams(-1, -2));
+            } else { a.setSingleLine(false); a.setMaxLines(2); a.setLineSpacing(0, .85f); a.setEllipsize(android.text.TextUtils.TruncateAt.END); }
+            LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(0, -2, 1);
+            wl.setMarginStart(Math.round(1.6f * u));
+            row.addView(words, wl);
+            row.setOnClickListener(v -> {
+                if (PanelService.live == null) return;
+                PanelService.live.listenEpisode(id, s.optString("name"), url, t);
+                follow();
+            });
+            belt.cells.addView(row);
+        }
+        say[0].setText(s.optString("name"));
+        say[1].setText((s.optBoolean("mine") ? "محفوظة على هذه الشاشة وحدها" : "من " + s.optString("source")) + "، تحتاج إنترنت");
+        erase.setVisibility(s.optBoolean("mine") ? View.VISIBLE : View.GONE);
+        String key = show + "/" + part;
+        if (key.equals(belted)) belt.post(() -> belt.scrollTo(belt.cells.getWidth() - fromEnd, 0));   // built again while listening: it stays where it was
+        else { belted = key; shelf.show(show); belt.show(at != null && at[0] == part ? at[1] : 0); }
+    }
+
     private static int[] find(JSONArray parts, String id) {
         if (id.isEmpty()) return null;
         for (int p = 0; p < parts.length(); p++) {

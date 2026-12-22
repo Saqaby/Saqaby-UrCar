@@ -7,7 +7,7 @@
 | الخط IBM Plex Sans Arabic | `android/app/src/main/assets/fonts/` | IBM | SIL Open Font License 1.1 (`IBMPlexSansArabic-OFL.txt`) |
 | خط أميري قرآن Amiri Quran (آية ترحيب التشغيل) | `android/app/src/main/assets/fonts/AmiriQuran-Regular.ttf` | The Amiri Project Authors | SIL Open Font License 1.1 (`AmiriQuran-OFL.txt`) |
 | خط عارف رقعة Aref Ruqaa (اسم المدينة في بطاقة الترحيب) | `android/app/src/main/assets/fonts/ArefRuqaa-Bold.ttf` | The Aref Ruqaa Project Authors | SIL Open Font License 1.1 (`ArefRuqaa-OFL.txt`) |
-| خط بالو بهيجان ٢ Baloo Bhaijaan 2 (الوضع «الشبابي») | `android/app/src/main/assets/fonts/BalooBhaijaan2.ttf` | The Baloo 2 Project Authors | SIL Open Font License 1.1 (`BalooBhaijaan2-OFL.txt`) |
+| خط بالو بهيجان ٢ Baloo Bhaijaan 2 (الوضع «العصري») | `android/app/src/main/assets/fonts/BalooBhaijaan2.ttf` | The Baloo 2 Project Authors | SIL Open Font License 1.1 (`BalooBhaijaan2-OFL.txt`) |
 | الآيات | `android/app/src/main/assets/quotes.json` (`src/quotes/verses.txt`) | نص Tanzil البسيط عبر fawazahmed0/quran-api | شروط Tanzil: النقل حرفيًا مع ذكر المصدر tanzil.net |
 | الأحاديث | `quotes.json` (`src/quotes/hadith.txt`) | صحيح البخاري وصحيح مسلم عبر fawazahmed0/hadith-api | ملكية عامة (Unlicense) |
 | أقوال السلف | `quotes.json` (`src/quotes/salaf.json`) | الكتب المذكورة مع كل قول (بالجزء والصفحة)، وُجدت في turath.io | نصوص تراثية؛ المصدر مذكور مع كل قول |
