@@ -18,7 +18,8 @@ final class CityCard {
 
     /** The card itself, the same on the home screen and over an app: the greeting, a rule with a star in it, the city's name in ruq'a. */
     static View view(Context c, String city, boolean day) {
-        Ui.Theme th = new Ui.Theme(day);
+        Ui.Theme th = new Ui.Theme(day).on(Ui.CLOCK);
+        android.graphics.Typeface letter = Ui.youth() ? Ui.display(c) : Ui.ruqaa(c);
         android.util.DisplayMetrics m = c.getResources().getDisplayMetrics();
         float u = Math.min(m.heightPixels / 720f, m.widthPixels / 1280f);
         LinearLayout card = new LinearLayout(c);
@@ -26,11 +27,11 @@ final class CityCard {
         card.setGravity(Gravity.CENTER);
         card.setMinimumWidth(Math.round(600 * u));
         card.setPadding(Math.round(84 * u), Math.round(38 * u), Math.round(84 * u), Math.round(22 * u));
-        card.setBackground(Ui.box(th.panel, th.sand, 36 * u, 2));
-        TextView a = Ui.text(c, 46 * u, Ui.ruqaa(c), th.fg);
+        card.setBackground(Ui.youth() ? Ui.card(th, 36 * u, true) : Ui.box(th.panel, th.sand, 36 * u, 2));
+        TextView a = Ui.text(c, 46 * u, letter, th.fg);
         a.setIncludeFontPadding(true);
         a.setText("مرحبًا بك في");
-        TextView b = Ui.text(c, 138 * u, Ui.ruqaa(c), th.sand);
+        TextView b = Ui.text(c, 138 * u, letter, th.sand);
         b.setIncludeFontPadding(true);   // ruq'a climbs and falls more than the font's plain lines
         b.setText(city);
         float room = m.widthPixels * .8f - 168 * u, w = b.getPaint().measureText(city);

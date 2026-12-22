@@ -27,8 +27,8 @@ final class Welcome extends FrameLayout {
     Welcome(Context c, int height, boolean day, String[] info, Runnable skip) {
         super(c);
         H = height / 100f;
-        Ui.Theme th = new Ui.Theme(day);
-        setBackgroundColor(th.bg);
+        Ui.Theme th = new Ui.Theme(day).on(Ui.SPEED);
+        Ui.ground(this, th);
         setLayoutDirection(LAYOUT_DIRECTION_RTL);
         setOnClickListener(v -> skip.run());
 

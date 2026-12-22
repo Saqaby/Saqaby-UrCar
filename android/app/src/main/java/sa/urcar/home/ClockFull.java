@@ -27,8 +27,8 @@ final class ClockFull extends FrameLayout {
 
     ClockFull(Context c, boolean light, Runnable close) {
         super(c);
-        Ui.Theme th = new Ui.Theme(light);
-        setBackgroundColor(th.bg);
+        Ui.Theme th = new Ui.Theme(light).on(Ui.CLOCK);
+        Ui.ground(this, th);
         setLayoutDirection(LAYOUT_DIRECTION_RTL);
         setOnClickListener(v -> close.run());
 
@@ -113,7 +113,7 @@ final class ClockFull extends FrameLayout {
             // the face: a soft radial light in the panel's colour, a double gold rim
             p.setShader(new RadialGradient(cx, cy - r * .2f, r * 1.1f, th.panel2, th.panel, Shader.TileMode.CLAMP));
             cv.drawCircle(cx, cy, r, p);
-            p.setShader(new LinearGradient(cx - r, cy - r, cx + r, cy + r, new int[]{0xfff6e2a8, gold, 0xff8a6420, gold, 0xfff0d08a}, null, Shader.TileMode.CLAMP));
+            p.setShader(new LinearGradient(cx - r, cy - r, cx + r, cy + r, Ui.youth() ? new int[]{gold, 0xffffa63d, gold, 0xffffffff, gold} : new int[]{0xfff6e2a8, gold, 0xff8a6420, gold, 0xfff0d08a}, null, Shader.TileMode.CLAMP));
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeWidth(r * .045f);
             cv.drawCircle(cx, cy, r - r * .0225f, p);

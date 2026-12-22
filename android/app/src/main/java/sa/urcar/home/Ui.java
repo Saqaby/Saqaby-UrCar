@@ -31,9 +31,52 @@ final class Ui {
         palette = p.equals("azure") || p.equals("steel") ? "silver" : p.equals("emerald") ? "green" : p;   // earlier names
     }
 
+    /** «الشبابي»: not colours alone: each card a block of its own colour, a round heavy letter, larger curves, no hairlines. */
+    static boolean youth() { return palette.equals("youth"); }
+    /** The cards that have a colour of their own in «الشبابي». */
+    static final int SPEED = 1, CLOCK = 2, PRAYER = 3, QUOTE = 4, OVER = 5;
+    /** Each of them: {top, foot, accent} by night, then by day. By night deep, so as not to dazzle; by day bright. */
+    private static final int[][] BLOCKS = {null,
+            {0xff2536d6, 0xff141c86, 0xffc8ff2e, 0xff4a63ff, 0xff2438e6, 0xffd8ff5a},    // cobalt and lime
+            {0xffa81d62, 0xff6a0f42, 0xffffd84a, 0xffee3f7e, 0xffc81f5f, 0xfffff07a},    // raspberry and yellow
+            {0xff00776b, 0xff00463f, 0xffffd84a, 0xff009484, 0xff00766a, 0xfffff07a},    // teal and yellow
+            {0xff5a27b8, 0xff331271, 0xffffa63d, 0xffffdf4d, 0xffffc928, 0xff5b1fb8},   // violet and orange; by day yellow and violet
+            {0xffd81733, 0xff8c0a24, 0xffffffff, 0xfff5283f, 0xffc4122c, 0xffffffff}};   // over the limit: the speed's whole card turns red
+    static final int YLINE_NIGHT = 0xff37336f, YLINE_DAY = 0xffd6dbfa;
+    /** The signs' tiles in «الشبابي»: the six destinations, the four buttons, then the radio, the khatma, the library. */
+    private static final int[] TILES = {0xffff6b5e, 0xff43b9ff, 0xff2fe3a4, 0xffffa63d, 0xffffdc45, 0xffc8ff2e,
+            0xffff4a4a, 0xff3f8cff, 0xffa77bff, 0xffff79c0, 0xff43b9ff, 0xff2fe3a4, 0xffffa63d};
+    static final int TILE_INK = 0xff15112e;
+    static int tile(int i, boolean day) { return day ? TILES[i] : mix(TILES[i], 0xff0c0a20, .16f); }
+
     static final class Theme {
         final int bg, panel, panel2, line, fg, muted, sand, sandInk, go;
-        Theme(boolean day) {
+        final boolean day;
+        final int slot;
+        Theme(boolean day) { this(day, 0); }
+        /** The same look on one of the coloured cards; every other look has one for all. */
+        Theme on(int slot) { return youth() ? new Theme(day, slot) : this; }
+        private Theme(boolean day, int slot) {
+            this.day = day;
+            this.slot = slot;
+            if (youth()) {
+                if (slot > 0) {
+                    int[] b = BLOCKS[slot];
+                    int k = day ? 3 : 0;
+                    boolean ink = day && slot == QUOTE;   // dark letters on the yellow
+                    bg = b[k + 1];
+                    fg = ink ? 0xff1d1238 : 0xffffffff;
+                    panel = mix(bg, fg, .07f); panel2 = mix(bg, fg, .15f); line = mix(bg, fg, .24f); muted = mix(bg, fg, .78f);
+                    sand = b[k + 2]; sandInk = ink ? 0xffffffff : TILE_INK; go = 0xff2fe3a4;
+                } else if (day) {
+                    bg = 0xffe9ecff; panel = 0xffffffff; panel2 = 0xfff1f3ff; line = YLINE_DAY;
+                    fg = 0xff15112e; muted = 0xff5b5885; sand = 0xff3246f0; sandInk = 0xffffffff; go = 0xff00866f;
+                } else {
+                    bg = 0xff0c0a20; panel = 0xff1b1840; panel2 = 0xff282457; line = YLINE_NIGHT;
+                    fg = 0xffffffff; muted = 0xffaca8dc; sand = 0xffc8ff2e; sandInk = TILE_INK; go = 0xff2fe3a4;
+                }
+                return;
+            }
             // like the gold: a dark ground with little colour in it, and one muted, warm or cool accent (a car screen
             // seen at night: no bright, saturated colour); the first blue and emerald (v106) were too loud
             if (palette.equals("silver")) {   // silver, the accent a dark lead grey by day, silver on gunmetal by night
@@ -88,15 +131,24 @@ final class Ui {
     }
 
     private static Typeface regular, medium, display;
-    static Typeface regular(Context c) { if (regular == null) regular = load(c, "IBMPlexSansArabic-Regular.otf"); return regular; }
-    static Typeface medium(Context c) { if (medium == null) medium = load(c, "IBMPlexSansArabic-Medium.otf"); return medium; }
+    private static Typeface yRegular, yMedium, yDisplay;
+    private static Typeface baloo(Context c, int weight) {
+        try {
+            Typeface t = new Typeface.Builder(c.getAssets(), "fonts/BalooBhaijaan2.ttf").setFontVariationSettings("'wght' " + weight).build();
+            return t != null ? t : Typeface.DEFAULT_BOLD;
+        } catch (Exception e) { return Typeface.DEFAULT_BOLD; }
+    }
+    /** For the verses, the hadith and the sayings, whatever the look: the calm letter. */
+    static Typeface calm(Context c) { if (medium == null) medium = load(c, "IBMPlexSansArabic-Medium.otf"); return medium; }
+    static Typeface regular(Context c) { if (youth()) { if (yRegular == null) yRegular = baloo(c, 500); return yRegular; } if (regular == null) regular = load(c, "IBMPlexSansArabic-Regular.otf"); return regular; }
+    static Typeface medium(Context c) { if (youth()) { if (yMedium == null) yMedium = baloo(c, 700); return yMedium; } return calm(c); }
     private static Typeface quran;
     /** Amiri Quran: the verses on the welcome when the screen starts. */
     static Typeface quran(Context c) { if (quran == null) quran = load(c, "AmiriQuran-Regular.ttf"); return quran; }
     private static Typeface ruqaa;
     /** Aref Ruqaa: the city's name on its welcome card. */
     static Typeface ruqaa(Context c) { if (ruqaa == null) ruqaa = load(c, "ArefRuqaa-Bold.ttf"); return ruqaa; }
-    static Typeface display(Context c) { if (display == null) display = load(c, "IBMPlexSansArabic-Bold.otf"); return display; }
+    static Typeface display(Context c) { if (youth()) { if (yDisplay == null) yDisplay = baloo(c, 800); return yDisplay; } if (display == null) display = load(c, "IBMPlexSansArabic-Bold.otf"); return display; }
     private static Typeface load(Context c, String f) {
         try { return Typeface.createFromAsset(c.getAssets(), "fonts/" + f); } catch (Exception e) { return Typeface.DEFAULT; }
     }
@@ -154,12 +206,59 @@ final class Ui {
      */
     static android.graphics.drawable.Drawable box(int fill, int stroke, float radius) { return box(fill, stroke, radius, 1); }
     static android.graphics.drawable.Drawable box(int fill, int stroke, float radius, int width) {
+        if (youth() && radius <= 16 && (stroke == YLINE_NIGHT || stroke == YLINE_DAY)) fill = mix(fill, 0xff7d78ff, stroke == YLINE_DAY ? .1f : .2f);   // a button on a card, with no hairline to tell it
         GradientDrawable g = Color.alpha(fill) == 255
                 ? new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{mix(fill, 0xffffffff, .045f), fill}) : new GradientDrawable();
         if (Color.alpha(fill) != 255) g.setColor(fill);
-        g.setCornerRadius(radius);
-        if (stroke != 0) g.setStroke(width, stroke);
+        g.setCornerRadius(youth() ? radius * 1.5f : radius);
+        if (stroke != 0 && !(youth() && (stroke == YLINE_NIGHT || stroke == YLINE_DAY))) g.setStroke(youth() ? width + 2 : width, stroke);
         return new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x40909090), g, null);
+    }
+    /** One of the large cards: the plain one, or in «الشبابي» its block of colour with a large shape cut into it. hot: ringed. */
+    static android.graphics.drawable.Drawable card(Theme th, float radius, boolean hot) {
+        if (th.slot == 0) return box(hot ? th.panel2 : th.panel, hot ? th.sand : th.line, radius);
+        int[] b = BLOCKS[th.slot];
+        int k = th.day ? 3 : 0;
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{b[k], b[k + 1]});
+        g.setCornerRadius(radius * 1.5f);
+        if (hot) g.setStroke(4, th.sand);
+        return new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x40ffffff),
+                new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{g, new Shape(th.slot, th.fg, radius * 1.5f)}), null);
+    }
+    /** The ground of a page opened from one of those cards. */
+    static void ground(View v, Theme th) { if (th.slot == 0) v.setBackgroundColor(th.bg); else v.setBackground(card(th, 0, false)); }
+    /** The shape on a coloured card: bands on the speed, rings on the clock, the eight-pointed star on the prayer and the quote. */
+    private static final class Shape extends android.graphics.drawable.Drawable {
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final int slot;
+        private final float radius;
+        Shape(int slot, int color, float radius) { this.slot = slot; this.radius = radius; p.setColor(color); p.setAlpha(16); }
+        @Override public void draw(Canvas c) {
+            android.graphics.Rect b = getBounds();
+            float h = b.height(), w = b.width();
+            c.save();
+            Path clip = new Path();
+            clip.addRoundRect(new RectF(b), radius, radius, Path.Direction.CW);
+            c.clipPath(clip);
+            c.translate(b.left, b.top);
+            if (slot == SPEED || slot == OVER) {
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(h * .16f);
+                for (int i = 0; i < 3; i++) { float x = w * .02f + i * h * .34f; c.drawLine(x - h * .2f, h * 1.1f, x + h * .7f, -h * .1f, p); }
+            } else if (slot == CLOCK) {
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(h * .13f);
+                for (int i = 1; i < 5; i++) c.drawCircle(w * .5f, h * 1.05f, h * .26f * i, p);
+            } else {
+                p.setStyle(Paint.Style.FILL);
+                float x = slot == PRAYER ? w * .3f : w * .12f, y = slot == PRAYER ? h * .3f : h * .8f;
+                for (float r : new float[]{h * .46f, h * .28f}) for (int i = 0; i < 2; i++) {
+                    c.save(); c.rotate(i * 45, x, y); c.drawRect(x - r * .7f, y - r * .7f, x + r * .7f, y + r * .7f, p); c.restore();
+                }
+            }
+            c.restore();
+        }
+        @Override public void setAlpha(int a) { }
+        @Override public void setColorFilter(android.graphics.ColorFilter f) { }
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
     }
     /** a with t of b in it. */
     static int mix(int a, int b, float t) {

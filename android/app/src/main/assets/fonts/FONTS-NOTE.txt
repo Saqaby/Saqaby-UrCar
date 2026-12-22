@@ -7,3 +7,6 @@ under the SIL Open Font License 1.1 (AmiriQuran-OFL.txt). Source: https://github
 
 ArefRuqaa-Bold.ttf is Aref Ruqaa Bold (the city's name on its welcome card), unmodified, released under the SIL Open Font
 License 1.1 (ArefRuqaa-OFL.txt). Source: https://github.com/google/fonts/tree/main/ofl/arefruqaa
+
+BalooBhaijaan2.ttf is Baloo Bhaijaan 2 (variable, 400-800; the look «الشبابي»), unmodified, released under the SIL Open
+Font License 1.1 (BalooBhaijaan2-OFL.txt). Source: https://github.com/google/fonts/tree/main/ofl/baloobhaijaan2

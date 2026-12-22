@@ -19,8 +19,8 @@ final class Panel extends LinearLayout {
     interface Actions { void youtube(); void bluetooth(); void settings(); void apps(); void radio(); void khatma(); void openMusic(); void library(); void clock(); }
 
     private final Actions act;
-    private final float H;
-    private Ui.Theme th;
+    private final float H, tight;
+    private Ui.Theme th, tc, tp;   // the look, and on the clock's and the prayer's cards
     private boolean day;
 
     private LinearLayout ramRow;
@@ -50,6 +50,7 @@ final class Panel extends LinearLayout {
         super(c);
         this.act = act;
         H = height / 100f;
+        tight = Ui.youth() ? 1 : 0;   // its letters stand in taller lines: the rows closer by that
         page = Prefs.page(c);
         if (!page.equals("m")) page = "p";   // version 56 had a weather page («w»), gone again
         setOrientation(VERTICAL);
@@ -91,7 +92,7 @@ final class Panel extends LinearLayout {
         greg = Ui.text(c, px(2.5f), reg, 0);
         greg.setEllipsize(android.text.TextUtils.TruncateAt.END);
         r3.addView(hijri); r3.addView(spacer()); r3.addView(greg);
-        head.addView(r3, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+        head.addView(r3, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT) {{ topMargin = px(-1.6f * tight); }});
         head.setOnClickListener(v -> act.clock());   // the clock to the whole screen
         addView(head);
 
@@ -120,11 +121,11 @@ final class Panel extends LinearLayout {
         nm = Ui.text(c, px(6), med, 0);
         tm = Ui.text(c, px(4.4f), reg, 0);
         pr.addView(nm); pr.addView(spacer()); pr.addView(tm);
-        prayerPage.addView(pr, lp(px(.6f)));
+        prayerPage.addView(pr, lp(px(.6f - 1.5f * tight)));
         cd = Ui.text(c, px(4.2f), med, 0);
-        prayerPage.addView(cd, lp(px(0.6f)));
+        prayerPage.addView(cd, lp(px(0.6f - 1.9f * tight)));
         way = new Way(c);   // how much of the wait has gone, from the adhan before
-        prayerPage.addView(way, new LayoutParams(LayoutParams.MATCH_PARENT, px(.9f)) {{ topMargin = px(1); }});
+        prayerPage.addView(way, new LayoutParams(LayoutParams.MATCH_PARENT, px(.9f)) {{ topMargin = px(1 - .7f * tight); }});
         ram = Ui.text(c, px(2.6f), reg, 0);
         prayerPage.addView(ram, lp(px(1.6f)));
         ramRow = row();   // «باقٍ على رمضان  ٩٥  يومًا»: the number big
@@ -132,7 +133,7 @@ final class Panel extends LinearLayout {
         ramN = Ui.text(c, px(4.6f), disp, 0); ramN.setPadding(px(1.2f), 0, px(1.2f), 0);
         ramU = Ui.text(c, px(3), reg, 0);
         ramRow.addView(ramL); ramRow.addView(ramN); ramRow.addView(ramU);
-        prayerPage.addView(ramRow, lp(px(.5f)));
+        prayerPage.addView(ramRow, lp(px(.5f - .8f * tight)));
         // the day's five adhans across the card's foot (it stood empty): the name over its time, the next one in gold
         prayerPage.addView(new View(c), new LayoutParams(1, 0, 1));
         rule = new View(c);
@@ -145,7 +146,7 @@ final class Panel extends LinearLayout {
             dayNames[i] = Ui.text(c, px(2.4f), reg, 0);
             dayTimes[i] = Ui.text(c, px(3), med, 0);
             cell.addView(dayNames[i], lp(0));
-            cell.addView(dayTimes[i], lp(0));
+            cell.addView(dayTimes[i], lp(px(-1 * tight)));
             cell.setPadding(0, px(.4f), 0, px(.4f));
             dayCells[i] = cell;
             strip.addView(cell, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
@@ -289,33 +290,35 @@ final class Panel extends LinearLayout {
     void setDay(boolean d) {
         day = d;
         th = new Ui.Theme(d);
+        Ui.Theme a = th.on(Ui.CLOCK);
+        tc = a; tp = th.on(Ui.PRAYER);
         setBackgroundColor(th.bg);
-        clock.setTextColor(th.fg); secs.setTextColor(th.sand); ap.setTextColor(th.muted); temp.setTextColor(th.fg); wxIcon.set(wxIcon.kind, th.sand);
-        hijri.setTextColor(th.sand); greg.setTextColor(th.muted); place.setTextColor(th.muted); pinIcon.set(Ui.Icon.PIN, th.muted);
+        clock.setTextColor(a.fg); secs.setTextColor(a.sand); ap.setTextColor(a.muted); temp.setTextColor(a.fg); wxIcon.set(wxIcon.kind, a.sand);
+        hijri.setTextColor(a.sand); greg.setTextColor(a.muted); place.setTextColor(a.muted); pinIcon.set(Ui.Icon.PIN, a.muted);
         bar.setBackground(Ui.box(th.sand, 0, px(1.6f))); bar.setTextColor(th.sandInk);
-        head.setBackground(Ui.box(th.panel, th.line, px(2.6f)));
-        card.setBackground(Ui.box(th.panel, th.line, px(2.6f)));
-        nm.setTextColor(th.fg); tm.setTextColor(th.muted); cd.setTextColor(th.sand); ram.setTextColor(th.muted); ramL.setTextColor(th.muted); ramN.setTextColor(th.sand); ramU.setTextColor(th.muted);
-        mApp.setTextColor(th.muted); mTitle.setTextColor(th.fg); mArtist.setTextColor(th.muted); mEmpty.setTextColor(th.muted);
-        prevBtn.setBackground(Ui.box(th.bg, th.line, px(5))); nextBtn.setBackground(Ui.box(th.bg, th.line, px(5)));
-        playBtn.setBackground(Ui.box(th.sand, 0, px(5)));
-        prevIcon.set(Ui.Icon.PREV, th.fg); nextIcon.set(Ui.Icon.NEXT, th.fg); playIcon.set(playIcon.kind, th.sandInk);
+        head.setBackground(Ui.card(a, px(2.6f), false));
+        card.setBackground(Ui.card(tp, px(2.6f), nowState));
+        nm.setTextColor(tp.fg); tm.setTextColor(tp.muted); cd.setTextColor(tp.sand); ram.setTextColor(tp.muted); ramL.setTextColor(tp.muted); ramN.setTextColor(tp.sand); ramU.setTextColor(tp.muted);
+        mApp.setTextColor(tp.muted); mTitle.setTextColor(tp.fg); mArtist.setTextColor(tp.muted); mEmpty.setTextColor(tp.muted);
+        prevBtn.setBackground(Ui.box(tp.bg, tp.line, px(5))); nextBtn.setBackground(Ui.box(tp.bg, tp.line, px(5)));
+        playBtn.setBackground(Ui.box(tp.sand, 0, px(5)));
+        prevIcon.set(Ui.Icon.PREV, tp.fg); nextIcon.set(Ui.Icon.NEXT, tp.fg); playIcon.set(playIcon.kind, tp.sandInk);
         for (int i = 0; i < 4; i++) {
-            keys[i].setBackground(Ui.box(th.panel, th.line, px(2)));
-            keyIcons[i].set(keyIcons[i].kind, th.fg);   // the gold is for what is now or on: not for every sign
+            keys[i].setBackground(Ui.youth() ? Ui.box(Ui.tile(6 + i, d), 0, px(2)) : Ui.box(th.panel, th.line, px(2)));
+            keyIcons[i].set(keyIcons[i].kind, Ui.youth() ? Ui.TILE_INK : th.fg);   // the gold is for what is now or on: not for every sign
             keyLabels[i].setTextColor(th.fg);
         }
-        rule.setBackgroundColor(th.line);
-        way.colors(th);
+        rule.setBackgroundColor(tp.line);
+        way.colors(tp);
         paintDay();
         paintRadio(radioOn);
         paintTabs();
     }
     private void paintDay() {
         for (int i = 0; i < 5; i++) {
-            dayCells[i].setBackground(i == dayHot ? Ui.box(Ui.alpha(th.sand, .15f), 0, px(1.6f)) : null);
-            dayNames[i].setTextColor(i == dayHot ? th.sand : th.muted);
-            dayTimes[i].setTextColor(i == dayHot ? th.sand : th.fg);
+            dayCells[i].setBackground(i == dayHot ? Ui.box(Ui.alpha(tp.sand, .15f), 0, px(1.6f)) : null);
+            dayNames[i].setTextColor(i == dayHot ? tp.sand : tp.muted);
+            dayTimes[i].setTextColor(i == dayHot ? tp.sand : tp.fg);
         }
     }
     /** The five adhans of the day: names, clocks without «ص/م», and which one is next or current (-1: none today). */
@@ -326,26 +329,28 @@ final class Panel extends LinearLayout {
     boolean isDay() { return day; }
 
     private void paintTabs() {
-        if (th == null) return;
-        tabP.setBackground(page.equals("p") ? Ui.box(th.panel2, 0, px(3)) : null);
-        tabM.setBackground(page.equals("m") ? Ui.box(th.panel2, 0, px(3)) : null);
-        tabP.setTextColor(page.equals("p") ? th.fg : th.muted);
-        tabM.setTextColor(page.equals("m") ? th.fg : th.muted);
+        if (tp == null) return;
+        tabP.setBackground(page.equals("p") ? Ui.box(tp.panel2, 0, px(3)) : null);
+        tabM.setBackground(page.equals("m") ? Ui.box(tp.panel2, 0, px(3)) : null);
+        tabP.setTextColor(page.equals("p") ? tp.fg : tp.muted);
+        tabM.setTextColor(page.equals("m") ? tp.fg : tp.muted);
     }
 
     private boolean radioOn;
+    /** A sign off: the accent, or in «الشبابي» its own colour (by day a deeper one, on white). */
+    private int soft(int i) { return !Ui.youth() ? th.sand : day ? Ui.mix(Ui.tile(i, true), 0xff15112e, .3f) : Ui.tile(i, true); }
     void paintRadio(boolean on) {
         radioOn = on;
         radioBtn.setBackground(on ? Ui.box(th.sand, 0, px(2)) : Ui.box(th.panel, th.line, px(2)));
-        rIcon.set(Ui.Icon.RADIO, on ? th.sandInk : th.sand);
+        rIcon.set(Ui.Icon.RADIO, on ? th.sandInk : soft(10));
         rT.setTextColor(on ? th.sandInk : th.fg);
         rF.setTextColor(on ? th.sandInk : th.muted);
         kBtn.setBackground(kOn ? Ui.box(th.sand, 0, px(2)) : Ui.box(th.panel, th.line, px(2)));
-        kIcon.set(kOn ? Ui.Icon.PAUSE : Ui.Icon.PLAY, kOn ? th.sandInk : th.sand);
+        kIcon.set(kOn ? Ui.Icon.PAUSE : Ui.Icon.PLAY, kOn ? th.sandInk : soft(11));
         kT.setTextColor(kOn ? th.sandInk : th.fg);
         kF.setTextColor(kOn ? th.sandInk : th.muted);
         libBtn.setBackground(libOn ? Ui.box(th.sand, 0, px(2)) : Ui.box(th.panel, th.line, px(2)));
-        libIcon.set(Ui.Icon.PHONES, libOn ? th.sandInk : th.sand);
+        libIcon.set(Ui.Icon.PHONES, libOn ? th.sandInk : soft(12));
     }
     /** The library's button turns gold while one of its surahs plays. */
     void showLibrary(boolean on) { if (on != libOn) { libOn = on; paintRadio(radioOn); } }
@@ -363,9 +368,9 @@ final class Panel extends LinearLayout {
     void showPlace(String name) { set(place, name); pinIcon.setVisibility(name.isEmpty() ? GONE : VISIBLE); }
     void showWeather(String t, int icon, boolean stale) {
         set(temp, t);
-        wxIcon.set(icon, th.sand);
+        wxIcon.set(icon, tc.sand);
         wxIcon.setVisibility(t.isEmpty() ? GONE : VISIBLE);
-        temp.setTextColor(stale ? th.muted : th.fg);
+        temp.setTextColor(stale ? tc.muted : tc.fg);
     }
     void showBar(String text) {
         bar.setVisibility(text == null ? GONE : VISIBLE);
@@ -398,7 +403,7 @@ final class Panel extends LinearLayout {
         if (ramadanDays > 0) { set(ramN, Ui.ar(ramadanDays)); set(ramU, ramadanDays >= 3 && ramadanDays <= 10 ? "أيام" : "يومًا"); }
         set(ram, ramadanDays > 0 ? "" : ramadan);   // during Ramadan: iftar and imsak
         ram.setVisibility(ramadanDays > 0 || ramadan.isEmpty() ? GONE : VISIBLE);
-        if (now != nowState) { nowState = now; card.setBackground(Ui.box(now ? th.panel2 : th.panel, now ? th.sand : th.line, px(2.6f))); }
+        if (now != nowState) { nowState = now; card.setBackground(Ui.card(tp, px(2.6f), now)); }
     }
     void showMusic(MediaController mc, String appName, String title, String artist, boolean playing) {
         media = mc;
@@ -407,7 +412,7 @@ final class Panel extends LinearLayout {
         mEmpty.setVisibility(mc == null ? VISIBLE : GONE);
         if (mc == null) { set(mEmpty, NotiListener.allowed(getContext()) ? "لا يعمل صوت الآن. اضغط لفتح آخر تطبيق صوت." : "لعرض الموسيقى: اضغط هنا وفعّل «سيارتك» في «الوصول إلى الإشعارات»."); return; }
         set(mApp, appName); set(mTitle, title.isEmpty() ? appName : title); set(mArtist, artist);
-        playIcon.set(playing ? Ui.Icon.PAUSE : Ui.Icon.PLAY, th.sandInk);
+        playIcon.set(playing ? Ui.Icon.PAUSE : Ui.Icon.PLAY, tp.sandInk);
     }
     void showRadio(String label, String freq, boolean on) {
         set(rT, label); set(rF, freq);

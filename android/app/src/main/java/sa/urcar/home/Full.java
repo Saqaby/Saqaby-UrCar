@@ -28,15 +28,15 @@ final class Full extends FrameLayout {
     private LinearLayout navBox;
     private android.widget.ImageView navArrow;
     private TextView navDist, navStep, navEta;
-    private boolean navOn;
+    private boolean navOn, over;
     private TextView headingText, qiblaText, tripText, qTitle, qText, qSrc;
     private int quoteOffset;   // «التالي» in the quote view: hours ahead of the current one
 
     Full(Context c, String kind, boolean day, Runnable close, Runnable openNav) {
         super(c);
         this.close = close;
-        th = new Ui.Theme(day);
-        setBackgroundColor(th.bg);
+        th = new Ui.Theme(day).on(kind.equals("gauge") ? Ui.SPEED : Ui.QUOTE);
+        Ui.ground(this, th);
         setLayoutDirection(LAYOUT_DIRECTION_RTL);
         setClickable(true);
         setOnClickListener(v -> close.run());
@@ -141,7 +141,7 @@ final class Full extends FrameLayout {
         col.setPadding(150, 110, 150, 90);
         qTitle = Ui.text(c, 30, Ui.medium(c), th.sand);
         qTitle.setGravity(Gravity.CENTER);
-        qText = Ui.text(c, 46, Ui.medium(c), th.fg);
+        qText = Ui.text(c, 46, Ui.calm(c), th.fg);
         qText.setSingleLine(false);
         qText.setGravity(Gravity.CENTER);
         qText.setLineSpacing(0, 1.5f);
@@ -167,6 +167,8 @@ final class Full extends FrameLayout {
                 gauge.known = d[0] >= 0;
                 gauge.limit = Math.round(d[3]);
                 gauge.invalidate();
+                boolean now = Ui.youth() && gauge.limit > 0 && gauge.target > gauge.limit - (over ? 3 : 0);
+                if (now != over) { over = now; Ui.ground(Full.this, new Ui.Theme(th.day).on(now ? Ui.OVER : Ui.SPEED)); }   // the page red, as the card
                 if (d[1] >= 0) { rose.bearing = d[1]; set(headingText, DIRS[Math.round(d[1] / 45f) % 8]); }
                 else if (rose.bearing < 0) set(headingText, "الاتجاه أثناء السير");
                 showNav();
@@ -361,7 +363,8 @@ final class Full extends FrameLayout {
             ring.setStrokeWidth(r * .07f);
             cv.drawArc(box, 150, 240, false, ring);
             sweep.setStrokeWidth(r * .07f);
-            sweep.setShader(new LinearGradient(cx - r, 0, cx + r, 0, th.sand, shown > 140 ? 0xffe9a24b : th.sand, Shader.TileMode.CLAMP));
+            sweep.setShader(Ui.youth() ? new LinearGradient(cx - r, 0, cx + r, 0, new int[]{th.sand, 0xffffdc45, 0xffff6f9f}, null, Shader.TileMode.CLAMP)
+                    : new LinearGradient(cx - r, 0, cx + r, 0, th.sand, shown > 140 ? 0xffe9a24b : th.sand, Shader.TileMode.CLAMP));
             cv.drawArc(box, 150, 240 * Math.min(1, shown / 220f), false, sweep);
             for (int v = 0; v <= 220; v += 10) {   // every 10, labels every 20
                 double a = Math.toRadians(150 + 240 * v / 220.0);
@@ -391,7 +394,7 @@ final class Full extends FrameLayout {
             cv.drawPath(p, needle);
             needle.setColor(th.panel2);
             cv.drawCircle(cx, cy, r * .2f, needle);
-            num.setColor(limit > 0 && target > limit ? 0xffe0533d : th.fg);
+            num.setColor(limit > 0 && target > limit ? Ui.youth() ? th.fg : 0xffe0533d : th.fg);
             num.setTextSize(r * .3f);
             cv.drawText(known ? Ui.ar(Math.round(target)) : "—", cx, cy + r * .45f, num);
             small.setTextSize(r * .08f);
