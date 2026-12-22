@@ -246,7 +246,7 @@ final class Cockpit extends FrameLayout {
         for (Wing g : wings) g.look(th.on(g.slot));
         dock.setBackground(Ui.box(th.panel, 0, px(20)));
         dock.findViewWithTag("line").setBackgroundColor(th.line);
-        d.trip.setTextColor(0xffffffff); d.heading.setTextColor(d.ts.slot == Ui.OVER || !Ui.vivid() ? 0xffffffff : d.ts.sand);   // on the lighter wheel the small lines in full white
+        if (!d.ts.day && d.ts.slot != Ui.OVER) { d.trip.setTextColor(0xffffffff); d.heading.setTextColor(Ui.vivid() ? d.ts.sand : 0xffffffff); }   // on the lighter wheel the small lines in full white
         wheel.invalidate();
     }
 
@@ -323,13 +323,13 @@ final class Cockpit extends FrameLayout {
         @Override protected void onDraw(Canvas c) {
             Ui.Theme s = d.ts;
             int[] b = face(s);
-            boolean soft = s.slot != Ui.OVER && !Ui.vivid();
+            boolean light = light(s), soft = light && !Ui.vivid();
             float r = getWidth() / 2f, x = r, y = r;
             q.setStyle(Paint.Style.FILL);
             q.setShader(new LinearGradient(0, 0, 0, 2 * r, b[0], b[1], Shader.TileMode.CLAMP));
             c.drawCircle(x, y, r, q);
             q.setShader(null);
-            q.setColor(Color.argb(s.slot == Ui.OVER ? 46 : 30, 0, 0, 0));   // the rim darker, the face inside it
+            q.setColor(Color.argb(light ? 30 : 46, 0, 0, 0));   // the rim darker, the face inside it
             Path rim = new Path();
             rim.addCircle(x, y, r, Path.Direction.CW); rim.addCircle(x, y, r * .82f, Path.Direction.CCW);
             c.drawPath(rim, q);
@@ -366,7 +366,7 @@ final class Cockpit extends FrameLayout {
             for (int i = 0; i < n; i++) {
                 float at = i / (n - 1f);
                 boolean lit = kmh > 0 && i * Drive.Dial.MAX / n < kmh;
-                q.setColor(lit ? soft ? Ui.mix(Ui.heat(s, at), 0xffffffff, s.day ? .5f : .3f) : Ui.heat(s, at) : s.slot == Ui.OVER ? s.line : 0x42000000);   // unlit: a shade darker than the ground, whatever its colour
+                q.setColor(lit ? soft ? Ui.mix(Ui.heat(s, at), 0xffffffff, .3f) : Ui.heat(s, at) : light ? 0x42000000 : s.line);   // unlit: a shade darker than the ground, whatever its colour
                 c.drawArc(arc, 150 + i * step + step * .16f, step * .68f, false, q);
             }
             q.setStyle(Paint.Style.FILL);
@@ -375,7 +375,7 @@ final class Cockpit extends FrameLayout {
             android.graphics.Rect box = new android.graphics.Rect();
             t.getTextBounds("٨", 0, 1, box);
             c.drawText(v, x, y - r * .03f - (box.top + box.bottom) / 2f, t);
-            t.setTypeface(Ui.medium(getContext())); t.setTextSize(r * .1f); t.setColor(s.fg);
+            t.setTypeface(Ui.medium(getContext())); t.setTextSize(r * .1f); t.setColor(light ? s.fg : s.muted);
             c.drawText("كم/س", x, y + r * .39f, t);
             if (limit > 0) {   // the road's limit: a badge on the rim
                 float br = r * .15f, bx = x + r * .62f, by = y + r * .62f;
@@ -385,13 +385,13 @@ final class Cockpit extends FrameLayout {
                 t.setStyle(Paint.Style.FILL);
             }
         }
-        /** The wheel's ground, lighter than the block's own (the owner); over the limit the red stays as strong as it was. */
+        /** The wheel's ground by night, lighter than the block's own (the owner: by night only); by day, and over the limit, the block's own. */
+        private boolean light(Ui.Theme s) { return !s.day && s.slot != Ui.OVER; }
         private int[] face(Ui.Theme s) {
-            if (s.slot == Ui.OVER) return Ui.block(s);
-            if (Ui.vivid()) return new int[]{Ui.mix(s.top, 0xffffffff, s.day ? .14f : .2f), Ui.mix(s.foot, s.top, .75f)};
-            Ui.Theme t = new Ui.Theme(s.day);
-            return s.day ? new int[]{Ui.mix(t.sand, 0xffffffff, .2f), t.sand}
-                    : new int[]{Ui.mix(t.bg, t.sand, .54f), Ui.mix(t.bg, t.sand, .38f)};
+            if (!light(s)) return Ui.block(s);
+            if (Ui.vivid()) return new int[]{Ui.mix(s.top, 0xffffffff, .2f), Ui.mix(s.foot, s.top, .75f)};
+            Ui.Theme t = new Ui.Theme(false);
+            return new int[]{Ui.mix(t.bg, t.sand, .54f), Ui.mix(t.bg, t.sand, .38f)};
         }
         /** On the rim: the Kaaba (a block with its band) or the home (a house), upright. */
         private void mark(Canvas c, float deg, int color, boolean kaaba) {
