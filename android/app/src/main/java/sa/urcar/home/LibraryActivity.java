@@ -126,8 +126,10 @@ public class LibraryActivity extends Activity {
         page.stage.addView(disc, dl);
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        people = new Round.Belt(this, 1, 19 * u, 1.2f * u);
-        col.addView(people, new LinearLayout.LayoutParams(-1, Math.round(23.5f * u)));
+        float g = 1.4f * u, c = (getResources().getDisplayMetrics().widthPixels - d - 3 * m - 3 * g) / 4 - 1;   // four whole circles: no name cut at an edge
+        people = new Round.Belt(this, 1, c, g);
+        people.setHorizontalFadingEdgeEnabled(false);
+        col.addView(people, new LinearLayout.LayoutParams(-1, Math.round(Math.min(c, 27 * u))));
         belt = new Round.Belt(this, 5, 27 * u, 1.3f * u);
         LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, 0, 1);
         bl.topMargin = Math.round(1.6f * u);
@@ -162,7 +164,7 @@ public class LibraryActivity extends Activity {
             numbers[i] = n; surahViews[i] = t;
         }
         roundReciters();
-        for (int i = 0; i < rec.length(); i++) if (rec.optJSONObject(i).optString("id").equals(chosen())) people.show(i);
+        for (int i = 0; i < rec.length(); i++) if (rec.optJSONObject(i).optString("id").equals(chosen())) people.from(i);
         Listen l = listen();
         int at = l != null && l.on() && !l.episode() ? l.num : 0;
         if (at > 0) belt.show(at - 1);
@@ -171,7 +173,7 @@ public class LibraryActivity extends Activity {
         for (int i = 0; i < rec.length(); i++) if (rec.optJSONObject(i).optString("id").equals(chosen())) return rec.optJSONObject(i);
         return null;
     }
-    /** The reciters: a round letter each, the ring round it how much of their recitation is on the screen. */
+    /** The reciters: a circle each with the name in it, the ring round it how much of their recitation is on the screen. */
     private void roundReciters() {
         float u = page.u;
         people.cells.removeAllViews();
@@ -180,18 +182,11 @@ public class LibraryActivity extends Activity {
             JSONObject r = rec.optJSONObject(i);
             final String id = r.optString("id"), name = r.optString("name");
             boolean on = id.equals(chosen());
-            LinearLayout cell = new LinearLayout(this);
-            cell.setOrientation(LinearLayout.VERTICAL);
-            cell.setGravity(Gravity.CENTER_HORIZONTAL);
-            Ring ring = new Ring(this, name.substring(0, 1), on ? Round.hue(th, i) : th.panel, on ? Round.hueInk(th) : th.fg, th, r);
-            cell.addView(ring, new LinearLayout.LayoutParams(Math.round(14.5f * u), Math.round(14.5f * u)));
-            TextView t = Ui.text(this, 2.7f * u, Ui.medium(this), on ? th.sand : th.muted);
-            t.setSingleLine(false); t.setMaxLines(2); t.setGravity(Gravity.CENTER); t.setLineSpacing(0, .82f);
-            t.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            t.setText(name);
-            cell.addView(t, new LinearLayout.LayoutParams(-1, -2) {{ topMargin = Math.round(.8f * page.u); }});
-            cell.setOnClickListener(v -> { Prefs.put(this, "lib_reciter", id); build(); });
-            people.cells.addView(cell);
+            int hue = Ui.vivid() ? Ui.mix(Round.hue(th, i), 0xff000000, th.day ? .4f : .5f) : Ui.mix(th.panel, th.sand, .14f);
+            Ring ring = new Ring(this, name, on ? th.sand : hue, on ? th.sandInk : Ui.vivid() ? 0xffffffff : th.fg, th, r);
+            ring.setContentDescription(name);
+            ring.setOnClickListener(v -> { Prefs.put(this, "lib_reciter", id); build(); });
+            people.cells.addView(ring);
             faces.add(new Object[]{id, ring});
         }
         keptFor = "";
@@ -229,23 +224,47 @@ public class LibraryActivity extends Activity {
             numbers[i].setTextColor(on ? th.sand : k ? th.sandInk : th.muted);
         }
     }
+    /** A reciter: the first name over the family name, in ruq'a, in a circle. */
     private static final class Ring extends View {
         private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        private final String letter;
+        private final String first, family;
         private final int fill, ink, total;
         private final Ui.Theme th;
         private int have = -1;
-        Ring(android.content.Context c, String letter, int fill, int ink, Ui.Theme th, JSONObject r) { super(c); this.letter = letter; this.fill = fill; this.ink = ink; this.th = th; total = Math.max(1, Khatma.total(r)); }
+        Ring(android.content.Context c, String name, int fill, int ink, Ui.Theme th, JSONObject r) {
+            super(c);
+            String[] w = name.replaceAll("\\s*\\(.*?\\)", "").trim().split("\\s+");   // the names between are left to the line at the bottom
+            first = w[0];
+            family = w.length < 2 ? "" : w.length > 2 && w[w.length - 2].equals("بو") ? "بو " + w[w.length - 1] : w[w.length - 1];
+            this.fill = fill; this.ink = ink; this.th = th; total = Math.max(1, Khatma.total(r));
+        }
         void have(int n) { if (n != have) { have = n; invalidate(); } }
         @Override protected void onDraw(android.graphics.Canvas c) {
-            float r = Math.min(getWidth(), getHeight()) / 2f, x = getWidth() / 2f, y = getHeight() / 2f, w = r * .09f;
-            p.setStyle(android.graphics.Paint.Style.FILL); p.setColor(fill); c.drawCircle(x, y, r * .82f, p);
+            float r = Math.min(getWidth(), getHeight()) / 2f, x = getWidth() / 2f, y = getHeight() / 2f, w = r * .05f;
+            p.setStyle(android.graphics.Paint.Style.FILL); p.setColor(fill); c.drawCircle(x, y, r * .9f, p);
             p.setStyle(android.graphics.Paint.Style.STROKE); p.setStrokeWidth(w); p.setColor(th.line); c.drawCircle(x, y, r - w / 2, p);
             if (have > 0) { p.setColor(th.sand); c.drawArc(new android.graphics.RectF(x - r + w / 2, y - r + w / 2, x + r - w / 2, y + r - w / 2), -90, 360f * Math.min(1, have / (float) total), false, p); }
-            p.setStyle(android.graphics.Paint.Style.FILL); p.setColor(ink); p.setTypeface(Ui.display(getContext())); p.setTextSize(r * .8f); p.setTextAlign(android.graphics.Paint.Align.CENTER);
-            android.graphics.Rect b = new android.graphics.Rect();
-            p.getTextBounds(letter, 0, letter.length(), b);
-            c.drawText(letter, x, y - b.exactCenterY(), p);
+            p.setStyle(android.graphics.Paint.Style.FILL); p.setColor(ink); p.setTypeface(Ui.ruqaa(getContext())); p.setTextAlign(android.graphics.Paint.Align.CENTER);
+            p.setTextSize(r * .46f);
+            float wide = Math.max(p.measureText(first), p.measureText(family));
+            if (wide > r * 1.42f) p.setTextSize(r * .46f * r * 1.42f / wide);
+            android.graphics.Rect a = new android.graphics.Rect(), b = new android.graphics.Rect();
+            p.getTextBounds(first, 0, first.length(), a); p.getTextBounds(family, 0, family.length(), b);   // by what is drawn: this hand climbs and falls much
+            float lift = 0;   // «العجمي»: the word climbs and leaves its alef far below: the alef goes up to the lam
+            String rest = family.startsWith("ال") ? family.substring(1) : "";
+            if (!rest.isEmpty()) {
+                android.graphics.Rect e = new android.graphics.Rect(), f = new android.graphics.Rect();
+                p.getTextBounds("ا", 0, 1, e); p.getTextBounds(rest, 0, rest.length(), f);
+                lift = e.top - f.top;
+                if (lift < r * .1f) lift = 0; else b.set(b.left, f.top, b.right, Math.max(f.bottom, Math.round(e.bottom - lift)));
+            }
+            float gap = family.isEmpty() ? 0 : r * .1f, top = y - (a.height() + gap + b.height()) / 2f;
+            c.drawText(first, x, top - a.top, p);
+            float base = top + a.height() + gap - b.top;
+            if (lift == 0) { c.drawText(family, x, base, p); return; }
+            float al = p.measureText("ا"), all = al + p.measureText(rest);
+            c.drawText(rest, x - al / 2, base, p);
+            c.drawText("ا", x + all / 2 - al / 2, base - lift, p);
         }
     }
 

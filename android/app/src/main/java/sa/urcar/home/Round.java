@@ -140,6 +140,10 @@ final class Round {
             cells = new Cells(c, rows, Math.round(cellW), Math.round(gap));
             addView(cells, new LayoutParams(-2, -1));
         }
+        /** Its column brought to the right edge, so that whole columns are seen. */
+        void from(int i) {
+            post(() -> { if (i >= 0 && i < cells.getChildCount()) scrollTo(cells.getChildAt(i).getRight() - getWidth(), 0); });
+        }
         /** The i-th thing brought into the middle. */
         void show(int i) {
             post(() -> { if (i >= 0 && i < cells.getChildCount()) { View v = cells.getChildAt(i); scrollTo(v.getLeft() + v.getWidth() / 2 - getWidth() / 2, 0); } });
@@ -231,32 +235,33 @@ final class Round {
             setLayoutDirection(LAYOUT_DIRECTION_LTR);
             title = Ui.text(c, d * .068f, Ui.display(c), th.fg);
             title.setSingleLine(false); title.setMaxLines(2); title.setEllipsize(TextUtils.TruncateAt.END);
-            title.setGravity(Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM);
+            title.setGravity(Gravity.CENTER);
             title.setLineSpacing(0, .9f);
             sub = Ui.text(c, d * .046f, Ui.regular(c), th.muted);
             sub.setEllipsize(TextUtils.TruncateAt.END); sub.setGravity(Gravity.CENTER);
             time = Ui.text(c, d * .05f, Ui.medium(c), th.sand);
             time.setTextDirection(TEXT_DIRECTION_LTR); time.setGravity(Gravity.CENTER);
-            put(title, .5f, .235f, .56f, .17f);
-            put(sub, .5f, .36f, .62f, .075f);
-            float b = d * .24f, s = d * .145f;
+            // the name in the middle of the disc with room for two whole lines (at the top they were cut: the owner)
+            put(sub, .5f, .245f, .52f, .09f);
+            put(title, .5f, .405f, .7f, .23f);
+            float b = d * .2f, s = d * .14f;
             main = ball(c, Ui.Icon.PLAY, th.sandInk, th.sand, b, "تشغيل", () -> tap(l -> l.toggle(), true));
             sign = (Ui.Icon) main.getChildAt(0);
             int soft = Ui.mix(th.panel2, th.fg, .08f);
             back = ball(c, Ui.Icon.BACK15, th.fg, soft, s, "رجوع ١٥ ثانية", () -> tap(l -> l.skip(-15000), false));
             fwd = ball(c, Ui.Icon.FWD15, th.fg, soft, s, "تقديم ١٥ ثانية", () -> tap(l -> l.skip(15000), false));
-            stop = ball(c, Ui.Icon.STOP, th.fg, soft, s * .86f, "إيقاف", () -> tap(l -> l.stop(), false));
+            stop = ball(c, Ui.Icon.STOP, th.fg, soft, d * .105f, "إيقاف", () -> tap(l -> l.stop(), false));
             speed = Ui.text(c, d * .048f, Ui.medium(c), th.fg);
             speed.setGravity(Gravity.CENTER);
             speed.setBackground(Ui.box(soft, 0, s));
             speed.setContentDescription("سرعة التشغيل");
             speed.setOnClickListener(v -> tap(l -> l.nextSpeed(), false));
-            put(main, .5f, .535f, .24f, .24f);
-            put(back, .28f, .535f, .145f, .145f);
-            put(fwd, .72f, .535f, .145f, .145f);
-            put(time, .5f, .705f, .5f, .07f);
-            put(stop, .42f, .81f, .125f, .125f);
-            put(speed, .58f, .81f, .125f, .125f);
+            put(main, .5f, .695f, .2f, .2f);
+            put(back, .3f, .695f, .14f, .14f);
+            put(fwd, .7f, .695f, .14f, .14f);
+            put(time, .5f, .555f, .6f, .085f);
+            put(stop, .43f, .857f, .105f, .105f);
+            put(speed, .57f, .857f, .105f, .105f);
             update();
         }
         private void put(View v, float cx, float cy, float w, float h) {
@@ -280,7 +285,7 @@ final class Round {
             int v = on ? VISIBLE : INVISIBLE;
             back.setVisibility(v); fwd.setVisibility(v); stop.setVisibility(v);
             speed.setVisibility(on && l.episode() ? VISIBLE : GONE);
-            ((LayoutParams) stop.getLayoutParams()).leftMargin = Math.round((on && l.episode() ? .42f : .5f) * d - .0625f * d);
+            ((LayoutParams) stop.getLayoutParams()).leftMargin = Math.round((on && l.episode() ? .43f : .5f) * d - .0525f * d);
             main.setVisibility(on || last != null ? VISIBLE : GONE);
             int k = on && !l.paused() ? Ui.Icon.PAUSE : Ui.Icon.PLAY;
             if (sign.kind != k) sign.set(k, th.sandInk);
@@ -299,6 +304,9 @@ final class Round {
                 set(time, "تابع من " + last[2]);
                 at = 0;
             } else { set(title, empty); set(sub, ""); set(time, ""); at = -1; }
+            LayoutParams tl = (LayoutParams) title.getLayoutParams();   // the hint alone: in the very middle
+            int top = Math.round((on || last != null ? .405f : .5f) * d - .115f * d);
+            if (tl.topMargin != top) { tl.topMargin = top; title.setLayoutParams(tl); }
             invalidate();
         }
 
