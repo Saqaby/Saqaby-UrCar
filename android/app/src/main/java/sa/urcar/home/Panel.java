@@ -19,27 +19,30 @@ final class Panel extends LinearLayout {
     interface Actions { void youtube(); void bluetooth(); void settings(); void apps(); void radio(); void khatma(); void openMusic(); void library(); void clock(); }
 
     private final Actions act;
-    private final float H, tight;
+    private final float H, tight, round;
+    /** Called when the look changes (Cockpit). */
+    Runnable look;
+    TextView libText;
     private Ui.Theme th, tc, tp;   // the look, and on the clock's and the prayer's cards
     private boolean day;
 
-    private LinearLayout ramRow;
-    private TextView ramL, ramN, ramU;
-    private TextView secs, clock, ap, temp, hijri, greg, place, bar, tabP, tabM, nm, tm, cd, ram, mApp, mTitle, mArtist, mEmpty, rT, rF;
-    private Ui.Icon wxIcon, pinIcon, rIcon, playIcon, prevIcon, nextIcon;
-    private LinearLayout card, prayerPage, musicPage, musicOn, radioBtn, kBtn, keysRow, tabs;
-    private TextView kT, kF;
+    LinearLayout ramRow;
+    TextView ramL, ramN, ramU;
+    TextView secs, clock, ap, temp, hijri, greg, place, bar, tabP, tabM, nm, tm, cd, ram, mApp, mTitle, mArtist, mEmpty, rT, rF;
+    Ui.Icon wxIcon, pinIcon, rIcon, playIcon, prevIcon, nextIcon;
+    LinearLayout card, prayerPage, musicPage, musicOn, radioBtn, kBtn, keysRow, tabs;
+    TextView kT, kF;
     private View rule;
-    private Way way;
-    private final LinearLayout[] dayCells = new LinearLayout[5];
+    Way way;
+    final LinearLayout[] dayCells = new LinearLayout[5];
     private LinearLayout head;
-    private final TextView[] dayNames = new TextView[5], dayTimes = new TextView[5];
+    final TextView[] dayNames = new TextView[5], dayTimes = new TextView[5];
     private int dayHot = -2;
-    private Ui.Icon kIcon;
+    Ui.Icon kIcon;
     private boolean kOn, libOn;
-    private LinearLayout libBtn;
-    private Ui.Icon libIcon;
-    private final LinearLayout[] keys = new LinearLayout[4];
+    LinearLayout libBtn;
+    Ui.Icon libIcon;
+    final LinearLayout[] keys = new LinearLayout[4];
     private final Ui.Icon[] keyIcons = new Ui.Icon[4];
     private final TextView[] keyLabels = new TextView[4];
     private View playBtn, prevBtn, nextBtn;
@@ -51,6 +54,7 @@ final class Panel extends LinearLayout {
         this.act = act;
         H = height / 100f;
         tight = Ui.youth() ? 1 : 0;   // its letters stand in taller lines: the rows closer by that
+        round = px(Ui.youth() ? 20 : 2);   // its buttons are round
         page = Prefs.page(c);
         if (!page.equals("m")) page = "p";   // version 56 had a weather page («w»), gone again
         setOrientation(VERTICAL);
@@ -273,6 +277,7 @@ final class Panel extends LinearLayout {
     }
 
     /** A horizontal swipe on the card turns the page, as in the preview. */
+    OnTouchListener swipe() { return new SwipeTouch(); }
     private final class SwipeTouch implements OnTouchListener {
         float x0, y0;
         @Override public boolean onTouch(View v, MotionEvent e) {
@@ -295,17 +300,18 @@ final class Panel extends LinearLayout {
         setBackgroundColor(th.bg);
         clock.setTextColor(a.fg); secs.setTextColor(a.sand); ap.setTextColor(a.muted); temp.setTextColor(a.fg); wxIcon.set(wxIcon.kind, a.sand);
         hijri.setTextColor(a.sand); greg.setTextColor(a.muted); place.setTextColor(a.muted); pinIcon.set(Ui.Icon.PIN, a.muted);
-        bar.setBackground(Ui.box(th.sand, 0, px(1.6f))); bar.setTextColor(th.sandInk);
+        bar.setBackground(Ui.youth() ? Ui.box(tp.sand, 0, round) : Ui.box(th.sand, 0, px(1.6f))); bar.setTextColor(th.sandInk);
+        if (Ui.youth()) bar.setTextColor(tp.sandInk);
         head.setBackground(Ui.card(a, px(2.6f), false));
         card.setBackground(Ui.card(tp, px(2.6f), nowState));
-        nm.setTextColor(tp.fg); tm.setTextColor(tp.muted); cd.setTextColor(tp.sand); ram.setTextColor(tp.muted); ramL.setTextColor(tp.muted); ramN.setTextColor(tp.sand); ramU.setTextColor(tp.muted);
+        nm.setTextColor(tp.fg); tm.setTextColor(tp.muted); cd.setTextColor(tp.sand); ram.setTextColor(a.muted); ramL.setTextColor(a.muted); ramN.setTextColor(a.sand); ramU.setTextColor(a.muted);
         mApp.setTextColor(tp.muted); mTitle.setTextColor(tp.fg); mArtist.setTextColor(tp.muted); mEmpty.setTextColor(tp.muted);
         prevBtn.setBackground(Ui.box(tp.bg, tp.line, px(5))); nextBtn.setBackground(Ui.box(tp.bg, tp.line, px(5)));
         playBtn.setBackground(Ui.box(tp.sand, 0, px(5)));
         prevIcon.set(Ui.Icon.PREV, tp.fg); nextIcon.set(Ui.Icon.NEXT, tp.fg); playIcon.set(playIcon.kind, tp.sandInk);
         for (int i = 0; i < 4; i++) {
-            keys[i].setBackground(Ui.youth() ? Ui.box(Ui.tile(6 + i, d), 0, px(2)) : Ui.box(th.panel, th.line, px(2)));
-            keyIcons[i].set(keyIcons[i].kind, Ui.youth() ? Ui.TILE_INK : th.fg);   // the gold is for what is now or on: not for every sign
+            keys[i].setBackground(Ui.youth() ? Ui.box(th.panel2, 0, round) : Ui.box(th.panel, th.line, round));
+            keyIcons[i].set(keyIcons[i].kind, th.fg);   // the gold is for what is now or on: not for every sign
             keyLabels[i].setTextColor(th.fg);
         }
         rule.setBackgroundColor(tp.line);
@@ -313,6 +319,7 @@ final class Panel extends LinearLayout {
         paintDay();
         paintRadio(radioOn);
         paintTabs();
+        if (look != null) look.run();
     }
     private void paintDay() {
         for (int i = 0; i < 5; i++) {
@@ -337,20 +344,19 @@ final class Panel extends LinearLayout {
     }
 
     private boolean radioOn;
-    /** A sign off: the accent, or in «الشبابي» its own colour (by day a deeper one, on white). */
-    private int soft(int i) { return !Ui.youth() ? th.sand : day ? Ui.mix(Ui.tile(i, true), 0xff15112e, .3f) : Ui.tile(i, true); }
     void paintRadio(boolean on) {
         radioOn = on;
-        radioBtn.setBackground(on ? Ui.box(th.sand, 0, px(2)) : Ui.box(th.panel, th.line, px(2)));
-        rIcon.set(Ui.Icon.RADIO, on ? th.sandInk : soft(10));
-        rT.setTextColor(on ? th.sandInk : th.fg);
-        rF.setTextColor(on ? th.sandInk : th.muted);
-        kBtn.setBackground(kOn ? Ui.box(th.sand, 0, px(2)) : Ui.box(th.panel, th.line, px(2)));
-        kIcon.set(kOn ? Ui.Icon.PAUSE : Ui.Icon.PLAY, kOn ? th.sandInk : soft(11));
-        kT.setTextColor(kOn ? th.sandInk : th.fg);
-        kF.setTextColor(kOn ? th.sandInk : th.muted);
-        libBtn.setBackground(libOn ? Ui.box(th.sand, 0, px(2)) : Ui.box(th.panel, th.line, px(2)));
-        libIcon.set(Ui.Icon.PHONES, libOn ? th.sandInk : soft(12));
+        Ui.Theme t = th.on(Ui.SOUND);
+        boolean[] lit = {on, kOn, libOn};
+        LinearLayout[] b = {radioBtn, kBtn, libBtn};
+        Ui.Icon[] ic = {rIcon, kIcon, libIcon};
+        TextView[] big = {rT, kT, libText}, small = {rF, kF, null};
+        for (int i = 0; i < 3; i++) {
+            b[i].setBackground(lit[i] ? Ui.box(t.sand, 0, round) : t.slot > 0 ? Ui.box(t.panel2, 0, round) : Ui.box(t.panel, t.line, round));
+            ic[i].set(i == 1 ? kOn ? Ui.Icon.PAUSE : Ui.Icon.PLAY : ic[i].kind, lit[i] ? t.sandInk : t.sand);
+            if (big[i] != null) big[i].setTextColor(lit[i] ? t.sandInk : t.fg);
+            if (small[i] != null) small[i].setTextColor(lit[i] ? t.sandInk : t.muted);
+        }
     }
     /** The library's button turns gold while one of its surahs plays. */
     void showLibrary(boolean on) { if (on != libOn) { libOn = on; paintRadio(radioOn); } }
@@ -399,7 +405,7 @@ final class Panel extends LinearLayout {
     void showPrayer(String label, String name, String time, String count, String ramadan, int ramadanDays, boolean now) {
         set(tabP, label); set(nm, name); set(tm, time); set(cd, count);
         // under the adhan bar the card is shorter: the day's adhans keep their place, the count to Ramadan waits
-        ramRow.setVisibility(ramadanDays > 0 && bar.getVisibility() != VISIBLE ? VISIBLE : GONE);
+        ramRow.setVisibility(ramadanDays > 0 && (Ui.youth() || bar.getVisibility() != VISIBLE) ? VISIBLE : GONE);
         if (ramadanDays > 0) { set(ramN, Ui.ar(ramadanDays)); set(ramU, ramadanDays >= 3 && ramadanDays <= 10 ? "أيام" : "يومًا"); }
         set(ram, ramadanDays > 0 ? "" : ramadan);   // during Ramadan: iftar and imsak
         ram.setVisibility(ramadanDays > 0 || ramadan.isEmpty() ? GONE : VISIBLE);

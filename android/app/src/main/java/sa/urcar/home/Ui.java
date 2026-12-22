@@ -34,15 +34,18 @@ final class Ui {
     /** «الشبابي»: not colours alone: each card a block of its own colour, a round heavy letter, larger curves, no hairlines. */
     static boolean youth() { return palette.equals("youth"); }
     /** The cards that have a colour of their own in «الشبابي». */
-    static final int SPEED = 1, CLOCK = 2, PRAYER = 3, QUOTE = 4, OVER = 5;
+    static final int SPEED = 1, CLOCK = 2, PRAYER = 3, QUOTE = 4, OVER = 5, SOUND = 6;
     /** Each of them: {top, foot, accent} by night, then by day. By night deep, so as not to dazzle; by day bright. */
     private static final int[][] BLOCKS = {null,
             {0xff2536d6, 0xff141c86, 0xffc8ff2e, 0xff4a63ff, 0xff2438e6, 0xffd8ff5a},    // cobalt and lime
             {0xffa81d62, 0xff6a0f42, 0xffffd84a, 0xffee3f7e, 0xffc81f5f, 0xfffff07a},    // raspberry and yellow
             {0xff00776b, 0xff00463f, 0xffffd84a, 0xff009484, 0xff00766a, 0xfffff07a},    // teal and yellow
             {0xff5a27b8, 0xff331271, 0xffffa63d, 0xffffdf4d, 0xffffc928, 0xff5b1fb8},   // violet and orange; by day yellow and violet
-            {0xffd81733, 0xff8c0a24, 0xffffffff, 0xfff5283f, 0xffc4122c, 0xffffffff}};   // over the limit: the speed's whole card turns red
+            {0xffd81733, 0xff8c0a24, 0xffffffff, 0xfff5283f, 0xffc4122c, 0xffffffff},   // over the limit: the speed's whole card turns red
+            {0xffbe4a1c, 0xff74260c, 0xffffd84a, 0xffe2561c, 0xffbc3c0e, 0xfffff07a}};   // orange and yellow
     static final int YLINE_NIGHT = 0xff37336f, YLINE_DAY = 0xffd6dbfa;
+    /** A block's two colours, top and foot. */
+    static int[] block(Theme t) { int k = t.day ? 3 : 0; return new int[]{BLOCKS[t.slot][k], BLOCKS[t.slot][k + 1]}; }
     /** The signs' tiles in «الشبابي»: the six destinations, the four buttons, then the radio, the khatma, the library. */
     private static final int[] TILES = {0xffff6b5e, 0xff43b9ff, 0xff2fe3a4, 0xffffa63d, 0xffffdc45, 0xffc8ff2e,
             0xffff4a4a, 0xff3f8cff, 0xffa77bff, 0xffff79c0, 0xff43b9ff, 0xff2fe3a4, 0xffffa63d};

@@ -15,25 +15,31 @@ import android.widget.TextView;
  */
 final class Drive extends LinearLayout {
     private final float H;
-    private Ui.Theme th, ts, tq;   // the look, and on the speed's and the quote's cards
-    private final LinearLayout top, alertBox, quoteBox, speedCard;
-    private final Dial dial;
+    Ui.Theme th, ts, tq;   // the look, and on the speed's and the quote's cards
+    final LinearLayout top, alertBox, quoteBox, speedCard;
+    /** Called when the look changes; the word's box and the star's place on the dock (Cockpit). */
+    Runnable look;
+    java.util.function.Consumer<Boolean> navShown;
+    LinearLayout wordBox;
+    View placesHold;
+    final Dial dial;
     private final View tripRule;
-    private final TextView trip, heading, qibla, alert, remind, qTitle, qText, qSrc;
+    final TextView trip, heading, qibla, alert, remind, qTitle, qText, qSrc;
     private boolean mosqueHot, moving;
-    private final Compass compass;
-    private LinearLayout cp, navBox;
+    final Compass compass;
+    LinearLayout cp, navBox;
     private android.widget.ImageView navArrow;
     private TextView navDist, navStep, navEta;
     private boolean navOn;
     private final LinearLayout dests;
-    private final LinearLayout[] destViews = new LinearLayout[4];
+    final LinearLayout[] destViews = new LinearLayout[4];
     private final Ui.Icon[] destIcons = new Ui.Icon[4];
-    private TextView mosqueKm;
-    private LinearLayout navCell, placesCell, suggestBox;
-    private TextView suggestText;
+    TextView mosqueKm;
+    LinearLayout navCell, placesCell, suggestBox;
+    TextView suggestText;
     private Ui.Icon placesIcon, suggestIcon;
     private Runnable suggestRun;
+    private boolean suggestOn;
     private Ui.Icon navIcon;
 
     /** openGauge / openQuote: the speed card and the quote card open to the whole screen (Full). */
@@ -212,15 +218,18 @@ final class Drive extends LinearLayout {
 
     private boolean over;
     /** The speed's card; in «الشبابي» red all over while above the limit (red letters on its blue were hard to see). */
+    private Ui.Theme wing() { return Ui.youth() ? tq : ts; }   // the next step stands on the speed's card, in «الشبابي» on the word's
     private void paintSpeed() {
         ts = th.on(over ? Ui.OVER : Ui.SPEED);
         speedCard.setBackground(Ui.card(ts, px(2.6f), false));
         dial.colors(ts); tripRule.setBackgroundColor(ts.line); heading.setTextColor(ts.sand);
-        navDist.setTextColor(ts.fg); navStep.setTextColor(ts.fg); navEta.setTextColor(ts.muted);
-        navBox.setBackground(Ui.box(ts.panel2, ts.line, px(2)));
-        if (navArrow.getDrawable() != null) navArrow.setColorFilter(ts.sand, android.graphics.PorterDuff.Mode.SRC_IN);
+        Ui.Theme n = wing();
+        navDist.setTextColor(n.fg); navStep.setTextColor(n.fg); navEta.setTextColor(n.muted);
+        navBox.setBackground(Ui.youth() ? null : Ui.box(n.panel2, n.line, px(2)));
+        if (navArrow.getDrawable() != null) navArrow.setColorFilter(n.sand, android.graphics.PorterDuff.Mode.SRC_IN);
         compass.colors(ts);
         trip.setTextColor(ts.muted); qibla.setTextColor(ts.muted);
+        if (look != null) look.run();
     }
 
     void setDay(boolean d) {
@@ -229,6 +238,7 @@ final class Drive extends LinearLayout {
         setBackgroundColor(th.bg);
         paintSpeed();
         alertBox.setBackground(Ui.box(0xffe9a24b, 0, px(1.6f))); alert.setTextColor(0xff1b1408);
+        if (Ui.youth()) { alertBox.setBackground(Ui.box(Ui.TILE_INK, 0xffffdc45, px(1.6f))); alert.setTextColor(0xffffdc45); }   // on a coloured wing: dark, ringed in yellow
         quoteBox.setBackground(Ui.youth() ? Ui.card(tq, px(2.6f), false) : new Ui.StarCard(th, px(2.6f)));
         qTitle.setTextColor(tq.sand); qText.setTextColor(tq.fg); qSrc.setTextColor(tq.muted);
        
@@ -241,7 +251,7 @@ final class Drive extends LinearLayout {
         for (int i = 0; i < 4; i++) {
             boolean hot = i == 2 && mosqueHot;
             if (Ui.youth()) {   // each its own colour; the mosque around an adhan is ringed
-                destViews[i].setBackground(hot ? Ui.box(Ui.tile(i, true), th.fg, px(2), 2) : Ui.box(Ui.tile(i, th.day), 0, px(2)));
+                destViews[i].setBackground(hot ? Ui.box(Ui.tile(i, true), th.fg, px(20), 2) : Ui.box(Ui.tile(i, th.day), 0, px(20)));
                 destIcons[i].set(destIcons[i].kind, Ui.TILE_INK);
                 continue;
             }
@@ -249,9 +259,9 @@ final class Drive extends LinearLayout {
             destIcons[i].set(destIcons[i].kind, hot ? th.sandInk : th.sand);
         }
         mosqueKm.setTextColor(Ui.youth() ? Ui.TILE_INK : mosqueHot ? th.sandInk : th.fg);
-        navCell.setBackground(Ui.youth() ? Ui.box(Ui.tile(5, th.day), 0, px(2)) : Ui.box(Ui.alpha(th.sand, .16f), Ui.alpha(th.sand, .55f), px(2)));
+        navCell.setBackground(Ui.youth() ? Ui.box(Ui.tile(5, th.day), 0, px(20)) : Ui.box(Ui.alpha(th.sand, .16f), Ui.alpha(th.sand, .55f), px(2)));
         navIcon.set(Ui.Icon.NAVI, Ui.youth() ? Ui.TILE_INK : th.sand);
-        placesCell.setBackground(Ui.youth() ? Ui.box(Ui.tile(4, th.day), 0, px(2)) : Ui.box(th.panel, th.line, px(2)));
+        placesCell.setBackground(Ui.youth() ? Ui.box(Ui.tile(4, th.day), 0, px(20)) : Ui.box(th.panel, th.line, px(2)));
         placesIcon.set(Ui.Icon.STAR, Ui.youth() ? Ui.TILE_INK : th.sand);
         suggestBox.setBackground(Ui.box(th.sand, 0, px(1.6f)));
         suggestText.setTextColor(th.sandInk);
@@ -265,6 +275,8 @@ final class Drive extends LinearLayout {
         if (on != navOn) {
             navOn = on;
             navBox.setVisibility(on ? VISIBLE : GONE);
+            if (wordBox != null) wordBox.setVisibility(on ? GONE : VISIBLE);
+            if (navShown != null) navShown.accept(on);
             fit();
             ((LayoutParams) cp.getLayoutParams()).weight = on ? 0.6f : 1f;
             cp.requestLayout();
@@ -275,7 +287,7 @@ final class Drive extends LinearLayout {
         navEta.setVisibility(eta.isEmpty() ? GONE : VISIBLE);
         if (navArrow.getDrawable() != icon) {
             navArrow.setImageDrawable(icon);
-            if (icon != null) navArrow.setColorFilter(ts.sand, android.graphics.PorterDuff.Mode.SRC_IN);   // the arrow in the card's gold
+            if (icon != null) navArrow.setColorFilter(wing().sand, android.graphics.PorterDuff.Mode.SRC_IN);   // the arrow in the card's gold
             navArrow.setVisibility(icon == null ? GONE : VISIBLE);
         }
     }
@@ -293,6 +305,7 @@ final class Drive extends LinearLayout {
      * under the compass go (they ran into the trip's line), with both the heading too; the dial and the compass fill what is left.
      */
     private void fit() {
+        if (Ui.youth()) return;   // its wheel shares its room with none
         int bars = (suggestBox.getVisibility() == VISIBLE ? 1 : 0) + (alertBox.getVisibility() == VISIBLE ? 1 : 0);
         heading.setVisibility(navOn || bars >= 2 ? GONE : VISIBLE);
         qibla.setVisibility(navOn || bars >= 1 ? GONE : VISIBLE);
@@ -301,13 +314,20 @@ final class Drive extends LinearLayout {
     void showSuggest(String text, Runnable r) {
         suggestRun = r;
         boolean was = suggestBox.getVisibility() == VISIBLE;
+        suggestOn = text != null;
         suggestBox.setVisibility(text == null ? GONE : VISIBLE);
         if (text != null) set(suggestText, text);
         if (was != (text != null)) fit();
+        if (Ui.youth()) suggestBox.setVisibility(suggestOn && alertBox.getVisibility() != VISIBLE ? VISIBLE : GONE);   // one line at a time over the next step: the alert first
     }
-    void showPlaces(boolean any) { placesCell.setVisibility(any ? VISIBLE : GONE); }
+    void showPlaces(boolean any) {
+        placesCell.setVisibility(any ? VISIBLE : GONE);
+        if (placesHold != null) placesHold.setVisibility(any ? VISIBLE : GONE);
+    }
 
-    void showTrip(String s) { set(trip, s); trip.setVisibility(s.isEmpty() ? GONE : VISIBLE); tripRule.setVisibility(s.isEmpty() ? GONE : VISIBLE); }
+    void showTrip(String s) {
+        if (Ui.youth()) s = s.replaceAll("\\s+·\\s+", "\n");   // two lines at the wheel's foot
+        set(trip, s); trip.setVisibility(s.isEmpty() ? GONE : VISIBLE); tripRule.setVisibility(s.isEmpty() ? GONE : VISIBLE); }
 
     /** qiblaDeg: from north, at the car's place. Said relative to the car when its heading is known. */
     void showQibla(float qiblaDeg) {
@@ -349,6 +369,7 @@ final class Drive extends LinearLayout {
         alertBox.setVisibility(text == null ? GONE : VISIBLE);
         if (text != null) set(alert, text);
         if (was != (text != null)) fit();
+        if (Ui.youth()) suggestBox.setVisibility(suggestOn && alertBox.getVisibility() != VISIBLE ? VISIBLE : GONE);   // one line at a time over the next step: the alert first
     }
     /** Moving: one short text in a bigger letter, two lines at most; stopped: up to three lines. */
     void showQuote(String[] q, boolean movingNow) {
@@ -357,7 +378,7 @@ final class Drive extends LinearLayout {
             qText.setMaxLines(4);
         }
         int n = q[1].length();   // a short text in a bigger letter: it fills the card instead of floating in it
-        float size = px(n <= 70 ? 4.8f : n <= 130 ? 4.2f : 3.8f);
+        float size = px((n <= 70 ? 4.8f : n <= 130 ? 4.2f : 3.8f) * (Ui.youth() ? .88f : 1));
         if (qText.getTextSize() != size) qText.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size);
         set(qTitle, q[0]); set(qText, q[1]); set(qSrc, q[2]);
     }
@@ -382,6 +403,8 @@ final class Drive extends LinearLayout {
             sign.setTextAlign(Paint.Align.CENTER);
             sign.setTypeface(bold);
         }
+        View mirror;   // the wheel that draws this one's numbers instead of it (Cockpit)
+        @Override public void invalidate() { super.invalidate(); if (mirror != null) mirror.invalidate(); }
         void colors(Ui.Theme t) { th = t; invalidate(); }
         @Override protected void onDraw(Canvas cv) {
             float r = Math.min(getWidth() * .46f, getHeight() / 1.62f), w = r * .1f, cx = getWidth() / 2f;
@@ -468,6 +491,8 @@ final class Drive extends LinearLayout {
     /** A compass rose that turns: the car's arrow points up, north («ش») moves around it. */
     static final class Compass extends View {
         float bearing = -1, qibla = -1, home = -1;
+        View mirror;
+        @Override public void invalidate() { super.invalidate(); if (mirror != null) mirror.invalidate(); }
         private final Paint kaaba = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG), mark = new Paint(Paint.ANTI_ALIAS_FLAG),
                 car = new Paint(Paint.ANTI_ALIAS_FLAG), label = new Paint(Paint.ANTI_ALIAS_FLAG);

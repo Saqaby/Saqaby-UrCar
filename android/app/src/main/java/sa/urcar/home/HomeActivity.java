@@ -60,7 +60,7 @@ public class HomeActivity extends Activity {
         String wc = PanelService.live.takeWelcome();   // a city entered while another app was in front
         if (wc != null) root.postDelayed(() -> { if (resumed) welcome(wc); }, 600);
         String key = Prefs.side(this) + root.getWidth() + "x" + root.getHeight();
-        if (key.equals(builtFor) && !PanelService.prefsChanged && root.getChildCount() > 0 && root.getChildAt(0) instanceof LinearLayout) {
+        if (key.equals(builtFor) && !PanelService.prefsChanged && root.getChildCount() > 0 && homePanel != null) {
             attach();
             return;
         }
@@ -75,27 +75,27 @@ public class HomeActivity extends Activity {
         Panel panel = new Panel(this, PanelService.live, h);
         PanelService s = PanelService.live;
         Drive drive = new Drive(this, h, () -> showFull("gauge"), () -> showFull("quote"), () -> s.goPlace("home", "البيت"), () -> s.goPlace("work", "العمل"), s::mosque, s::station, s::navApp, s::places);
-        LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(w * 2 / 5, ViewGroup.LayoutParams.MATCH_PARENT);
-        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
-        if (Prefs.side(this).equals("right")) { row.addView(drive, dl); row.addView(panel, pl); }
-        else { row.addView(panel, pl); row.addView(drive, dl); }
-        root.addView(row, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        homePanel = panel; homeDrive = drive;
+        if (Ui.youth())   // the same contents, another structure
+            root.addView(new Cockpit(this, panel, drive, w, h, Prefs.side(this).equals("right"), s, () -> showFull("gauge"), () -> showFull("quote")), new FrameLayout.LayoutParams(-1, -1));
+        else {
+            LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(w * 2 / 5, ViewGroup.LayoutParams.MATCH_PARENT);
+            LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
+            if (Prefs.side(this).equals("right")) { row.addView(drive, dl); row.addView(panel, pl); }
+            else { row.addView(panel, pl); row.addView(drive, dl); }
+            root.addView(row, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
         if (greeting != null && greeting.getParent() == null)   // the greeting came first: it stays over the screen just built
             root.addView(greeting, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         attach();
     }
-    private void attach() {
-        LinearLayout row = (LinearLayout) root.getChildAt(0);
-        Panel p = null; Drive d = null;
-        for (int i = 0; i < row.getChildCount(); i++) {
-            View v = row.getChildAt(i);
-            if (v instanceof Panel) p = (Panel) v; else if (v instanceof Drive) d = (Drive) v;
-        }
-        PanelService.live.attach(p, d);
-    }
+    private Panel homePanel;
+    private Drive homeDrive;
+    private void attach() { PanelService.live.attach(homePanel, homeDrive); }
 
     /** Only the location is required; the rest is shown with what it is for. */
     private void setup() {
+        homePanel = null; homeDrive = null;
         root.removeAllViews();
         Ui.Theme th = new Ui.Theme(false);
         ScrollView sv = new ScrollView(this);

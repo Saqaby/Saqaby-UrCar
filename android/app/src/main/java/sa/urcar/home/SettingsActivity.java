@@ -132,7 +132,7 @@ public class SettingsActivity extends Activity {
         for (String[] o : new String[][]{{"gold", "الذهبي"}, {"silver", "الفضي"}, {"copper", "النحاسي"}, {"burgundy", "العنابي"}, {"green", "الأخضر"}, {"youth", "الشبابي"}})
             pal.addView(chip(o[1], pc.equals(o[0]), () -> { Prefs.put(this, "palette", o[0]); Ui.palette(this); changed(); recreate(); }));
         list.addView(pal);
-        list.addView(note("ألوان الواجهة كلها: الخلفية والبطاقات واللون البارز، في النهار والليل. «الشبابي» يغيّر التصميم نفسه: لكل بطاقة لونها، والخط أعرض، والأشكال أكثر حيوية."));
+        list.addView(note("ألوان الواجهة كلها: الخلفية والبطاقات واللون البارز، في النهار والليل. «الشبابي» يغيّر بناء الشاشة نفسه: السرعة دائرة كبيرة في الوسط والبوصلة إطارها، وحولها البطاقات، والأزرار شريط في الأسفل."));
 
     }
 
