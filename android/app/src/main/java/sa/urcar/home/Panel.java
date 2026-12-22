@@ -311,7 +311,11 @@ final class Panel extends LinearLayout {
         prevIcon.set(Ui.Icon.PREV, tp.fg); nextIcon.set(Ui.Icon.NEXT, tp.fg); playIcon.set(playIcon.kind, tp.sandInk);
         for (int i = 0; i < 4; i++) {
             keys[i].setBackground(Ui.youth() ? Ui.box(th.panel2, 0, round) : Ui.box(th.panel, th.line, round));
-            keyIcons[i].set(keyIcons[i].kind, th.fg);   // the gold is for what is now or on: not for every sign
+            if (Ui.youth()) {   // «العصري» (the owner): the sign alone in its app's colour, its circle left plain
+                keyIcons[i].solid = i == 0;
+                keyIcons[i].four = i < 3 ? null : th.day ? new int[]{0xffe5484d, 0xff1f74e0, 0xffe08a00, 0xff1f9d63} : new int[]{0xffff6b6b, 0xff57a8ff, 0xffffb13d, 0xff45d08c};
+                keyIcons[i].set(keyIcons[i].kind, (th.day ? new int[]{0xffe62117, 0xff1f74e0, 0xff6d7682, 0xff1f74e0} : new int[]{0xffff3b30, 0xff57a8ff, 0xffaeb6c0, 0xff57a8ff})[i]);
+            } else keyIcons[i].set(keyIcons[i].kind, th.fg);   // the gold is for what is now or on: not for every sign
             keyLabels[i].setTextColor(th.fg);
         }
         rule.setBackgroundColor(tp.line);

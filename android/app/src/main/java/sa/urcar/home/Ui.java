@@ -332,6 +332,8 @@ final class Ui {
                 PIN = 10, SUN = 11, MOON = 12, CLOUD = 13, PHONES = 14, HOUSE = 15, BRIEFCASE = 16, MOSQUE = 17, FUEL = 18, DOWNLOAD = 19, TRASH = 20, DONE = 21, RAIN = 22, STORM = 23, FOG = 24, NAVI = 25, STAR = 26, CAR = 27, CLOCK = 28, STOP = 29, BACK15 = 30, FWD15 = 31, EDIT = 32,
                 BACK = 33, MAP = 34, NEXTUP = 35, MIC = 36, SCREEN = 37, BOOK = 38, INFO = 39;
         int kind;
+        int[] four;   // APPS: a colour for each square; null: one colour
+        boolean solid;   // YOUTUBE: filled, its arrow white, as its own sign is
         final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         Icon(Context c, int kind, int color) {
             super(c);
@@ -354,7 +356,11 @@ final class Ui {
                 case PAUSE: fill(); c.drawRect(6, 4, 10, 20, p); c.drawRect(14, 4, 18, 20, p); break;
                 case PREV: fill(); c.drawRect(6, 5, 8, 19, p); path.moveTo(20, 5); path.lineTo(20, 19); path.lineTo(9, 12); path.close(); c.drawPath(path, p); break;
                 case NEXT: fill(); c.drawRect(16, 5, 18, 19, p); path.moveTo(4, 5); path.lineTo(4, 19); path.lineTo(15, 12); path.close(); c.drawPath(path, p); break;
-                case YOUTUBE: stroke(); c.drawRoundRect(new RectF(2.5f, 5, 21.5f, 19), 4, 4, p);
+                case YOUTUBE: if (solid) {
+                        fill(); int own = p.getColor(); c.drawRoundRect(new RectF(1.6f, 4.4f, 22.4f, 19.6f), 4.6f, 4.6f, p);
+                        path.moveTo(9.8f, 8.4f); path.lineTo(15.8f, 12); path.lineTo(9.8f, 15.6f); path.close(); p.setColor(0xffffffff); c.drawPath(path, p); p.setColor(own); break;
+                    }
+                    stroke(); c.drawRoundRect(new RectF(2.5f, 5, 21.5f, 19), 4, 4, p);
                     fill(); path.moveTo(10, 9); path.lineTo(15, 12); path.lineTo(10, 15); path.close(); c.drawPath(path, p); break;
                 case BT: stroke(); path.moveTo(7, 7); path.lineTo(17, 17); path.lineTo(12, 21); path.lineTo(12, 3); path.lineTo(17, 7); path.lineTo(7, 17); c.drawPath(path, p); break;
                 case GEAR: stroke(); c.drawCircle(12, 12, 3, p); c.drawCircle(12, 12, 7, p);
@@ -362,8 +368,12 @@ final class Ui {
                         c.drawLine((float) (12 + 7 * Math.cos(a)), (float) (12 + 7 * Math.sin(a)), (float) (12 + 9.5 * Math.cos(a)), (float) (12 + 9.5 * Math.sin(a)), p); }
                     break;
                 case APPS: fill(); float r = 1.5f;
-                    c.drawRoundRect(new RectF(4, 4, 10, 10), r, r, p); c.drawRoundRect(new RectF(14, 4, 20, 10), r, r, p);
-                    c.drawRoundRect(new RectF(4, 14, 10, 20), r, r, p); c.drawRoundRect(new RectF(14, 14, 20, 20), r, r, p); break;
+                    for (int i = 0; i < 4; i++) {
+                        if (four != null) p.setColor(four[i]);
+                        float x = i % 2 == 0 ? 4 : 14, y = i < 2 ? 4 : 14;
+                        c.drawRoundRect(new RectF(x, y, x + 6, y + 6), r, r, p);
+                    }
+                    break;
                 case RADIO: stroke(); c.drawRoundRect(new RectF(3, 8, 21, 20), 2, 2, p); c.drawLine(7, 8, 17, 3, p); c.drawCircle(15.5f, 14, 2.5f, p); break;
                 case PIN: stroke(); path.moveTo(12, 21); path.cubicTo(12, 21, 19, 14.8f, 19, 9.5f); path.arcTo(new RectF(5, 2.5f, 19, 16.5f), 0, -180);
                     path.cubicTo(5, 14.8f, 12, 21, 12, 21); c.drawPath(path, p); c.drawCircle(12, 9.5f, 2.5f, p); break;
