@@ -205,19 +205,8 @@ public class HomeActivity extends Activity {
 
     /** «مرحبًا بك في الخبر»: a card that grows in over the middle, stays four seconds and fades away. */
     void welcome(String city) {
-        Ui.Theme th = new Ui.Theme(PanelService.live != null && PanelService.live.dayNow());
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setGravity(android.view.Gravity.CENTER);
-        card.setPadding(70, 34, 70, 40);
-        card.setBackground(Ui.box(th.panel, th.sand, 28));
+        View card = CityCard.view(this, city, PanelService.live != null && PanelService.live.dayNow());
         card.setElevation(24);
-        TextView a = Ui.text(this, 30, Ui.regular(this), th.muted);
-        a.setText("مرحبًا بك في");
-        TextView b = Ui.text(this, 76, Ui.medium(this), th.sand);
-        b.setText(city);
-        card.addView(a);
-        card.addView(b);
         root.addView(card, new FrameLayout.LayoutParams(-2, -2, android.view.Gravity.CENTER));
         card.setAlpha(0f); card.setScaleX(.85f); card.setScaleY(.85f);
         card.setOnClickListener(v -> root.removeView(card));   // a tap closes it at once

@@ -195,10 +195,14 @@ public class PanelService extends Service implements Panel.Actions {
             int since = (int) ((now - day.at(cur)) / 60_000L);
             panel.showPrayer(since < 1 ? "حان الآن" : "الصلاة الحالية", day.name(cur, now), Day.clockOf(day.at(cur)),
                     since < 1 ? "وقت الأذان" : "مضى على الأذان " + Ui.minutes(since), day.ramadan(now), day.ramadanDays(now), true);
+            panel.showWay(-1);
         } else {
             long[] n = day.next(now);
             panel.showPrayer("الصلاة القادمة", day.name((int) n[0], now), Day.clockOf(n[1]),
                     "باقٍ " + Ui.remaining(Math.max(60, Math.round((n[1] - now) / 1000.0))), day.ramadan(now), day.ramadanDays(now), false);
+            long before = day.at(PrayerMath.ISHA) - 24 * 3600_000L;   // before the Fajr: last night's Isha, near enough
+            for (int k : Day.FIVE) if (day.at(k) <= now) before = Math.max(before, day.at(k));
+            panel.showWay(n[1] > before ? (now - before) / (float) (n[1] - before) : -1);
             // half an hour before an adhan the card turns back to the prayer, once
             String key = n[0] + "@" + n[1];
             if (n[1] - now <= Day.BEFORE_MIN * 60_000L && !key.equals(turnedFor)) { turnedFor = key; panel.showPage("p"); }

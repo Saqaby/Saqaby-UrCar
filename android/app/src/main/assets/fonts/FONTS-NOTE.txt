@@ -4,3 +4,6 @@ Source: https://github.com/google/fonts/tree/main/ofl/ibmplexsansarabic
 
 AmiriQuran-Regular.ttf is Amiri Quran (the riding du'a on the welcome when the screen starts), unmodified, released
 under the SIL Open Font License 1.1 (AmiriQuran-OFL.txt). Source: https://github.com/google/fonts/tree/main/ofl/amiriquran
+
+ArefRuqaa-Bold.ttf is Aref Ruqaa Bold (the city's name on its welcome card), unmodified, released under the SIL Open Font
+License 1.1 (ArefRuqaa-OFL.txt). Source: https://github.com/google/fonts/tree/main/ofl/arefruqaa

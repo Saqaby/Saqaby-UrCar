@@ -17,15 +17,15 @@ final class Drive extends LinearLayout {
     private final float H;
     private Ui.Theme th;
     private final LinearLayout top, alertBox, quoteBox, speedCard;
-    private final TextView speed, unit, trip, heading, qibla, alert, remind, qTitle, qText, qSrc;
+    private final Dial dial;
+    private final View tripRule;
+    private final TextView trip, heading, qibla, alert, remind, qTitle, qText, qSrc;
     private boolean mosqueHot, moving;
     private final Compass compass;
     private LinearLayout cp, navBox;
     private android.widget.ImageView navArrow;
     private TextView navDist, navStep, navEta;
     private boolean navOn;
-    private final Sign sign;
-    private int lastLimit = -1;
     private final LinearLayout dests;
     private final LinearLayout[] destViews = new LinearLayout[4];
     private final Ui.Icon[] destIcons = new Ui.Icon[4];
@@ -42,46 +42,31 @@ final class Drive extends LinearLayout {
         H = height / 100f;
         setOrientation(VERTICAL);
         setLayoutDirection(LAYOUT_DIRECTION_RTL);
-        setPadding(px(2.6f), px(2), px(2.6f), px(2));
+        boolean right = Prefs.side(c).equals("right");   // the panel beside it: the gap between the two as between the cards
+        setPadding(px(right ? 1.8f : .8f), px(1.8f), px(right ? .8f : 1.8f), px(1.8f));
 
         // ---- speed and heading
         top = new LinearLayout(c);
         top.setOrientation(HORIZONTAL);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        top.setPadding(px(4), px(1.6f), px(4), 0);
-        LinearLayout sp = new LinearLayout(c);
-        sp.setOrientation(VERTICAL);
-        sp.setGravity(Gravity.CENTER);
-        speed = Ui.text(c, px(17), Ui.display(c), 0);
-        speed.setGravity(Gravity.CENTER);
-        unit = Ui.text(c, px(3.6f), Ui.regular(c), 0);
-        unit.setText("كم/س");
+        top.setPadding(px(2.4f), px(2), px(2.4f), px(1.2f));
         trip = Ui.text(c, px(3), Ui.medium(c), 0);
         trip.setGravity(Gravity.CENTER);
-        LinearLayout srow = new LinearLayout(c);   // the speed, and the road's limit beside it: centred over the unit
-        srow.setGravity(Gravity.CENTER);
-        unit.setGravity(Gravity.CENTER);
-        srow.addView(speed);
-        sign = new Sign(c);
-        LayoutParams sl = new LayoutParams(px(10), px(10));
-        sl.setMarginStart(px(1.6f));
-        srow.addView(sign, sl);
-        sign.setVisibility(GONE);
-        sp.addView(srow);
-        sp.addView(unit);
-        top.addView(sp, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
+        dial = new Dial(c);
+        top.addView(dial, new LayoutParams(0, LayoutParams.MATCH_PARENT, 1));
         LinearLayout cp = new LinearLayout(c);
         cp.setOrientation(VERTICAL);
         cp.setGravity(Gravity.CENTER);
+        cp.setPadding(px(1.4f), 0, px(1.4f), 0);
         compass = new Compass(c);
         heading = Ui.text(c, px(3.8f), Ui.medium(c), 0);
         heading.setGravity(Gravity.CENTER);
-        cp.addView(compass, new LayoutParams(px(22), px(22)));
+        cp.addView(compass, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1));   // as large as the card leaves it
         qibla = Ui.text(c, px(2.6f), Ui.regular(c), 0);
         qibla.setGravity(Gravity.CENTER);
-        cp.addView(heading, lp(px(1.2f)));
-        cp.addView(qibla, lp(px(0.6f)));
-        top.addView(cp, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
+        cp.addView(heading, lp(px(1)));
+        cp.addView(qibla, lp(px(0.5f)));
+        top.addView(cp, new LayoutParams(0, LayoutParams.MATCH_PARENT, 1));
         this.cp = cp;
         // the navigation's next step: shown while a navigation runs, in room taken from the compass
         navBox = new LinearLayout(c);
@@ -112,9 +97,11 @@ final class Drive extends LinearLayout {
         // the card: speed and compass side by side, the trip across the bottom (it had no room under the speed)
         speedCard = new LinearLayout(c);
         speedCard.setOrientation(VERTICAL);
-        speedCard.setPadding(0, 0, 0, px(1.6f));
+        speedCard.setPadding(0, 0, 0, 0);
         speedCard.addView(top, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1));
-        speedCard.addView(trip, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+        tripRule = new View(c);
+        speedCard.addView(tripRule, new LayoutParams(LayoutParams.MATCH_PARENT, 1) {{ setMargins(px(3), 0, px(3), 0); }});
+        speedCard.addView(trip, new LayoutParams(LayoutParams.MATCH_PARENT, px(6.4f)));
         speedCard.setOnClickListener(v -> openGauge.run());
         top.setOnClickListener(v -> openGauge.run());
         addView(speedCard, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1.25f));
@@ -196,7 +183,7 @@ final class Drive extends LinearLayout {
         // ---- the quote of the hour
         quoteBox = new LinearLayout(c);
         quoteBox.setOrientation(VERTICAL);
-        quoteBox.setPadding(px(3), px(2), px(3), px(2));
+        quoteBox.setPadding(px(3), px(2.2f), px(3), px(2.2f));
         remind = Ui.text(c, px(2.8f), Ui.medium(c), 0);
         remind.setVisibility(GONE);
 
@@ -205,7 +192,7 @@ final class Drive extends LinearLayout {
         qText.setSingleLine(false);
         qText.setMaxLines(4);
         qText.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        qText.setLineSpacing(0, 1.35f);
+        qText.setLineSpacing(0, 1.2f);
         qSrc = Ui.text(c, px(2.5f), Ui.regular(c), 0);
         // the kind and the day's reminder across the top, the source at the foot, the text in the middle of what is left
         LinearLayout qHead = new LinearLayout(c);
@@ -227,16 +214,16 @@ final class Drive extends LinearLayout {
         th = new Ui.Theme(d);
         setBackgroundColor(th.bg);
         speedCard.setBackground(Ui.box(th.panel, th.line, px(2.6f)));
-        speed.setTextColor(th.fg); unit.setTextColor(th.muted); heading.setTextColor(th.sand);
+        dial.colors(th); tripRule.setBackgroundColor(th.line); heading.setTextColor(th.sand);
         navDist.setTextColor(th.fg); navStep.setTextColor(th.fg); navEta.setTextColor(th.muted);
         navBox.setBackground(Ui.box(th.panel2, th.line, px(2)));
         if (navArrow.getDrawable() != null) navArrow.setColorFilter(th.sand, android.graphics.PorterDuff.Mode.SRC_IN);
         compass.colors(th);
         alertBox.setBackground(Ui.box(0xffe9a24b, 0, px(1.6f))); alert.setTextColor(0xff1b1408);
-        quoteBox.setBackground(Ui.box(th.panel, th.line, px(2.6f)));
+        quoteBox.setBackground(new Ui.StarCard(th, px(2.6f)));
         qTitle.setTextColor(th.sand); qText.setTextColor(th.fg); qSrc.setTextColor(th.muted);
         trip.setTextColor(th.muted); qibla.setTextColor(th.muted);
-        remind.setBackground(Ui.box(th.panel2, th.sand, px(1.4f))); remind.setPadding(px(1.6f), px(.8f), px(1.6f), px(.8f)); remind.setTextColor(th.sand);
+        remind.setBackground(Ui.box(Ui.alpha(th.sand, .14f), 0, px(3))); remind.setPadding(px(1.6f), px(.8f), px(1.6f), px(.8f)); remind.setTextColor(th.sand);
         paintDests();
     }
 
@@ -264,7 +251,6 @@ final class Drive extends LinearLayout {
         if (on != navOn) {
             navOn = on;
             navBox.setVisibility(on ? VISIBLE : GONE);
-            speed.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px(on ? 13 : 17));   // three share the card
             fit();
             ((LayoutParams) cp.getLayoutParams()).weight = on ? 0.6f : 1f;
             cp.requestLayout();
@@ -290,15 +276,12 @@ final class Drive extends LinearLayout {
 
     /**
      * The speed card gives its height to the lines under it (the gold one, the orange one): with one of them the words
-     * under the compass go (they ran into the trip's line), with both the compass shrinks; in a navigation as before.
+     * under the compass go (they ran into the trip's line), with both the heading too; the dial and the compass fill what is left.
      */
     private void fit() {
         int bars = (suggestBox.getVisibility() == VISIBLE ? 1 : 0) + (alertBox.getVisibility() == VISIBLE ? 1 : 0);
         heading.setVisibility(navOn || bars >= 2 ? GONE : VISIBLE);
         qibla.setVisibility(navOn || bars >= 1 ? GONE : VISIBLE);
-        int size = px(navOn ? 14 : bars >= 2 ? 17 : 22);
-        LayoutParams cl = (LayoutParams) compass.getLayoutParams();
-        if (cl.width != size) { cl.width = cl.height = size; compass.setLayoutParams(cl); }
     }
     /** The gold line: a text and what its tap does; null: gone. */
     void showSuggest(String text, Runnable r) {
@@ -310,7 +293,7 @@ final class Drive extends LinearLayout {
     }
     void showPlaces(boolean any) { placesCell.setVisibility(any ? VISIBLE : GONE); }
 
-    void showTrip(String s) { set(trip, s); trip.setVisibility(s.isEmpty() ? GONE : VISIBLE); }
+    void showTrip(String s) { set(trip, s); trip.setVisibility(s.isEmpty() ? GONE : VISIBLE); tripRule.setVisibility(s.isEmpty() ? GONE : VISIBLE); }
 
     /** qiblaDeg: from north, at the car's place. Said relative to the car when its heading is known. */
     void showQibla(float qiblaDeg) {
@@ -332,9 +315,10 @@ final class Drive extends LinearLayout {
 
     /** kmh < 0: no GPS fix; bearing < 0: unknown (only while moving does GPS give one). */
     void showSpeed(int kmh, float bearing, int limit) {
-        set(speed, kmh < 0 ? "—" : Ui.ar(kmh));
-        if (limit != lastLimit) { lastLimit = limit; sign.limit = limit; sign.setVisibility(limit > 0 ? VISIBLE : GONE); sign.invalidate(); }
-        speed.setTextColor(limit > 0 && kmh > limit ? 0xffe0533d : th.fg);   // over the limit: red
+        if (dial.kmh != kmh || dial.limit != limit) {
+            dial.kmh = kmh; dial.limit = limit; dial.invalidate();
+            dial.setContentDescription(kmh < 0 ? "السرعة" : "السرعة " + Ui.ar(kmh));
+        }
         if (bearing >= 0) {
             compass.bearing = bearing;
             compass.invalidate();
@@ -364,12 +348,69 @@ final class Drive extends LinearLayout {
 
     private static void set(TextView t, String s) { if (!s.contentEquals(t.getText())) t.setText(s); }
 
+    /**
+     * The speed: the number large in the middle of an arc that fills with it (0 to 180), the unit under it, and the road's
+     * limit as its sign at the arc's foot with a notch on the arc. Over the limit the number and the arc turn red.
+     */
+    static final class Dial extends View {
+        static final float MAX = 180, FROM = 150, SWEEP = 240;
+        int kmh = -1, limit;
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG), num = new Paint(Paint.ANTI_ALIAS_FLAG), sign = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.RectF arc = new android.graphics.RectF();
+        private final android.graphics.Typeface bold, reg;
+        private Ui.Theme th = new Ui.Theme(false);
+        Dial(Context c) {
+            super(c);
+            bold = Ui.display(c); reg = Ui.regular(c);
+            num.setTextAlign(Paint.Align.CENTER);
+            sign.setTextAlign(Paint.Align.CENTER);
+            sign.setTypeface(bold);
+        }
+        void colors(Ui.Theme t) { th = t; invalidate(); }
+        @Override protected void onDraw(Canvas cv) {
+            float r = Math.min(getWidth() * .46f, getHeight() / 1.62f), w = r * .1f, cx = getWidth() / 2f;
+            float cy = (getHeight() - r * 1.56f) / 2 + r;
+            r -= w / 2;
+            boolean over = limit > 0 && kmh > limit;
+            int hot = over ? 0xffe0533d : th.sand;
+            arc.set(cx - r, cy - r, cx + r, cy + r);
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(w); p.setStrokeCap(Paint.Cap.ROUND);
+            p.setColor(th.line);
+            cv.drawArc(arc, FROM, SWEEP, false, p);
+            if (kmh > 0) { p.setColor(hot); cv.drawArc(arc, FROM, SWEEP * Math.min(1, kmh / MAX), false, p); }
+            p.setStrokeCap(Paint.Cap.BUTT);
+            p.setStrokeWidth(r * .016f);
+            p.setColor(th.muted);
+            for (int v = 0; v <= MAX; v += 20) {   // a fine scale inside the arc
+                cv.save(); cv.rotate(FROM + SWEEP * v / MAX, cx, cy);
+                cv.drawLine(cx + r * .86f, cy, cx + r * .81f, cy, p);
+                cv.restore();
+            }
+            if (limit > 0) {   // the limit's notch across the arc
+                cv.save(); cv.rotate(FROM + SWEEP * Math.min(1, limit / MAX), cx, cy);
+                p.setColor(0xffe0533d); p.setStrokeWidth(r * .045f);
+                cv.drawLine(cx + r - w * .9f, cy, cx + r + w * .5f, cy, p);
+                cv.restore();
+            }
+            String t = kmh < 0 ? "—" : Ui.ar(kmh);
+            num.setTypeface(bold); num.setTextSize(r * (t.length() > 2 ? .66f : .82f)); num.setColor(over ? hot : th.fg);
+            android.graphics.Rect b = new android.graphics.Rect();
+            num.getTextBounds("٨", 0, 1, b);   // centred by the digits' own height, not the font's lines
+            cv.drawText(t, cx, cy - r * .06f - (b.top + b.bottom) / 2f, num);
+            num.setTypeface(reg); num.setTextSize(r * .17f); num.setColor(th.muted);
+            cv.drawText("كم/س", cx, cy + r * .5f, num);
+            if (limit > 0) {   // the sign, on a ring of the card's own colour where it meets the arc
+                float s = r * .24f, x = cx + r * .82f, y = cy + r * .42f;
+                p.setStyle(Paint.Style.FILL); p.setColor(th.panel);
+                cv.drawCircle(x, y, s * 1.16f, p);
+                Sign.draw(cv, sign, x, y, s, limit);
+            }
+        }
+    }
+
     /** A road sign: the limit in black on white, in a red ring. */
-    static final class Sign extends View {
-        int limit;
-        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        Sign(Context c) { super(c); p.setTextAlign(Paint.Align.CENTER); p.setTypeface(Ui.display(c)); }
-        @Override protected void onDraw(Canvas cv) { draw(cv, p, getWidth() / 2f, getHeight() / 2f, Math.min(getWidth(), getHeight()) / 2f - 1, limit); }
+    static final class Sign {
+        private Sign() {}
         static void draw(Canvas cv, Paint p, float cx, float cy, float r, int limit) {
             p.setStyle(Paint.Style.FILL); p.setColor(0xffffffff);
             cv.drawCircle(cx, cy, r, p);
@@ -411,20 +452,36 @@ final class Drive extends LinearLayout {
             invalidate();
         }
         @Override protected void onDraw(Canvas cv) {
-            float w = getWidth(), cx = w / 2, cy = getHeight() / 2f, r = Math.min(w, getHeight()) / 2f - 4;
-            ring.setStrokeWidth(r * .08f);
+            float w = getWidth(), cx = w / 2, cy = getHeight() / 2f, r = Math.min(w, getHeight()) / 2f - 3;
+            car.setAlpha(255);
+            ring.setStyle(Paint.Style.FILL); ring.setAlpha(70);
+            cv.drawCircle(cx, cy, r, ring);
+            ring.setStyle(Paint.Style.STROKE); ring.setAlpha(255);
+            ring.setStrokeWidth(r * .035f);
             cv.drawCircle(cx, cy, r, ring);
             cv.save();
             cv.rotate(bearing < 0 ? 0 : -bearing, cx, cy);   // north turns against the heading
-            for (int i = 0; i < 8; i++) {
+            for (int i = 0; i < 36; i++) {
+                boolean big = i % 9 == 0;
                 cv.save();
-                cv.rotate(i * 45, cx, cy);
-                mark.setStrokeWidth(i % 2 == 0 ? r * .06f : r * .03f);
-                cv.drawLine(cx, cy - r, cx, cy - r * (i % 2 == 0 ? .8f : .88f), mark);
+                cv.rotate(i * 10, cx, cy);
+                mark.setStrokeWidth(r * (big ? .035f : .016f));
+                cv.drawLine(cx, cy - r * .95f, cx, cy - r * (big ? .84f : .89f), mark);
                 cv.restore();
             }
-            label.setTextSize(r * .3f);
-            cv.drawText("ش", cx, cy - r * .5f, label);
+            label.setTextSize(r * .25f);
+            int gold = label.getColor();
+            String[] side = {"ش", "ق", "ج", "غ"};
+            for (int i = 0; i < 4; i++) {   // the four sides, each upright at its place; north in the accent
+                double a = Math.toRadians(i * 90);
+                float x = cx + (float) Math.sin(a) * r * .63f, y = cy - (float) Math.cos(a) * r * .63f;
+                cv.save();
+                cv.rotate(bearing < 0 ? 0 : bearing, x, y);
+                label.setColor(i == 0 ? gold : mark.getColor());
+                cv.drawText(side[i], x, y + r * .07f, label);
+                cv.restore();
+            }
+            label.setColor(gold);
             if (home >= 0) { cv.save(); cv.rotate(home, cx, cy); house(cv, cx, cy - r * .9f, r * .15f, 0xff4fbf7a); cv.restore(); }   // the home, green
             if (qibla >= 0) {   // the qibla: a gold mark on the rim, in the same turning frame as north
                 cv.save();

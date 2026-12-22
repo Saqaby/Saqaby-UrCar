@@ -93,6 +93,9 @@ final class Ui {
     private static Typeface quran;
     /** Amiri Quran: the verses on the welcome when the screen starts. */
     static Typeface quran(Context c) { if (quran == null) quran = load(c, "AmiriQuran-Regular.ttf"); return quran; }
+    private static Typeface ruqaa;
+    /** Aref Ruqaa: the city's name on its welcome card. */
+    static Typeface ruqaa(Context c) { if (ruqaa == null) ruqaa = load(c, "ArefRuqaa-Bold.ttf"); return ruqaa; }
     static Typeface display(Context c) { if (display == null) display = load(c, "IBMPlexSansArabic-Bold.otf"); return display; }
     private static Typeface load(Context c, String f) {
         try { return Typeface.createFromAsset(c.getAssets(), "fonts/" + f); } catch (Exception e) { return Typeface.DEFAULT; }
@@ -145,12 +148,47 @@ final class Ui {
         return t;
     }
 
-    static GradientDrawable box(int fill, int stroke, float radius) {
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(fill);
+    /**
+     * Every card and button: a soft light from above (the top a little lighter than the foot), a hairline round it, and
+     * an answer under the finger where it can be pressed (there was none: a tap in a moving car was not seen to land).
+     */
+    static android.graphics.drawable.Drawable box(int fill, int stroke, float radius) { return box(fill, stroke, radius, 1); }
+    static android.graphics.drawable.Drawable box(int fill, int stroke, float radius, int width) {
+        GradientDrawable g = Color.alpha(fill) == 255
+                ? new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{mix(fill, 0xffffffff, .045f), fill}) : new GradientDrawable();
+        if (Color.alpha(fill) != 255) g.setColor(fill);
         g.setCornerRadius(radius);
-        if (stroke != 0) g.setStroke(1, stroke);
-        return g;
+        if (stroke != 0) g.setStroke(width, stroke);
+        return new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x40909090), g, null);
+    }
+    /** a with t of b in it. */
+    static int mix(int a, int b, float t) {
+        return Color.rgb(Math.round(Color.red(a) + (Color.red(b) - Color.red(a)) * t), Math.round(Color.green(a) + (Color.green(b) - Color.green(a)) * t),
+                Math.round(Color.blue(a) + (Color.blue(b) - Color.blue(a)) * t));
+    }
+
+    /** A card with the eight-pointed star, very faint, running off its far foot: the quote's. */
+    static final class StarCard extends android.graphics.drawable.LayerDrawable {
+        StarCard(Theme th, float radius) { super(new android.graphics.drawable.Drawable[]{box(th.panel, th.line, radius), new Star(th.sand)}); }
+    }
+    private static final class Star extends android.graphics.drawable.Drawable {
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        Star(int color) { p.setColor(color); p.setAlpha(26); p.setStyle(Paint.Style.STROKE); }
+        @Override public void draw(Canvas c) {
+            android.graphics.Rect b = getBounds();
+            float r = b.height() * .52f, x = b.left + r * .62f, y = b.bottom - r * .5f;
+            c.save();
+            c.clipRect(b.left + 2, b.top + 2, b.right - 2, b.bottom - 2);
+            for (float k : new float[]{1, .74f, .48f}) {
+                p.setStrokeWidth(k == 1 ? 2.4f : 1.4f);
+                float a = r * k * .7071f;
+                for (int i = 0; i < 2; i++) { c.save(); c.rotate(i * 45, x, y); c.drawRect(x - a, y - a, x + a, y + a, p); c.restore(); }
+            }
+            c.restore();
+        }
+        @Override public void setAlpha(int a) { }
+        @Override public void setColorFilter(android.graphics.ColorFilter f) { }
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
     }
 
     /** The icons of the panel, drawn on a 24-unit grid like the preview's SVGs. */
@@ -207,11 +245,11 @@ final class Ui {
                 case BRIEFCASE: stroke(); c.drawRoundRect(new RectF(3, 7.5f, 21, 20), 2.2f, 2.2f, p);
                     c.drawRoundRect(new RectF(9, 4, 15, 7.5f), 1.2f, 1.2f, p); c.drawLine(3, 13, 21, 13, p);
                     fill(); c.drawRect(10.8f, 11.8f, 13.2f, 14.4f, p); break;
-                case MOSQUE: fill(); path.moveTo(5.5f, 13); path.arcTo(new RectF(5.5f, 7, 16.5f, 18), 180, 180); path.close(); c.drawPath(path, p);   // the dome
-                    c.drawRect(4.5f, 13, 17.5f, 21, p);
+                case MOSQUE: fill(); path.arcTo(new RectF(5.3f, 6.9f, 16.7f, 18.3f), 180, 180); path.close(); c.drawPath(path, p);   // the dome
+                    c.drawRect(4.2f, 13.8f, 17.8f, 21, p);
                     c.drawRect(18.6f, 8.5f, 21.4f, 21, p);   // the minaret
                     path.reset(); path.moveTo(18.6f, 8.5f); path.lineTo(20, 5); path.lineTo(21.4f, 8.5f); path.close(); c.drawPath(path, p);
-                    stroke(); c.drawLine(11, 7.2f, 11, 4.6f, p); fill(); c.drawCircle(11, 3.6f, 1.1f, p); break;   // the finial
+                    stroke(); c.drawLine(11, 7, 11, 4.8f, p); fill(); c.drawCircle(11, 3.6f, 1.1f, p); break;   // the finial
                 case FUEL: stroke(); c.drawRoundRect(new RectF(4, 3.5f, 14, 21), 1.6f, 1.6f, p); c.drawLine(2.5f, 21, 15.5f, 21, p);
                     fill(); c.drawRect(6.3f, 6, 11.7f, 10.5f, p);
                     stroke(); path.moveTo(14, 9); path.lineTo(17, 9); path.lineTo(19.5f, 11.5f); path.lineTo(19.5f, 17.5f);

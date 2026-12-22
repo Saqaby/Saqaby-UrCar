@@ -178,9 +178,7 @@ public class LibraryActivity extends Activity {
             boolean k = LibStore.file(this, id, i + 1).length() > 0;
             if (!all && k == kept[i]) continue;
             kept[i] = k;
-            android.graphics.drawable.GradientDrawable g = Ui.box(th.panel, th.line, 14);
-            if (k) g.setStroke(4, th.sand);
-            t.setBackground(g);
+            t.setBackground(k ? Ui.box(th.panel, th.sand, 14, 4) : Ui.box(th.panel, th.line, 14));
         }
     }
 

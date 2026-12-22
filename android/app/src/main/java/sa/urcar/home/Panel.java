@@ -30,6 +30,8 @@ final class Panel extends LinearLayout {
     private LinearLayout card, prayerPage, musicPage, musicOn, radioBtn, kBtn, keysRow, tabs;
     private TextView kT, kF;
     private View rule;
+    private Way way;
+    private final LinearLayout[] dayCells = new LinearLayout[5];
     private LinearLayout head;
     private final TextView[] dayNames = new TextView[5], dayTimes = new TextView[5];
     private int dayHot = -2;
@@ -52,7 +54,8 @@ final class Panel extends LinearLayout {
         if (!page.equals("m")) page = "p";   // version 56 had a weather page («w»), gone again
         setOrientation(VERTICAL);
         setLayoutDirection(LAYOUT_DIRECTION_RTL);
-        setPadding(px(2.6f), px(2), px(2.6f), px(2));
+        boolean right = Prefs.side(c).equals("right");
+        setPadding(px(right ? .8f : 1.8f), px(1.8f), px(right ? 1.8f : .8f), px(1.8f));
         build(c);
         setDay(false);
     }
@@ -64,24 +67,24 @@ final class Panel extends LinearLayout {
         // a card of its own, like the rest: the clock large, the weather and the place facing it, the two dates under them
         head = new LinearLayout(c);
         head.setOrientation(VERTICAL);
-        head.setPadding(px(2.4f), px(0.8f), px(2.4f), px(1.6f));
+        head.setPadding(px(2.6f), px(1), px(2.6f), px(1.8f));
         LinearLayout r1 = row();
-        clock = Ui.text(c, px(9), disp, 0); clock.setTextDirection(TEXT_DIRECTION_LTR);
-        ap = Ui.text(c, px(3.4f), reg, 0); ap.setPadding(px(1.2f), 0, 0, 0);
-        temp = Ui.text(c, px(4.6f), med, 0); temp.setPadding(px(0.8f), 0, 0, 0);
+        clock = Ui.text(c, px(10), disp, 0); clock.setTextDirection(TEXT_DIRECTION_LTR);
+        ap = Ui.text(c, px(3.4f), reg, 0);
+        temp = Ui.text(c, px(4.6f), med, 0);
         wxIcon = new Ui.Icon(c, Ui.Icon.SUN, 0);
         LinearLayout side = new LinearLayout(c);
         side.setOrientation(VERTICAL);
         side.setGravity(Gravity.END);
         LinearLayout wr = row();
-        wr.addView(wxIcon, new LayoutParams(px(4.8f), px(4.8f))); wr.addView(temp);
+        wr.addView(wxIcon, new LayoutParams(px(4.8f), px(4.8f))); wr.addView(temp, after(1, 0));
         LinearLayout plr = row();
         pinIcon = new Ui.Icon(c, Ui.Icon.PIN, 0);
         place = Ui.text(c, px(2.7f), reg, 0);
-        plr.addView(pinIcon, new LayoutParams(px(2.9f), px(2.9f))); plr.addView(place);
+        plr.addView(pinIcon, new LayoutParams(px(2.9f), px(2.9f))); plr.addView(place, after(.7f, 0));
         side.addView(wr, lp(0)); side.addView(plr, lp(px(0.6f)));
-        secs = Ui.text(c, px(3.6f), med, 0); secs.setPadding(0, px(1.6f), px(.8f), 0);   // the seconds, small, right of the minutes
-        r1.addView(secs); r1.addView(clock); r1.addView(ap); r1.addView(spacer()); r1.addView(side);
+        secs = Ui.text(c, px(3.6f), med, 0);   // the seconds, small, right of the minutes
+        r1.addView(secs, after(0, 2.6f)); r1.addView(clock, after(1, 0)); r1.addView(ap, after(1, 2.6f)); r1.addView(spacer()); r1.addView(side);
         head.addView(r1);
         LinearLayout r3 = row();
         hijri = Ui.text(c, px(3), med, 0);
@@ -101,10 +104,10 @@ final class Panel extends LinearLayout {
         // ---- the card: tabs, then the prayer page or the music page
         card = new LinearLayout(c);
         card.setOrientation(VERTICAL);
-        card.setPadding(px(2.4f), px(1.2f), px(2.4f), px(1.8f));
+        card.setPadding(px(2.4f), px(1.4f), px(2.4f), px(1.2f));
         tabs = row();
-        tabP = Ui.text(c, px(2.9f), reg, 0); tabP.setPadding(px(1.8f), px(1), px(1.8f), px(1));
-        tabM = Ui.text(c, px(2.9f), reg, 0); tabM.setPadding(px(1.8f), px(1), px(1.8f), px(1));
+        tabP = Ui.text(c, px(2.9f), reg, 0); tabP.setPadding(px(1.8f), px(.7f), px(1.8f), px(.7f));
+        tabM = Ui.text(c, px(2.9f), reg, 0); tabM.setPadding(px(1.8f), px(.7f), px(1.8f), px(.7f));
         tabP.setOnClickListener(v -> showPage("p"));
         tabM.setOnClickListener(v -> showPage("m"));
         tabs.addView(tabP); tabs.addView(tabM);
@@ -117,17 +120,19 @@ final class Panel extends LinearLayout {
         nm = Ui.text(c, px(6), med, 0);
         tm = Ui.text(c, px(4.4f), reg, 0);
         pr.addView(nm); pr.addView(spacer()); pr.addView(tm);
-        prayerPage.addView(pr, lp(px(1)));
+        prayerPage.addView(pr, lp(px(.6f)));
         cd = Ui.text(c, px(4.2f), med, 0);
         prayerPage.addView(cd, lp(px(0.6f)));
+        way = new Way(c);   // how much of the wait has gone, from the adhan before
+        prayerPage.addView(way, new LayoutParams(LayoutParams.MATCH_PARENT, px(.9f)) {{ topMargin = px(1); }});
         ram = Ui.text(c, px(2.6f), reg, 0);
         prayerPage.addView(ram, lp(px(1.6f)));
         ramRow = row();   // «باقٍ على رمضان  ٩٥  يومًا»: the number big
         ramL = Ui.text(c, px(3), reg, 0); ramL.setText("باقٍ على رمضان");
-        ramN = Ui.text(c, px(6.4f), disp, 0); ramN.setPadding(px(1.6f), 0, px(1.2f), 0);
+        ramN = Ui.text(c, px(4.6f), disp, 0); ramN.setPadding(px(1.2f), 0, px(1.2f), 0);
         ramU = Ui.text(c, px(3), reg, 0);
         ramRow.addView(ramL); ramRow.addView(ramN); ramRow.addView(ramU);
-        prayerPage.addView(ramRow, lp(px(1.4f)));
+        prayerPage.addView(ramRow, lp(px(.5f)));
         // the day's five adhans across the card's foot (it stood empty): the name over its time, the next one in gold
         prayerPage.addView(new View(c), new LayoutParams(1, 0, 1));
         rule = new View(c);
@@ -141,9 +146,11 @@ final class Panel extends LinearLayout {
             dayTimes[i] = Ui.text(c, px(3), med, 0);
             cell.addView(dayNames[i], lp(0));
             cell.addView(dayTimes[i], lp(0));
+            cell.setPadding(0, px(.4f), 0, px(.4f));
+            dayCells[i] = cell;
             strip.addView(cell, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
         }
-        prayerPage.addView(strip, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT) {{ topMargin = px(1.2f); }});
+        prayerPage.addView(strip, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT) {{ topMargin = px(.6f); }});
         pages.addView(prayerPage, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
         musicPage = new LinearLayout(c);
@@ -183,23 +190,23 @@ final class Panel extends LinearLayout {
         radioBtn = row();
         radioBtn.setPadding(px(2), 0, px(2), 0);
         rIcon = new Ui.Icon(c, Ui.Icon.RADIO, 0);
-        LinearLayout rTx = new LinearLayout(c); rTx.setOrientation(VERTICAL); rTx.setPadding(px(1.2f), 0, 0, 0);
+        LinearLayout rTx = new LinearLayout(c); rTx.setOrientation(VERTICAL);
         rT = Ui.text(c, px(3), med, 0);
         rF = Ui.text(c, px(2.5f), reg, 0);
         rTx.addView(rT); rTx.addView(rF);
         radioBtn.addView(rIcon, new LayoutParams(px(4.2f), px(4.2f)));
-        radioBtn.addView(rTx);
+        radioBtn.addView(rTx, after(1.6f, 0));
         radioBtn.setOnClickListener(v -> act.radio());
         kBtn = row();
         kBtn.setPadding(px(2), 0, px(2), 0);
         kIcon = new Ui.Icon(c, Ui.Icon.PLAY, 0);
-        LinearLayout kTx = new LinearLayout(c); kTx.setOrientation(VERTICAL); kTx.setPadding(px(1.2f), 0, 0, 0);
+        LinearLayout kTx = new LinearLayout(c); kTx.setOrientation(VERTICAL);
         kT = Ui.text(c, px(3), med, 0);
         kF = Ui.text(c, px(2.5f), reg, 0);
         kF.setEllipsize(android.text.TextUtils.TruncateAt.END);
         kTx.addView(kT); kTx.addView(kF);
         kBtn.addView(kIcon, new LayoutParams(px(4.2f), px(4.2f)));
-        kBtn.addView(kTx);
+        kBtn.addView(kTx, after(1.6f, 0));
         kBtn.setOnClickListener(v -> act.khatma());
         quran.addView(radioBtn, new LayoutParams(0, LayoutParams.MATCH_PARENT, 1));
         LayoutParams kl = new LayoutParams(0, LayoutParams.MATCH_PARENT, 1);
@@ -229,7 +236,7 @@ final class Panel extends LinearLayout {
             keyLabels[i] = Ui.text(c, px(2.7f), med, 0);
             keyLabels[i].setText(labels[i]);
             // the sign alone, larger (the owner: the signs are clear without their names); the name for the screen reader
-            k.addView(keyIcons[i], new LayoutParams(px(8), px(8)));
+            k.addView(keyIcons[i], new LayoutParams(px(7.2f), px(7.2f)));
             k.setContentDescription(labels[i]);
             final Runnable r = runs[i];
             k.setOnClickListener(v -> r.run());
@@ -245,6 +252,8 @@ final class Panel extends LinearLayout {
     private LinearLayout row() { LinearLayout r = new LinearLayout(getContext()); r.setOrientation(HORIZONTAL); r.setGravity(Gravity.CENTER_VERTICAL); return r; }
     private View spacer() { View v = new View(getContext()); v.setLayoutParams(new LayoutParams(0, 1, 1)); return v; }
     private LayoutParams lp(int top) { LayoutParams l = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT); l.topMargin = top; return l; }
+    /** Beside the one before it, that much away (and that much lower). */
+    private LayoutParams after(float gap, float top) { LayoutParams l = lp(px(top)); l.setMarginStart(px(gap)); return l; }
     private View round(Context c, Ui.Icon icon, int size) {
         FrameLayout f = new FrameLayout(c);
         f.addView(icon, new FrameLayout.LayoutParams(size / 2, size / 2, Gravity.CENTER));
@@ -293,16 +302,18 @@ final class Panel extends LinearLayout {
         prevIcon.set(Ui.Icon.PREV, th.fg); nextIcon.set(Ui.Icon.NEXT, th.fg); playIcon.set(playIcon.kind, th.sandInk);
         for (int i = 0; i < 4; i++) {
             keys[i].setBackground(Ui.box(th.panel, th.line, px(2)));
-            keyIcons[i].set(keyIcons[i].kind, th.sand);
+            keyIcons[i].set(keyIcons[i].kind, th.fg);   // the gold is for what is now or on: not for every sign
             keyLabels[i].setTextColor(th.fg);
         }
         rule.setBackgroundColor(th.line);
+        way.colors(th);
         paintDay();
         paintRadio(radioOn);
         paintTabs();
     }
     private void paintDay() {
         for (int i = 0; i < 5; i++) {
+            dayCells[i].setBackground(i == dayHot ? Ui.box(Ui.alpha(th.sand, .15f), 0, px(1.6f)) : null);
             dayNames[i].setTextColor(i == dayHot ? th.sand : th.muted);
             dayTimes[i].setTextColor(i == dayHot ? th.sand : th.fg);
         }
@@ -361,6 +372,23 @@ final class Panel extends LinearLayout {
         if (text != null) set(bar, text);
         // the bar says the count already: the gold line under the prayer's name gives its room to the day's adhans
         cd.setVisibility(text == null ? VISIBLE : GONE);
+    }
+    /** From the adhan before (0) to the next (1); negative: none (the adhan is now). */
+    void showWay(float f) {
+        way.setVisibility(f < 0 ? GONE : VISIBLE);
+        if (Math.abs(way.f - f) > .002f) { way.f = f; way.invalidate(); }
+    }
+    private static final class Way extends View {
+        float f;
+        private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private int track, fill;
+        Way(Context c) { super(c); }
+        void colors(Ui.Theme th) { track = th.line; fill = th.sand; invalidate(); }
+        @Override protected void onDraw(android.graphics.Canvas c) {
+            float w = getWidth(), h = getHeight(), r = h / 2;
+            p.setColor(track); c.drawRoundRect(0, 0, w, h, r, r, p);
+            p.setColor(fill); c.drawRoundRect(w - Math.max(h, w * Math.min(1, f)), 0, w, h, r, r, p);   // from the right, as it is read
+        }
     }
     private boolean nowState;
     void showPrayer(String label, String name, String time, String count, String ramadan, int ramadanDays, boolean now) {

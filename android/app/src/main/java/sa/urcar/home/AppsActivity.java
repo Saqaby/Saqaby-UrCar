@@ -49,7 +49,8 @@ public class AppsActivity extends Activity {
             LinearLayout cell = new LinearLayout(this);
             cell.setOrientation(LinearLayout.VERTICAL);
             cell.setGravity(Gravity.CENTER);
-            cell.setPadding(8, 18, 8, 18);
+            cell.setPadding(8, 20, 8, 18);
+            cell.setBackground(Ui.box(th.panel, th.line, 20));
             ImageView icon = new ImageView(this);
             icon.setImageDrawable(ri.loadIcon(pm));
             cell.addView(icon, new LinearLayout.LayoutParams(84, 84));
@@ -57,7 +58,7 @@ public class AppsActivity extends Activity {
             label.setText(ri.loadLabel(pm));
             label.setGravity(Gravity.CENTER);
             label.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            cell.addView(label, new LinearLayout.LayoutParams(180, -2));
+            cell.addView(label, new LinearLayout.LayoutParams(-1, -2) {{ topMargin = 10; }});
             final String pkg = ri.activityInfo.packageName, cls = ri.activityInfo.name;
             cell.setOnClickListener(v -> {
                 if (pick != null) { Prefs.put(this, pick, pkg); finish(); return; }   // chosen as the screen's Bluetooth or radio app
@@ -67,6 +68,7 @@ public class AppsActivity extends Activity {
             });
             GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
             lp.width = 0;
+            lp.setMargins(7, 7, 7, 7);
             lp.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f);
             grid.addView(cell, lp);
         }
