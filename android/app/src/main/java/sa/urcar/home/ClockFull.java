@@ -109,7 +109,7 @@ final class ClockFull extends FrameLayout {
         @Override protected void onDraw(Canvas cv) {
             float w = getWidth(), h = getHeight(), cx = w / 2, cy = h / 2, r = Math.min(w, h) / 2 - 8;
             int gold = th.sand, gold2 = Ui.alpha(th.sand, .55f);
-            p.setShader(null); p.setStyle(Paint.Style.FILL); p.clearShadowLayer();
+            p.setShader(null); p.setColor(0xff000000); p.setStyle(Paint.Style.FILL); p.clearShadowLayer();
             // the face: a soft radial light in the panel's colour, a double gold rim
             p.setShader(new RadialGradient(cx, cy - r * .2f, r * 1.1f, th.panel2, th.panel, Shader.TileMode.CLAMP));
             cv.drawCircle(cx, cy, r, p);

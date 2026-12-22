@@ -125,6 +125,7 @@ final class Wide extends FrameLayout {
             int[] b = Ui.block(s);
             float r = getWidth() / 2f;
             p.setStyle(Paint.Style.FILL);
+            p.setColor(0xff000000);   // whole, whatever the last drawing left
             p.setShader(new android.graphics.LinearGradient(0, 0, 0, 2 * r, b[0], b[1], android.graphics.Shader.TileMode.CLAMP));
             c.drawCircle(r, r, r, p);
             p.setShader(null);

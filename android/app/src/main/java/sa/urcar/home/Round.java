@@ -344,6 +344,7 @@ final class Round {
             float r = d / 2f;
             int[] b = Ui.block(th);
             p.setStyle(Paint.Style.FILL);
+            p.setColor(0xff000000);   // whole, whatever the last drawing left
             p.setShader(new LinearGradient(0, 0, d, d, b[0], b[1], Shader.TileMode.CLAMP));
             c.drawCircle(r, r, r, p);
             p.setShader(null);
