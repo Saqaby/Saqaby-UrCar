@@ -61,7 +61,10 @@ public class SettingsActivity extends Activity {
         root.addView(body, new LinearLayout.LayoutParams(0, -1, 1));
         setContentView(root);
     }
-    @Override protected void onResume() { super.onResume(); build(); }
+    /** This page while it is in front (the du'a's card lies in it when tried from here). */
+    static android.view.ViewGroup front;
+    @Override protected void onResume() { super.onResume(); front = findViewById(android.R.id.content); build(); }
+    @Override protected void onPause() { front = null; DuaCard.drop(); super.onPause(); }
 
     private String pending = "";
     /** The chosen recording is copied into the app, so it plays without the file or the flash drive. */
@@ -279,7 +282,15 @@ public class SettingsActivity extends Activity {
         list.addView(vol, new LinearLayout.LayoutParams(-2, -2) {{ topMargin = 12; }});
 
         head("أصوات الأذكار");
-        list.addView(note("ذكر الركوب عند بدء الرحلة، ودعاء السفر مرة واحدة حين تبتعد ٤٠ كم عن البيت (ولا يُعاد حتى ترجع دون ٤٠ كم ثم تبتعد من جديد)، ودعاء دخول المنزل عند الوصول إليه."));
+        list.addView(note("ذكر الركوب عند بدء الرحلة، ودعاء السفر مرة واحدة حين تبتعد ٤٠ كم عن البيت (ولا يُعاد حتى ترجع دون ٤٠ كم ثم تبتعد من جديد)، ودعاء دخول المنزل عند الوصول إليه. ومع الصوت يظهر النص في بطاقة كبيرة تذهب بانتهائه أو بلمسة. وأثناء إرشاد الملاحة تبقى ٨ ثوانٍ فقط."));
+        if (!Settings.canDrawOverlays(this)) {
+            LinearLayout ov = grid();
+            ov.addView(chip("أظهر البطاقة فوق التطبيقات الأخرى أيضًا (إذن)", false, () -> {
+                try { startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + getPackageName()))); }
+                catch (Exception e) { Toast.makeText(this, "فعّل «العرض فوق التطبيقات» لسيارتك من إعدادات أندرويد", Toast.LENGTH_LONG).show(); }
+            }));
+            list.addView(ov);
+        }
         LinearLayout du = grid();
         for (String[] d : new String[][]{{"riding", "ذكر الركوب"}, {"travel", "دعاء السفر"}, {"home", "دعاء دخول المنزل"}}) {
             boolean have = Sound.duaFile(this, d[0]).exists();
@@ -302,7 +313,7 @@ public class SettingsActivity extends Activity {
             if (Sound.duaFile(this, d[0]).exists())
                 du3.addView(chip("أرجع " + d[1] + " إلى الصوت الأساسي", false, () -> { Sound.duaFile(this, d[0]).delete(); build(); }));
         if (du3.getChildCount() > 0) list.addView(du3, new LinearLayout.LayoutParams(-2, -2) {{ topMargin = 12; }});
-        list.addView(note("في التطبيق صوتان أساسيان. ولك أن تستبدل أيًّا منهما بتسجيل على الشاشة، فيُحفظ داخل التطبيق ولا يُرفع إلى أي مكان. الصوت بمستوى صوت الأذان."));
+        list.addView(note("في التطبيق ثلاثة أصوات أساسية. ولك أن تستبدل أيًّا منها بتسجيل على الشاشة، فيُحفظ داخل التطبيق ولا يُرفع إلى أي مكان. الصوت بمستوى صوت الأذان."));
 
     }
 

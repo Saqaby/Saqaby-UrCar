@@ -110,6 +110,8 @@ final class Sound {
 
     private MediaPlayer dua;
     private AudioFocusRequest duaFocus;
+    /** Which du'a is heard now; null: it ended. */
+    java.util.function.Consumer<String> duaHeard = w -> { };
     /** Plays it once over what is playing (the music pauses for it and comes back), unless the adhan is on. */
     void playDua(String which, float volume) {
         File f = duaFile(c, which);
@@ -132,10 +134,11 @@ final class Sound {
             dua.setOnErrorListener((mp, w, e) -> { stopDua(); return true; });
             dua.prepare();
             dua.start();
+            duaHeard.accept(which);
         } catch (Exception e) { stopDua(); }
     }
     void stopDua() {
-        if (dua != null) { try { dua.release(); } catch (Exception ignored) { } dua = null; }
+        if (dua != null) { try { dua.release(); } catch (Exception ignored) { } dua = null; duaHeard.accept(null); }
         if (duaFocus != null) { am.abandonAudioFocusRequest(duaFocus); duaFocus = null; }
     }
 

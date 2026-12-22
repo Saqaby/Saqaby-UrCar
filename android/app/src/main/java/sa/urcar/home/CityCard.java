@@ -46,7 +46,7 @@ final class CityCard {
         return card;
     }
     /** A line that fades to its ends, an eight-pointed star in its middle. */
-    private static final class Rule extends View {
+    static final class Rule extends View {
         private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         private final int color;
         Rule(Context c, int color) { super(c); this.color = color; }

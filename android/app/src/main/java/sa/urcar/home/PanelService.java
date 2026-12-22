@@ -101,6 +101,7 @@ public class PanelService extends Service implements Panel.Actions {
         } catch (Exception ignored) { }
         sound = new Sound(this);
         sound.changed = () -> h.post(this::drawRadio);
+        sound.duaHeard = this::duaCard;
         khatma = new Khatma(this);
         new java.io.File(getFilesDir(), "soundlog.txt").delete();   // the v27 test log, no longer kept
         khatma.changed = () -> h.post(this::drawRadio);
@@ -529,6 +530,7 @@ public class PanelService extends Service implements Panel.Actions {
     }
     /** Each second: near home, has the car stopped? */
     private void homeTick(long now) {
+        if (duaUp.equals("home") && DuaCard.up() && now - fixAt < 3000 && kmh >= 4 && now - duaUntil < 0) DuaCard.drop();   // moving again at home (into the garage): the screen is needed
         if (!homeNear) return;
         boolean still = now - fixAt > 5000 || kmh < 3;
         if (!still) { homeStillSince = 0; return; }
@@ -540,6 +542,17 @@ public class PanelService extends Service implements Panel.Actions {
         duaKind = "home";
         duaUntil = now + 60_000;
         if (Prefs.of(this).getBoolean("dua_sound", true)) sound.playDua("home", Prefs.of(this).getFloat("adhan_vol", 1f));
+    }
+    /** The words on a large card while they are heard. A guidance running: eight seconds only, the way must not stay covered. */
+    private String duaUp = "";
+    private void duaCard(String which) {
+        if (which == null) { DuaCard.end(); return; }
+        String[] d = duas.get(which);
+        if (d == null) return;
+        duaUp = which;
+        android.view.ViewGroup host = HomeActivity.live != null && HomeActivity.resumed ? HomeActivity.live.page() : SettingsActivity.front;
+        if (host == null && Updater.installing()) return;
+        DuaCard.show(this, d, themeDay(System.currentTimeMillis()), host, NotiListener.navigating() ? 8000 : 0);
     }
     void testDua(String which) { sound.playDua(which, Prefs.of(this).getFloat("adhan_vol", 1f)); }
 

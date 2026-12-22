@@ -205,6 +205,7 @@ public class HomeActivity extends Activity {
         w.out(() -> root.removeView(w));
     }
 
+    FrameLayout page() { return root; }
     /** «مرحبًا بك في الخبر»: a card that grows in over the middle, stays four seconds and fades away. */
     void welcome(String city) {
         View card = CityCard.view(this, city, PanelService.live != null && PanelService.live.dayNow());
