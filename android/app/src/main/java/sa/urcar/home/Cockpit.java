@@ -359,7 +359,7 @@ final class Cockpit extends FrameLayout {
             for (int i = 0; i < n; i++) {
                 float at = i / (n - 1f);
                 boolean lit = kmh > 0 && i * Drive.Dial.MAX / n < kmh;
-                q.setColor(!lit ? s.line : s.slot == Ui.OVER ? 0xffffffff : at < .5f ? Ui.mix(s.sand, 0xffffdc45, at * 2) : Ui.mix(0xffffdc45, 0xffff6f9f, at * 2 - 1));
+                q.setColor(lit ? Ui.heat(s, at) : s.line);
                 c.drawArc(arc, 150 + i * step + step * .16f, step * .68f, false, q);
             }
             q.setStyle(Paint.Style.FILL);

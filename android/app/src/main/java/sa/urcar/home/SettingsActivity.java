@@ -102,6 +102,21 @@ public class SettingsActivity extends Activity {
     }
 
     private void screen() {
+        head("التصميم");
+        LinearLayout st = grid();
+        for (String[] o : new String[][]{{"classic", "الكلاسيكي"}, {"youth", "الشبابي"}})
+            st.addView(chip(o[1], Ui.style.equals(o[0]), () -> { Prefs.of(this).edit().putString("style", o[0]).putString("palette", Ui.palette).apply(); Ui.palette(this); changed(); recreate(); }));
+        list.addView(st);
+        list.addView(note("بناء الشاشة. الكلاسيكي: بطاقات في عمودين. الشبابي: السرعة دائرة كبيرة في الوسط والبوصلة إطارها، وحولها البطاقات، والأزرار شريط في الأسفل."));
+
+        head("الألوان");
+        LinearLayout pal = grid();
+        String pc = Ui.palette;
+        for (String[] o : new String[][]{{"gold", "الذهبي"}, {"silver", "الفضي"}, {"copper", "النحاسي"}, {"burgundy", "العنابي"}, {"green", "الأخضر"}, {"vivid", "الزاهي"}})
+            pal.addView(chip(o[1], pc.equals(o[0]), () -> { Prefs.of(this).edit().putString("style", Ui.style).putString("palette", o[0]).apply(); Ui.palette(this); changed(); recreate(); }));
+        list.addView(pal);
+        list.addView(note("ألوان الواجهة كلها: الخلفية والبطاقات واللون البارز، في النهار والليل. وكلها تصلح للتصميمين. «الزاهي»: لكل بطاقة لونها."));
+
         head("جهة السائق");
         LinearLayout side = grid();
         String s = Prefs.side(this);
@@ -125,15 +140,6 @@ public class SettingsActivity extends Activity {
         look.addView(chip("نهاري", t.equals("light"), () -> { Prefs.put(this, "theme", "light"); changed(); }));
         look.addView(chip("ليلي", t.equals("dark"), () -> { Prefs.put(this, "theme", "dark"); changed(); }));
         list.addView(look);
-
-        head("الألوان");
-        LinearLayout pal = grid();
-        String pc = Ui.palette;
-        for (String[] o : new String[][]{{"gold", "الذهبي"}, {"silver", "الفضي"}, {"copper", "النحاسي"}, {"burgundy", "العنابي"}, {"green", "الأخضر"}, {"youth", "الشبابي"}})
-            pal.addView(chip(o[1], pc.equals(o[0]), () -> { Prefs.put(this, "palette", o[0]); Ui.palette(this); changed(); recreate(); }));
-        list.addView(pal);
-        list.addView(note("ألوان الواجهة كلها: الخلفية والبطاقات واللون البارز، في النهار والليل. «الشبابي» يغيّر بناء الشاشة نفسه: السرعة دائرة كبيرة في الوسط والبوصلة إطارها، وحولها البطاقات، والأزرار شريط في الأسفل."));
-
     }
 
     private void road() {

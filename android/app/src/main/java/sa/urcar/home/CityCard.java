@@ -27,7 +27,7 @@ final class CityCard {
         card.setGravity(Gravity.CENTER);
         card.setMinimumWidth(Math.round(600 * u));
         card.setPadding(Math.round(84 * u), Math.round(38 * u), Math.round(84 * u), Math.round(22 * u));
-        card.setBackground(Ui.youth() ? Ui.card(th, 36 * u, true) : Ui.box(th.panel, th.sand, 36 * u, 2));
+        card.setBackground(Ui.blocks() ? Ui.card(th, 36 * u, true) : Ui.box(th.panel, th.sand, 36 * u, 2));
         TextView a = Ui.text(c, 46 * u, letter, th.fg);
         a.setIncludeFontPadding(true);
         a.setText("مرحبًا بك في");

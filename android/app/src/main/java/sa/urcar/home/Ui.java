@@ -24,16 +24,24 @@ final class Ui {
         return Icon.CLOUD;
     }
 
-    /** The colours chosen in the settings («الشاشة»): "gold" (the first), "silver", "copper", "burgundy" or "green". */
+    /** The design chosen in the settings: "classic", or "youth" (another structure, letter and curves). Any colours go with either. */
+    static volatile String style = "classic";
+    /** The colours chosen after it: "gold" (the first), "silver", "copper", "burgundy", "green" or "vivid" (a colour for each card). */
     static volatile String palette = "gold";
     static void palette(Context c) {
         String p = Prefs.of(c).getString("palette", "gold");
+        style = Prefs.of(c).getString("style", p.equals("youth") ? "youth" : "classic");   // v144-145: one choice held both
+        if (p.equals("youth")) p = "vivid";
         palette = p.equals("azure") || p.equals("steel") ? "silver" : p.equals("emerald") ? "green" : p;   // earlier names
     }
 
-    /** «الشبابي»: not colours alone: each card a block of its own colour, a round heavy letter, larger curves, no hairlines. */
-    static boolean youth() { return palette.equals("youth"); }
-    /** The cards that have a colour of their own in «الشبابي». */
+    /** «الشبابي»: the wheel and its wings (Cockpit), a round heavy letter, larger curves. */
+    static boolean youth() { return style.equals("youth"); }
+    /** «الزاهي»: each card a block of its own colour, no hairlines. */
+    static boolean vivid() { return palette.equals("vivid"); }
+    /** The cards are coloured blocks: by the colours chosen, or by the design (in tones of the one accent). */
+    static boolean blocks() { return youth() || vivid(); }
+    /** The cards that can be such blocks. */
     static final int SPEED = 1, CLOCK = 2, PRAYER = 3, QUOTE = 4, OVER = 5, SOUND = 6;
     /** Each of them: {top, foot, accent} by night, then by day. By night deep, so as not to dazzle; by day bright. */
     private static final int[][] BLOCKS = {null,
@@ -45,29 +53,56 @@ final class Ui {
             {0xffbe4a1c, 0xff74260c, 0xffffd84a, 0xffe2561c, 0xffbc3c0e, 0xfffff07a}};   // orange and yellow
     static final int YLINE_NIGHT = 0xff37336f, YLINE_DAY = 0xffd6dbfa;
     /** A block's two colours, top and foot. */
-    static int[] block(Theme t) { int k = t.day ? 3 : 0; return new int[]{BLOCKS[t.slot][k], BLOCKS[t.slot][k + 1]}; }
-    /** The signs' tiles in «الشبابي»: the six destinations, the four buttons, then the radio, the khatma, the library. */
+    static int[] block(Theme t) { return new int[]{t.top, t.foot}; }
+    /** The speed's blocks from the first (0) to the last (1). */
+    static int heat(Theme t, float at) {
+        if (t.slot == OVER) return 0xffffffff;
+        if (!vivid()) return mix(t.sand, 0xffffffff, at * .45f);
+        return at < .5f ? mix(t.sand, 0xffffdc45, at * 2) : mix(0xffffdc45, 0xffff6f9f, at * 2 - 1);
+    }
+    /** The signs' tiles in «الزاهي»: the six destinations, the four buttons, then the radio, the khatma, the library. */
     private static final int[] TILES = {0xffff6b5e, 0xff43b9ff, 0xff2fe3a4, 0xffffa63d, 0xffffdc45, 0xffc8ff2e,
             0xffff4a4a, 0xff3f8cff, 0xffa77bff, 0xffff79c0, 0xff43b9ff, 0xff2fe3a4, 0xffffa63d};
     static final int TILE_INK = 0xff15112e;
-    static int tile(int i, boolean day) { return day ? TILES[i] : mix(TILES[i], 0xff0c0a20, .16f); }
+    /** A destination's ground and its sign: its own colour, or the accent (whole on the navigation, a breath of it on the rest). */
+    static int tile(int i, Theme t) { return vivid() ? t.day ? TILES[i] : mix(TILES[i], 0xff0c0a20, .16f) : i == 5 ? t.sand : mix(t.panel, t.sand, .2f); }
+    static int tileInk(int i, Theme t) { return vivid() ? TILE_INK : i == 5 ? t.sandInk : t.sand; }
 
     static final class Theme {
         final int bg, panel, panel2, line, fg, muted, sand, sandInk, go;
         final boolean day;
         final int slot;
+        int top, foot;   // a block's two colours
         Theme(boolean day) { this(day, 0); }
         /** The same look on one of the coloured cards; every other look has one for all. */
-        Theme on(int slot) { return youth() ? new Theme(day, slot) : this; }
+        Theme on(int slot) { return vivid() ? new Theme(day, slot) : youth() ? new Theme(new Theme(day), slot) : this; }
+        /** A block in tones of the chosen accent: the speed's the strongest, the rest told apart by how much of it they hold. */
+        private Theme(Theme b, int slot) {
+            day = b.day; this.slot = slot; go = b.go;
+            boolean strong = slot == SPEED || slot == OVER;
+            if (slot == OVER) { int k = day ? 3 : 0; top = BLOCKS[OVER][k]; foot = BLOCKS[OVER][k + 1]; }
+            else if (strong) { top = day ? b.sand : mix(b.bg, b.sand, .36f); foot = mix(day ? b.sand : mix(b.bg, b.sand, .18f), 0xff000000, day ? .3f : 0); }
+            else {
+                float t = slot == CLOCK ? .2f : slot == SOUND ? .15f : slot == PRAYER ? .11f : .07f;
+                top = mix(b.panel, b.sand, t + .04f); foot = mix(b.panel, b.sand, t - .04f);
+            }
+            bg = foot;
+            fg = strong ? 0xffffffff : b.fg;
+            sand = slot == OVER ? 0xffffffff : strong && day ? mix(b.sand, 0xffffffff, .72f) : b.sand;
+            sandInk = strong ? TILE_INK : b.sandInk;
+            panel = mix(bg, fg, .05f); panel2 = strong ? mix(bg, fg, .15f) : mix(bg, b.sand, .14f); line = mix(bg, fg, .2f);
+            muted = strong ? mix(bg, fg, .8f) : mix(b.muted, b.fg, .25f);
+        }
         private Theme(boolean day, int slot) {
             this.day = day;
             this.slot = slot;
-            if (youth()) {
+            if (vivid()) {
                 if (slot > 0) {
                     int[] b = BLOCKS[slot];
                     int k = day ? 3 : 0;
                     boolean ink = day && slot == QUOTE;   // dark letters on the yellow
-                    bg = b[k + 1];
+                    top = b[k]; foot = b[k + 1];
+                    bg = foot;
                     fg = ink ? 0xff1d1238 : 0xffffffff;
                     panel = mix(bg, fg, .07f); panel2 = mix(bg, fg, .15f); line = mix(bg, fg, .24f); muted = mix(bg, fg, .78f);
                     sand = b[k + 2]; sandInk = ink ? 0xffffffff : TILE_INK; go = 0xff2fe3a4;
@@ -209,20 +244,18 @@ final class Ui {
      */
     static android.graphics.drawable.Drawable box(int fill, int stroke, float radius) { return box(fill, stroke, radius, 1); }
     static android.graphics.drawable.Drawable box(int fill, int stroke, float radius, int width) {
-        if (youth() && radius <= 16 && (stroke == YLINE_NIGHT || stroke == YLINE_DAY)) fill = mix(fill, 0xff7d78ff, stroke == YLINE_DAY ? .1f : .2f);   // a button on a card, with no hairline to tell it
+        if (vivid() && radius <= 16 && (stroke == YLINE_NIGHT || stroke == YLINE_DAY)) fill = mix(fill, 0xff7d78ff, stroke == YLINE_DAY ? .1f : .2f);   // a button on a card, with no hairline to tell it
         GradientDrawable g = Color.alpha(fill) == 255
                 ? new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{mix(fill, 0xffffffff, .045f), fill}) : new GradientDrawable();
         if (Color.alpha(fill) != 255) g.setColor(fill);
         g.setCornerRadius(youth() ? radius * 1.5f : radius);
-        if (stroke != 0 && !(youth() && (stroke == YLINE_NIGHT || stroke == YLINE_DAY))) g.setStroke(youth() ? width + 2 : width, stroke);
+        if (stroke != 0 && !(vivid() && (stroke == YLINE_NIGHT || stroke == YLINE_DAY))) g.setStroke(youth() ? width + 2 : width, stroke);
         return new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x40909090), g, null);
     }
-    /** One of the large cards: the plain one, or in «الشبابي» its block of colour with a large shape cut into it. hot: ringed. */
+    /** One of the large cards: the plain one, or its block of colour with a large shape cut into it. hot: ringed. */
     static android.graphics.drawable.Drawable card(Theme th, float radius, boolean hot) {
         if (th.slot == 0) return box(hot ? th.panel2 : th.panel, hot ? th.sand : th.line, radius);
-        int[] b = BLOCKS[th.slot];
-        int k = th.day ? 3 : 0;
-        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{b[k], b[k + 1]});
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, block(th));
         g.setCornerRadius(radius * 1.5f);
         if (hot) g.setStroke(4, th.sand);
         return new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x40ffffff),

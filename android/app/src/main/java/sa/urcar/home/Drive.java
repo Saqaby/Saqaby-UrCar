@@ -238,8 +238,8 @@ final class Drive extends LinearLayout {
         setBackgroundColor(th.bg);
         paintSpeed();
         alertBox.setBackground(Ui.box(0xffe9a24b, 0, px(1.6f))); alert.setTextColor(0xff1b1408);
-        if (Ui.youth()) { alertBox.setBackground(Ui.box(Ui.TILE_INK, 0xffffdc45, px(1.6f))); alert.setTextColor(0xffffdc45); }   // on a coloured wing: dark, ringed in yellow
-        quoteBox.setBackground(Ui.youth() ? Ui.card(tq, px(2.6f), false) : new Ui.StarCard(th, px(2.6f)));
+        if (Ui.vivid()) { alertBox.setBackground(Ui.box(Ui.TILE_INK, 0xffffdc45, px(1.6f))); alert.setTextColor(0xffffdc45); }   // on a coloured wing: dark, ringed in yellow
+        quoteBox.setBackground(Ui.blocks() ? Ui.card(tq, px(2.6f), false) : new Ui.StarCard(th, px(2.6f)));
         qTitle.setTextColor(tq.sand); qText.setTextColor(tq.fg); qSrc.setTextColor(tq.muted);
        
         remind.setBackground(Ui.box(Ui.alpha(tq.sand, .14f), 0, px(3))); remind.setPadding(px(1.6f), px(.8f), px(1.6f), px(.8f)); remind.setTextColor(tq.sand);
@@ -248,21 +248,22 @@ final class Drive extends LinearLayout {
 
     /** The four destinations; the mosque stands out around each adhan (30 minutes before to 20 after). */
     private void paintDests() {
+        float round = px(Ui.youth() ? 20 : 2);
         for (int i = 0; i < 4; i++) {
             boolean hot = i == 2 && mosqueHot;
-            if (Ui.youth()) {   // each its own colour; the mosque around an adhan is ringed
-                destViews[i].setBackground(hot ? Ui.box(Ui.tile(i, true), th.fg, px(20), 2) : Ui.box(Ui.tile(i, th.day), 0, px(20)));
-                destIcons[i].set(destIcons[i].kind, Ui.TILE_INK);
+            if (Ui.blocks()) {   // each its own colour; the mosque around an adhan is ringed
+                destViews[i].setBackground(hot ? Ui.box(Ui.tile(Ui.vivid() ? i : 5, th), th.fg, round, 2) : Ui.box(Ui.tile(i, th), 0, round));
+                destIcons[i].set(destIcons[i].kind, Ui.tileInk(hot ? 5 : i, th));   // of one accent: the whole of it, as the navigation's
                 continue;
             }
             destViews[i].setBackground(hot ? Ui.box(th.sand, 0, px(2)) : Ui.box(th.panel, th.line, px(2)));
             destIcons[i].set(destIcons[i].kind, hot ? th.sandInk : th.sand);
         }
-        mosqueKm.setTextColor(Ui.youth() ? Ui.TILE_INK : mosqueHot ? th.sandInk : th.fg);
-        navCell.setBackground(Ui.youth() ? Ui.box(Ui.tile(5, th.day), 0, px(20)) : Ui.box(Ui.alpha(th.sand, .16f), Ui.alpha(th.sand, .55f), px(2)));
-        navIcon.set(Ui.Icon.NAVI, Ui.youth() ? Ui.TILE_INK : th.sand);
-        placesCell.setBackground(Ui.youth() ? Ui.box(Ui.tile(4, th.day), 0, px(20)) : Ui.box(th.panel, th.line, px(2)));
-        placesIcon.set(Ui.Icon.STAR, Ui.youth() ? Ui.TILE_INK : th.sand);
+        mosqueKm.setTextColor(Ui.blocks() ? Ui.tileInk(mosqueHot ? 5 : 2, th) : mosqueHot ? th.sandInk : th.fg);
+        navCell.setBackground(Ui.blocks() ? Ui.box(Ui.tile(5, th), 0, round) : Ui.box(Ui.alpha(th.sand, .16f), Ui.alpha(th.sand, .55f), px(2)));
+        navIcon.set(Ui.Icon.NAVI, Ui.blocks() ? Ui.tileInk(5, th) : th.sand);
+        placesCell.setBackground(Ui.blocks() ? Ui.box(Ui.tile(4, th), 0, round) : Ui.box(th.panel, th.line, px(2)));
+        placesIcon.set(Ui.Icon.STAR, Ui.blocks() ? Ui.tileInk(4, th) : th.sand);
         suggestBox.setBackground(Ui.box(th.sand, 0, px(1.6f)));
         suggestText.setTextColor(th.sandInk);
         suggestIcon.set(Ui.Icon.NAVI, th.sandInk);
@@ -349,7 +350,7 @@ final class Drive extends LinearLayout {
 
     /** kmh < 0: no GPS fix; bearing < 0: unknown (only while moving does GPS give one). */
     void showSpeed(int kmh, float bearing, int limit) {
-        boolean now = Ui.youth() && limit > 0 && kmh > limit - (over ? 3 : 0);   // back only when clearly under: no flicker at the edge
+        boolean now = Ui.blocks() && limit > 0 && kmh > limit - (over ? 3 : 0);   // back only when clearly under: no flicker at the edge
         if (now != over) { over = now; paintSpeed(); }
         if (dial.kmh != kmh || dial.limit != limit) {
             dial.kmh = kmh; dial.limit = limit; dial.invalidate();
@@ -411,10 +412,10 @@ final class Drive extends LinearLayout {
             float cy = (getHeight() - r * 1.56f) / 2 + r;
             r -= w / 2;
             boolean over = limit > 0 && kmh > limit;
-            int hot = over && !Ui.youth() ? 0xffe0533d : th.sand;
+            int hot = over && !Ui.blocks() ? 0xffe0533d : th.sand;
             arc.set(cx - r, cy - r, cx + r, cy + r);
             p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(w); p.setStrokeCap(Paint.Cap.ROUND);
-            if (Ui.youth()) {   // blocks that light one after the other, from the lime to the pink
+            if (Ui.blocks()) {   // blocks that light one after the other, from the lime to the pink
                 w = r * .19f;
                 p.setStrokeWidth(w); p.setStrokeCap(Paint.Cap.BUTT);
                 r -= w * .25f; arc.set(cx - r, cy - r, cx + r, cy + r);
@@ -423,7 +424,7 @@ final class Drive extends LinearLayout {
                 for (int i = 0; i < n; i++) {
                     float at = i / (n - 1f);
                     boolean lit = kmh > 0 && i * MAX / n < kmh;
-                    p.setColor(!lit ? th.line : th.slot == Ui.OVER ? 0xffffffff : at < .5f ? Ui.mix(th.sand, 0xffffdc45, at * 2) : Ui.mix(0xffffdc45, 0xffff6f9f, at * 2 - 1));
+                    p.setColor(lit ? Ui.heat(th, at) : th.line);
                     cv.drawArc(arc, FROM + i * step + step * .16f, step * .68f, false, p);
                 }
             } else {
@@ -434,19 +435,19 @@ final class Drive extends LinearLayout {
             p.setStrokeCap(Paint.Cap.BUTT);
             p.setStrokeWidth(r * .016f);
             p.setColor(th.muted);
-            if (!Ui.youth()) for (int v = 0; v <= MAX; v += 20) {   // a fine scale inside the arc
+            if (!Ui.blocks()) for (int v = 0; v <= MAX; v += 20) {   // a fine scale inside the arc
                 cv.save(); cv.rotate(FROM + SWEEP * v / MAX, cx, cy);
                 cv.drawLine(cx + r * .86f, cy, cx + r * .81f, cy, p);
                 cv.restore();
             }
             if (limit > 0) {   // the limit's notch across the arc
                 cv.save(); cv.rotate(FROM + SWEEP * Math.min(1, limit / MAX), cx, cy);
-                p.setColor(Ui.youth() ? 0xffffffff : 0xffe0533d); p.setStrokeWidth(r * .045f);
+                p.setColor(Ui.blocks() ? 0xffffffff : 0xffe0533d); p.setStrokeWidth(r * .045f);
                 cv.drawLine(cx + r - w * .9f, cy, cx + r + w * .5f, cy, p);
                 cv.restore();
             }
             String t = kmh < 0 ? "—" : Ui.ar(kmh);
-            num.setTypeface(bold); num.setTextSize(r * (t.length() > 2 ? .66f : .82f) * (Ui.youth() ? 1.12f : 1)); num.setColor(over && !Ui.youth() ? hot : th.fg);
+            num.setTypeface(bold); num.setTextSize(r * (t.length() > 2 ? .66f : .82f) * (Ui.youth() ? 1.12f : 1)); num.setColor(over && !Ui.blocks() ? hot : th.fg);
             android.graphics.Rect b = new android.graphics.Rect();
             num.getTextBounds("٨", 0, 1, b);   // centred by the digits' own height, not the font's lines
             cv.drawText(t, cx, cy - r * .06f - (b.top + b.bottom) / 2f, num);

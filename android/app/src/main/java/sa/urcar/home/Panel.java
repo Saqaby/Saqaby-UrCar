@@ -300,8 +300,8 @@ final class Panel extends LinearLayout {
         setBackgroundColor(th.bg);
         clock.setTextColor(a.fg); secs.setTextColor(a.sand); ap.setTextColor(a.muted); temp.setTextColor(a.fg); wxIcon.set(wxIcon.kind, a.sand);
         hijri.setTextColor(a.sand); greg.setTextColor(a.muted); place.setTextColor(a.muted); pinIcon.set(Ui.Icon.PIN, a.muted);
-        bar.setBackground(Ui.youth() ? Ui.box(tp.sand, 0, round) : Ui.box(th.sand, 0, px(1.6f))); bar.setTextColor(th.sandInk);
-        if (Ui.youth()) bar.setTextColor(tp.sandInk);
+        bar.setBackground(Ui.blocks() ? Ui.box(tp.sand, 0, round) : Ui.box(th.sand, 0, px(1.6f))); bar.setTextColor(th.sandInk);
+        if (Ui.blocks()) bar.setTextColor(tp.sandInk);
         head.setBackground(Ui.card(a, px(2.6f), false));
         card.setBackground(Ui.card(tp, px(2.6f), nowState));
         nm.setTextColor(tp.fg); tm.setTextColor(tp.muted); cd.setTextColor(tp.sand); ram.setTextColor(a.muted); ramL.setTextColor(a.muted); ramN.setTextColor(a.sand); ramU.setTextColor(a.muted);
