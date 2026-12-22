@@ -126,7 +126,7 @@ public class LibraryActivity extends Activity {
         page.stage.addView(disc, dl);
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        float g = 1.4f * u, c = (getResources().getDisplayMetrics().widthPixels - d - 3 * m - 3 * g) / 4 - 1;   // four whole circles: no name cut at an edge
+        float g = 1.4f * u, c = (getResources().getDisplayMetrics().widthPixels - d - 3 * m - 4 * g) / 5 - 1;   // five whole circles: no name cut at an edge
         people = new Round.Belt(this, 1, c, g);
         people.setHorizontalFadingEdgeEnabled(false);
         col.addView(people, new LinearLayout.LayoutParams(-1, Math.round(Math.min(c, 27 * u))));
