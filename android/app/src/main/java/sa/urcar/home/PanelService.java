@@ -980,8 +980,21 @@ public class PanelService extends Service implements Panel.Actions {
     }
     /** The settings: the strip's switch or its place changed. */
     void stripReset() { if (strip != null) { strip.show(false); strip = null; } }
-    /** «أماكني»: the owner's places, to choose one and go. */
-    void places() { if (HomeActivity.live != null) HomeActivity.live.pickPlace(); }
+    /** «أماكني»: the owner's places as cards. */
+    void places() { launch(new Intent(this, PlacesActivity.class)); }
+    /** Where the car is (the last fix): {lat, lon}. */
+    double[] here() { return new double[]{day.lat, day.lon}; }
+    /** A point shown on the map, no way started: Google Maps when it is there (it names what is around), else the navigation app. */
+    void showOnMap(double la, double lo) {
+        String g = "com.google.android.apps.maps", app = Prefs.installed(this, g) ? g : Prefs.nav(this);
+        Intent i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(app.equals("com.waze") ? "https://waze.com/ul?ll=" + la + "," + lo + "&z=16"
+                : "geo:" + la + "," + lo + "?q=" + la + "," + lo));
+        if (!app.isEmpty()) {
+            i.setPackage(app);
+            if (i.resolveActivity(getPackageManager()) == null) i.setPackage(null);   // it takes no place: any map that does
+        }
+        launch(i);
+    }
     Khatma khatmaPlayer() { return khatma; }
 
     /** FM near: the screen's radio opens and the frequency is shown (probe: com.tw.radio takes no command). Else the stream. */

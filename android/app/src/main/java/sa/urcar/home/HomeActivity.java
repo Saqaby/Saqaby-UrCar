@@ -330,17 +330,5 @@ public class HomeActivity extends Activity {
                 .setNeutralButton("لاحقًا", null)
                 .setNegativeButton("ليس وجهة", (d, w) -> Smart.edit(this, index, null, true, false)).show();
     }
-    /** «أماكني»: the list, the most visited first; one tap starts the way to it. */
-    void pickPlace() {
-        java.util.List<Object[]> ps = Smart.places(this);
-        if (ps.isEmpty() || PanelService.live == null) return;
-        String[] names = new String[ps.size()];
-        for (int i = 0; i < names.length; i++) names[i] = Smart.placeLabel(ps.get(i)) + "  (" + Ui.ar(ps.get(i)[2]) + " زيارة)";
-        new android.app.AlertDialog.Builder(this).setTitle("أماكني").setItems(names, (d, i) -> {
-            Object[] p = ps.get(i);
-            PanelService.live.goTo((Double) p[3], (Double) p[4], Smart.placeLabel(p));
-        }).setNegativeButton("إغلاق", null).show();
-    }
-
     @Override public void onBackPressed() { closeFull(); /* the home screen stays */ }
 }

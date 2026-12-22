@@ -79,14 +79,14 @@ final class Smart {
         return -1;
     }
 
-    /** The owner's places: stopped at three times or more and not removed, the most visited first; each {index, name, n, lat, lon}. */
+    /** The owner's places: stopped at three times or more and not removed, the most visited first; each {index, name, n, lat, lon, last visit}. */
     static java.util.List<Object[]> places(Context c) {
         java.util.List<Object[]> out = new java.util.ArrayList<>();
         JSONArray ps = arr(c, "places");
         for (int i = 0; i < ps.length(); i++) {
             JSONObject o = ps.optJSONObject(i);
             if (o == null || o.optBoolean("hidden") || o.optInt("n") < VISITS) continue;
-            out.add(new Object[]{i, o.optString("name"), o.optInt("n"), o.optDouble("lat"), o.optDouble("lon")});
+            out.add(new Object[]{i, o.optString("name"), o.optInt("n"), o.optDouble("lat"), o.optDouble("lon"), o.optLong("last")});
         }
         java.util.Collections.sort(out, (a, b) -> (Integer) b[2] - (Integer) a[2]);
         return out;

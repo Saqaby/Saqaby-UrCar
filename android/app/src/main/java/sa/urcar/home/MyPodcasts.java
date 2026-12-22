@@ -18,13 +18,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * «أضف بودكاست»: the podcasts a screen's own driver adds, kept on that screen only (the app's private storage: a file
- * per show in its files folder and their list in its preferences); nothing is sent to the app's repository or to any
- * server of ours, so no other screen sees them. A show is its public RSS feed, given as the feed's link, an Apple
- * Podcasts link (its feed from Apple's free lookup), or a YouTube playlist link: YouTube's sound cannot be played by
- * the app, so the playlist's title is looked for among the podcasts (Apple's free search) and the driver picks the
- * show. Episodes play from the feed's own links, as the shows that come with the app; each show is fetched again once
- * a day when the podcasts page opens.
+ * The podcasts added on this screen by «أضف بودكاست» (versions 134 to 141; taken out since at the owner's wish: nothing
+ * adds one now). Those already added stay, on that screen alone (a file per show, their list in the preferences): they
+ * play, are fetched again once a day, and can be removed.
  */
 final class MyPodcasts {
     private MyPodcasts() {}
@@ -54,18 +50,6 @@ final class MyPodcasts {
         file(c, id).delete();
     }
 
-    /** Fetches the feed and keeps the show on the screen; the show, or an exception with a message for the driver. */
-    static JSONObject add(Context c, String feed) throws Exception {
-        String id = "u" + Integer.toHexString(feed.hashCode());
-        JSONObject s = fetch(feed, id);
-        write(file(c, id), s.toString());
-        JSONArray ids = new JSONArray(Prefs.of(c).getString(LIST, "[]"));
-        boolean have = false;
-        for (int i = 0; i < ids.length(); i++) if (ids.optString(i).equals(id)) have = true;
-        if (!have) { ids.put(id); Prefs.put(c, LIST, ids.toString()); }
-        return s;
-    }
-
     /** The shows fetched more than a day ago, fetched again (on a thread). True when one changed. */
     static boolean refreshOld(Context c) {
         boolean changed = false;
@@ -77,102 +61,9 @@ final class MyPodcasts {
         return changed;
     }
 
-    // ------------------------------------------------------------------ what the driver pasted
-    static boolean youtube(String link) { return link.contains("youtube.com/") || link.contains("youtu.be/"); }
-
-    /** An Apple Podcasts link's feed, or the link itself (an RSS feed). */
-    static String feedOf(String link) throws Exception {
-        Matcher m = Pattern.compile("podcasts\\.apple\\.com/.*?id(\\d+)").matcher(link);
-        if (!m.find()) return link;
-        JSONArray r = new JSONObject(get("https://itunes.apple.com/lookup?id=" + m.group(1))).optJSONArray("results");
-        String f = r != null && r.length() > 0 ? r.optJSONObject(0).optString("feedUrl") : "";
-        if (f.isEmpty()) throw new Exception("لم أجد رابط هذا البودكاست في Apple Podcasts");
-        return f;
-    }
-
-    /** A YouTube playlist's title (from YouTube's public feed of it), without «(اكتملت السلسلة)» and the like. */
-    static String playlistTitle(String link) throws Exception {
-        Matcher m = Pattern.compile("[?&]list=([A-Za-z0-9_-]+)").matcher(link);
-        if (!m.find()) throw new Exception("الرابط ليس قائمة تشغيل. انسخ رابط القائمة نفسها (فيه list=)");
-        XmlPullParser p = android.util.Xml.newPullParser();
-        p.setInput(new java.io.StringReader(get("https://www.youtube.com/feeds/videos.xml?playlist_id=" + m.group(1))));
-        for (int e = p.getEventType(); e != XmlPullParser.END_DOCUMENT; e = p.next())
-            if (e == XmlPullParser.START_TAG && "title".equals(p.getName()))
-                return p.nextText().replaceAll("[(\\[（][^)\\]）]*[)\\]）]", " ").replaceAll("\\s+", " ").trim();
-        throw new Exception("لم أقرأ اسم القائمة من يوتيوب");
-    }
-
-    /** The feeds already added on this screen. */
-    static java.util.Set<String> feeds(Context c) {
-        java.util.Set<String> f = new java.util.HashSet<>();
-        for (JSONObject s : shows(c)) f.add(s.optString("feed"));
-        return f;
-    }
-
-    /**
-     * The shows whose name or whose author's name matches, from two directories at once: Apple Podcasts (free, no
-     * key) and Podcast Index (free, the app's key from the build: none, it is left out). archive.org is not searched
-     * (the owner's choice); an item of it added before still plays and is fetched again (fetchArchive). {name, by, feed, count, source} each, a show found twice kept once.
-     * Nothing about the driver is sent: only the words searched for.
-     */
-    static List<String[]> search(String term) throws Exception {
-        final List<String[]>[] got = new List[2];
-        final Exception[] err = new Exception[2];
-        Thread[] t = new Thread[2];
-        for (int k = 0; k < 2; k++) {
-            final int kk = k;
-            t[k] = new Thread(() -> {
-                try { got[kk] = kk == 0 ? apple(term) : podcastIndex(term); }
-                catch (Exception e) { err[kk] = e; }
-            });
-            t[k].start();
-        }
-        for (Thread x : t) x.join(35000);
-        List<String[]> out = new ArrayList<>();
-        java.util.Set<String> seen = new java.util.HashSet<>();
-        for (List<String[]> l : got) {
-            if (l == null) continue;
-            for (String[] r : l) {
-                String f = r[2].toLowerCase(java.util.Locale.US).replaceFirst("^https?://", "").replaceFirst("/+$", "");
-                String n = (r[0] + "|" + r[1]).replaceAll("\\s+", "");
-                if (seen.add(f) & seen.add(n)) out.add(r);
-            }
-        }
-        if (out.isEmpty() && got[0] == null && got[1] == null && err[0] != null) throw err[0];   // all failed: offline
-        return out;
-    }
-    private static List<String[]> apple(String term) throws Exception {
-        List<String[]> out = new ArrayList<>();
-        JSONArray r = new JSONObject(get("https://itunes.apple.com/search?media=podcast&country=SA&limit=30&term=" + enc(term))).optJSONArray("results");
-        for (int i = 0; r != null && i < r.length(); i++) {
-            JSONObject o = r.optJSONObject(i);
-            if (o.optString("feedUrl").isEmpty()) continue;
-            out.add(new String[]{o.optString("collectionName"), o.optString("artistName"), o.optString("feedUrl"), String.valueOf(o.optInt("trackCount")), "Apple Podcasts"});
-        }
-        return out;
-    }
-    /** Podcast Index's search (its API: the key, the time and SHA-1 of key + secret + time in the headers). */
-    private static List<String[]> podcastIndex(String term) throws Exception {
-        List<String[]> out = new ArrayList<>();
-        String key = BuildConfig.PI_KEY, secret = BuildConfig.PI_SECRET;
-        if (key.isEmpty() || secret.isEmpty()) return out;
-        String now = String.valueOf(System.currentTimeMillis() / 1000);
-        byte[] d = java.security.MessageDigest.getInstance("SHA-1").digest((key + secret + now).getBytes("UTF-8"));
-        StringBuilder hex = new StringBuilder();
-        for (byte b : d) hex.append(String.format("%02x", b));
-        java.util.Map<String, String> hd = new java.util.HashMap<>();
-        hd.put("X-Auth-Date", now); hd.put("X-Auth-Key", key); hd.put("Authorization", hex.toString());
-        JSONArray r = new JSONObject(get("https://api.podcastindex.org/api/1.0/search/byterm?max=30&q=" + enc(term), hd)).optJSONArray("feeds");
-        for (int i = 0; r != null && i < r.length(); i++) {
-            JSONObject o = r.optJSONObject(i);
-            if (o.optString("url").isEmpty()) continue;
-            out.add(new String[]{o.optString("title"), o.optString("author"), o.optString("url"), String.valueOf(o.optInt("episodeCount")), "Podcast Index"});
-        }
-        return out;
-    }
+    // ------------------------------------------------------------------ the feed
     private static String enc(String s) throws Exception { return java.net.URLEncoder.encode(s, "UTF-8"); }
 
-    // ------------------------------------------------------------------ the feed
     private static JSONObject fetch(String feed, String id) throws Exception {
         if (feed.startsWith("archive:")) return fetchArchive(feed, id);
         XmlPullParser p = android.util.Xml.newPullParser();

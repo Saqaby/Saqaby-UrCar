@@ -79,7 +79,6 @@ public class PodcastActivity extends Activity {
         TextView title = Ui.text(this, 32, Ui.medium(this), th.fg);
         title.setText("بودكاست");
         top.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-        top.addView(chip("＋ أضف بودكاست", false, () -> startActivity(new android.content.Intent(this, PodcastSearchActivity.class))));   // kept on this screen only (MyPodcasts)
         top.addView(chip("المكتبة الصوتية", false, this::finish));   // its player: the bar, ±15 s, pause and stop
         root.addView(top);
         sv = new ScrollView(this);
@@ -94,33 +93,18 @@ public class PodcastActivity extends Activity {
     }
     @Override protected void onResume() {
         super.onResume();
-        shows = load(this);   // one added or taken off meanwhile
-        String o = openShow;
-        if (o != null) {
-            openShow = null;
-            for (int i = 0; i < shows.length(); i++) if (shows.optJSONObject(i).optString("id").equals(o)) { show = i; part = 0; }
-        }
+        shows = load(this);
         build();
         h.post(tick);
         new Thread(() -> { if (MyPodcasts.refreshOld(this)) h.post(() -> { shows = load(this); if (!isFinishing()) build(); }); }).start();   // once a day
     }
 
-    // ------------------------------------------------------------------ «أضف بودكاست»: its own page (PodcastSearchActivity)
-    /** The show just added on the search page: the page opens on it. */
-    static volatile String openShow;
     private void removeShow(JSONObject s) {
         new android.app.AlertDialog.Builder(this).setTitle("حذف «" + s.optString("name") + "»")
-                .setMessage("تُحذف من هذه الشاشة. يمكنك إضافتها مرة أخرى من «أضف بودكاست».")
+                .setMessage("تُحذف من هذه الشاشة، ولا يمكن إضافتها مرة أخرى.")
                 .setPositiveButton("احذف", (d, w) -> { MyPodcasts.remove(this, s.optString("id")); shows = load(this); show = 0; part = 0; build(); })
                 .setNegativeButton("لا", null).show();
     }
-    static String msg(Exception e) {
-        String m = e.getMessage();
-        if (e instanceof java.net.UnknownHostException || e instanceof java.net.SocketTimeoutException) return "لا اتصال بالإنترنت. أعد المحاولة";
-        if (m != null && m.matches(".*[\\u0600-\\u06FF].*")) return m;   // ours, in Arabic
-        return "لم يُضف: الرابط ليس بودكاست، أو لم يفتح";
-    }
-    private void toast(String s) { android.widget.Toast.makeText(this, s, android.widget.Toast.LENGTH_LONG).show(); }
 
     private Listen listen() { return PanelService.live != null ? PanelService.live.libraryPlayer() : null; }
 

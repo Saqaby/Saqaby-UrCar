@@ -156,7 +156,7 @@ final class Ui {
     /** The icons of the panel, drawn on a 24-unit grid like the preview's SVGs. */
     static final class Icon extends View {
         static final int PLAY = 1, PAUSE = 2, PREV = 3, NEXT = 4, YOUTUBE = 5, BT = 6, GEAR = 7, APPS = 8, RADIO = 9,
-                PIN = 10, SUN = 11, MOON = 12, CLOUD = 13, PHONES = 14, HOUSE = 15, BRIEFCASE = 16, MOSQUE = 17, FUEL = 18, DOWNLOAD = 19, TRASH = 20, DONE = 21, RAIN = 22, STORM = 23, FOG = 24, NAVI = 25, STAR = 26, CAR = 27, CLOCK = 28, STOP = 29, BACK15 = 30, FWD15 = 31;
+                PIN = 10, SUN = 11, MOON = 12, CLOUD = 13, PHONES = 14, HOUSE = 15, BRIEFCASE = 16, MOSQUE = 17, FUEL = 18, DOWNLOAD = 19, TRASH = 20, DONE = 21, RAIN = 22, STORM = 23, FOG = 24, NAVI = 25, STAR = 26, CAR = 27, CLOCK = 28, STOP = 29, BACK15 = 30, FWD15 = 31, EDIT = 32;
         int kind;
         final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         Icon(Context c, int kind, int color) {
@@ -221,6 +221,8 @@ final class Ui {
                 case TRASH: stroke(); c.drawLine(4, 6.5f, 20, 6.5f, p); c.drawRect(9.5f, 3.5f, 14.5f, 6.5f, p);
                     path.moveTo(6, 6.5f); path.lineTo(7.2f, 20.5f); path.lineTo(16.8f, 20.5f); path.lineTo(18, 6.5f); c.drawPath(path, p);
                     c.drawLine(10.2f, 10, 10.2f, 17, p); c.drawLine(13.8f, 10, 13.8f, 17, p); break;
+                case EDIT: stroke(); path.moveTo(4, 20); path.lineTo(5.2f, 15.2f); path.lineTo(16, 4.4f); path.lineTo(19.6f, 8); path.lineTo(8.8f, 18.8f); path.close();   // a pencil
+                    c.drawPath(path, p); c.drawLine(13.4f, 7, 17, 10.6f, p); break;
                 case DONE: stroke(); path.moveTo(4.5f, 12.5f); path.lineTo(9.5f, 17.5f); path.lineTo(19.5f, 6.5f); c.drawPath(path, p); break;
                 case RAIN: stroke(); c.drawRoundRect(new RectF(3, 5, 21, 14.5f), 4.75f, 4.75f, p);
                     c.drawLine(8, 17, 7, 21, p); c.drawLine(12.5f, 17, 11.5f, 21, p); c.drawLine(17, 17, 16, 21, p); break;
