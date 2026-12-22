@@ -125,12 +125,13 @@ final class Cockpit extends FrameLayout {
         size(p.nm, px(7.6f)); size(p.tm, px(4.4f)); size(p.cd, px(4.2f)); size(p.bar, px(3.8f));
         a.addView(take(p.nm), wrap(0)); a.addView(space()); a.addView(take(p.tm), wrap(0));
         b.addView(take(p.cd), wrap(0));
-        b.addView(take(p.bar), new LinearLayout.LayoutParams(-1, px(6)));   // the adhan is near: the same line, lit
         for (int i = 0; i < 5; i++) {
             size(p.dayNames[i], px(2.7f)); size(p.dayTimes[i], px(3.4f));
             days.addView(take(p.dayCells[i]), new LinearLayout.LayoutParams(0, -2, 1));
         }
-        r.put(a, 6.8f, 11.4f); r.put(b, 16.8f, 6.4f); r.put(take(p.way), 24, 1.3f); r.put(days, 26.2f, 11.2f);
+        r.put(a, 6.8f, 11.4f); r.put(b, 16.8f, 6.4f);
+        r.put(take(p.bar), 19, 5.8f);   // the adhan or the iqama is near: a lit line clear of the name over it; the wait's own line gives it its room
+        r.put(take(p.way), 24, 1.3f); r.put(days, 26.2f, 11.2f);
         p.prayerPage = r;
         LinearLayout music = take(p.musicPage);
         pages.addView(r, new LayoutParams(-1, -1));
@@ -168,9 +169,11 @@ final class Cockpit extends FrameLayout {
         // what matters now comes first: the alert, the guessed way; under them the next step, or the word of the hour
         d.alert.setSingleLine(false); d.alert.setMaxLines(2); size(d.alert, px(3));
         d.alert.setLineSpacing(0, .84f);
+        d.alertBox.setPadding(px(2.4f), px(1.4f), px(2.4f), px(1.4f));
+        d.alertBox.setMinimumHeight(px(7.4f));
         size(d.suggestText, px(3.6f));
-        box.addView(take(d.alertBox), new LinearLayout.LayoutParams(-1, px(10.6f)) {{ bottomMargin = px(1); }});
-        box.addView(take(d.suggestBox), new LinearLayout.LayoutParams(-1, px(8)) {{ bottomMargin = px(1); }});
+        box.addView(take(d.alertBox), new LinearLayout.LayoutParams(-1, -2) {{ bottomMargin = px(1.8f); }});
+        box.addView(take(d.suggestBox), new LinearLayout.LayoutParams(-1, px(8)) {{ bottomMargin = px(1.8f); }});
         box.addView(take(d.navBox), new LinearLayout.LayoutParams(-1, 0, 1));
         LinearLayout q = d.wordBox = new LinearLayout(c);
         q.setOrientation(LinearLayout.VERTICAL);
@@ -188,11 +191,13 @@ final class Cockpit extends FrameLayout {
         size(d.remind, px(2.6f));
         foot.addView(take(d.remind), wrap(px(1)));
         g.put(foot, 31, 7.4f);
-        d.navShown = on -> {   // on the way the next step has the wing to itself, down to its foot
-            foot.setVisibility(on ? GONE : VISIBLE);
+        d.wingLook = () -> {   // the next step, or a line over the words: the wing down to its foot is theirs, without the title and the source
+            boolean line = d.alertBox.getVisibility() == VISIBLE || d.suggestBox.getVisibility() == VISIBLE, all = line || d.navBox.getVisibility() == VISIBLE;
+            foot.setVisibility(all ? GONE : VISIBLE);
+            d.qTitle.setVisibility(line ? GONE : VISIBLE);
             LayoutParams l = (LayoutParams) box.getLayoutParams();
-            l.height = px(on ? 35.4f : 29.6f);
-            box.setLayoutParams(l);
+            int tall = px(all ? 35.4f : 29.6f);
+            if (l.height != tall) { l.height = tall; box.setLayoutParams(l); }
         };
         g.setOnClickListener(v -> openQuote.run());
     }

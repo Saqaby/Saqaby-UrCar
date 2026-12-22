@@ -31,6 +31,7 @@ final class Quotes {
         }
     }
 
+    static boolean salaf(String[] q) { return q[0].equals("من أقوال السلف"); }
     /** {title, text, source} for that moment. */
     String[] at(long now) { return at(now, 10_000); }
 

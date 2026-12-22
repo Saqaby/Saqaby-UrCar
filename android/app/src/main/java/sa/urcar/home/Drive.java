@@ -19,7 +19,7 @@ final class Drive extends LinearLayout {
     final LinearLayout top, alertBox, quoteBox, speedCard;
     /** Called when the look changes; the word's box and the star's place on the dock (Cockpit). */
     Runnable look;
-    java.util.function.Consumer<Boolean> navShown;
+    Runnable wingLook;   // «العصري»: what stands in the wing changed
     LinearLayout wordBox;
     View placesHold;
     final Dial dial;
@@ -277,7 +277,7 @@ final class Drive extends LinearLayout {
             navOn = on;
             navBox.setVisibility(on ? VISIBLE : GONE);
             if (wordBox != null) wordBox.setVisibility(on ? GONE : VISIBLE);
-            if (navShown != null) navShown.accept(on);
+            if (wingLook != null) wingLook.run();
             fit();
             ((LayoutParams) cp.getLayoutParams()).weight = on ? 0.6f : 1f;
             cp.requestLayout();
@@ -320,6 +320,7 @@ final class Drive extends LinearLayout {
         if (text != null) set(suggestText, text);
         if (was != (text != null)) fit();
         if (Ui.youth()) suggestBox.setVisibility(suggestOn && alertBox.getVisibility() != VISIBLE ? VISIBLE : GONE);   // one line at a time over the next step: the alert first
+        if (wingLook != null) wingLook.run();
     }
     void showPlaces(boolean any) {
         placesCell.setVisibility(any ? VISIBLE : GONE);
@@ -371,6 +372,7 @@ final class Drive extends LinearLayout {
         if (text != null) set(alert, text);
         if (was != (text != null)) fit();
         if (Ui.youth()) suggestBox.setVisibility(suggestOn && alertBox.getVisibility() != VISIBLE ? VISIBLE : GONE);   // one line at a time over the next step: the alert first
+        if (wingLook != null) wingLook.run();
     }
     /** Moving: one short text in a bigger letter, two lines at most; stopped: up to three lines. */
     void showQuote(String[] q, boolean movingNow) {

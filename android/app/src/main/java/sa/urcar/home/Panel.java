@@ -380,13 +380,17 @@ final class Panel extends LinearLayout {
     }
     void showBar(String text) {
         bar.setVisibility(text == null ? GONE : VISIBLE);
-        if (text != null) set(bar, text);
+        if (text != null) {
+            String own = nm.getText() + ": ";   // «العصري»: the name stands right over the line, no need to say it twice
+            set(bar, Ui.youth() && text.startsWith(own) ? text.substring(own.length()) : text);
+        }
+        if (text != null && Ui.youth()) way.setVisibility(GONE);
         // the bar says the count already: the gold line under the prayer's name gives its room to the day's adhans
         cd.setVisibility(text == null ? VISIBLE : GONE);
     }
     /** From the adhan before (0) to the next (1); negative: none (the adhan is now). */
     void showWay(float f) {
-        way.setVisibility(f < 0 ? GONE : VISIBLE);
+        way.setVisibility(f < 0 || Ui.youth() && bar.getVisibility() == VISIBLE ? GONE : VISIBLE);
         if (Math.abs(way.f - f) > .002f) { way.f = f; way.invalidate(); }
     }
     private static final class Way extends View {

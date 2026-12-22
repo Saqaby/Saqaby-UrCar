@@ -187,7 +187,8 @@ final class Full extends FrameLayout {
             if (s != null && qText != null) {
                 String[] q = s.quoteNow(quoteOffset);
                 set(qTitle, q[0]); set(qText, q[1]); set(qSrc, q[2]);
-                qText.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, q[1].length() > 220 ? 34 : q[1].length() > 120 ? 40 : 48);
+                qText.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, Quotes.salaf(q) ? (q[1].length() > 150 ? 48 : 58) : q[1].length() > 220 ? 34 : q[1].length() > 120 ? 40 : 48);
+                qText.setTypeface(Quotes.salaf(q) ? Ui.ruqaa(getContext()) : Ui.calm(getContext()));
             }
             h.postDelayed(this, 250);
         }

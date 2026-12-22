@@ -148,7 +148,11 @@ final class Wide extends FrameLayout {
             String[] q = s.quoteNow(ahead);
             set(qTitle, q[0]); set(qText, q[1]); set(qSrc, q[2]);
             int n = q[1].length();
-            qText.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, u * (n > 260 ? 4.3f : n > 180 ? 5.1f : n > 110 ? 6.2f : 7.8f));
+            boolean said = Quotes.salaf(q);   // a saying of the salaf in ruq'a (the owner); the verse and the hadith in their own hand
+            qText.setTypeface(said ? Ui.ruqaa(getContext()) : Ui.calm(getContext()));
+            qText.setIncludeFontPadding(said);
+            qText.setLineSpacing(0, said ? 1.05f : 1.35f);
+            qText.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, u * (said ? (n > 150 ? 6.4f : n > 90 ? 7.8f : 9.2f) : n > 260 ? 4.3f : n > 180 ? 5.1f : n > 110 ? 6.2f : 7.8f));
             return;
         }
         float[] d = s.driveNow();
