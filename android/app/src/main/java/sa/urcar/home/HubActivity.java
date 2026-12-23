@@ -34,7 +34,8 @@ public class HubActivity extends PageActivity {
                         new One(Ui.Icon.WHY, "لماذا حدث؟", "القرارات وأسبابها", WhyActivity.class, false),
                         new One(Ui.Icon.SCREEN, "ضبط الشاشة", "الشكل والأذونات", SetupActivity.class, false),
                         new One(Ui.Icon.SHOW, "جرّب المزايا", "عرض تجريبي", DemoActivity.class, false)}};
-        // the groups side by side, five tiles across: the whole of it in one look
+        // the groups side by side, five tiles across: the whole of it in one look; four when the text is larger, so that no name is cut
+        int across = getResources().getDisplayMetrics().widthPixels / u >= 165 ? 5 : 4;
         LinearLayout list = column(), line = null;
         int n = 0, room = 0;
         for (Object[] g : groups) {
@@ -44,7 +45,7 @@ public class HubActivity extends PageActivity {
             if (line == null || in.size() > room) {
                 fill(line, room);
                 list.addView(line = new LinearLayout(this), new LinearLayout.LayoutParams(-1, -2) {{ bottomMargin = px(1.4f); }});
-                room = 5;
+                room = across;
             }
             room -= in.size();
             LinearLayout box = new LinearLayout(this), row = new LinearLayout(this);

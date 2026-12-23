@@ -79,7 +79,7 @@ final class Demo {
             case "back": s.speed = -1; note = "عادت الإشارة فعادت السرعة والاتجاه."; break;
             case "offline": s.wxAt = s.now - 4 * 3600_000L; note = "بلا إنترنت: يبهت الطقس القديم، ويعمل ما عداه: السرعة وحدها والمواقيت والقبلة والمساجد."; break;
             case "day": note = "المظهر النهاري من الشروق إلى المغرب."; break;
-            case "night": near(PrayerMath.ISHA, 75); note = "المظهر الليلي، وتخف دائرة السرعة بعد العشاء."; break;
+            case "night": near(PrayerMath.ISHA, 75); tripAt = s.now - 16 * 60_000L; note = "المظهر الليلي، وتخف دائرة السرعة بعد العشاء."; break;
             case "clear": note = "صحو."; break;
             case "cloud": s.wx = new double[]{24, 3, 9000}; note = "غائم."; break;
             case "rain": s.wx = new double[]{19, 63, 4000}; target = 60; note = "المطر في أيقونة الطقس. ولا يُقال «غبار» والسبب مطر."; break;

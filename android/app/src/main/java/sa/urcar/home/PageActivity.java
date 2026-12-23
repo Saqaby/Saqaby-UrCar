@@ -38,8 +38,10 @@ abstract class PageActivity extends Activity {
         th = new Ui.Theme(PanelService.live != null && PanelService.live.dayNow());
         u = unit(this);
     }
+    /** The text's sizes on the pages. */
+    static final float[] SIZES = {1, 1.1f, 1.2f};
     /** The pages' measure, a little larger when the owner asked for it. */
-    static float unit(android.content.Context c) { return Round.u(c) * Math.max(1, Math.min(1.1f, Prefs.of(c).getFloat("page_scale", 1))); }
+    static float unit(android.content.Context c) { return Round.u(c) * Math.max(1, Math.min(1.2f, Prefs.of(c).getFloat("page_scale", 1))); }
     @Override protected void onResume() { super.onResume(); build(); h.post(guard); }
     @Override protected void onPause() { h.removeCallbacksAndMessages(null); super.onPause(); }
 

@@ -14,18 +14,21 @@ import java.util.function.Consumer;
 
 /**
  * What the settings hold, apart from how they are shown (SettingsActivity shows them, each design its own way): sections,
- * and in each a few things with their value now. A thing is switched on and off, or opens its own sheet, or another page.
+ * and in each a few things with their value now. A few short choices stand in the row itself, a measure between its less
+ * and more, a switch where it is; a long list opens its own sheet, and what takes steps another page.
  */
 final class Options {
     /** Where a thing's choices are laid. */
     interface Sheet {
-        void pick(String name, String line, boolean on, View art, Runnable r);
+        void pick(String name, String line, boolean on, Runnable r);
         void press(String name, boolean strong, Runnable r);
         void step(String name, String value, Runnable less, Runnable more);
         void say(String words);
         void put(View v, int w, int h);
-        View discs(int... colors);
-        View sketch(boolean youth);
+        /** What the choice comes to, in an example, beside it. */
+        void show(String words);
+        /** A long list with a search over it. */
+        void list(String hint, String[] names, int now, java.util.function.IntConsumer r);
         EditText field(String hint);
         View raw(String text);
     }
@@ -33,7 +36,9 @@ final class Options {
         final String key, name; final int icon;
         String value = "", group = "";
         Boolean on; Runnable flip;                  // a switch
-        Consumer<Sheet> sheet;                      // its choices
+        Object[][] picks; String now; Consumer<String> set;   // {id, name, icon}: chosen in the row
+        Runnable less, more; boolean steps;         // a measure
+        Consumer<Sheet> sheet;                      // its choices, or a word about it
         Runnable go;                                // another page
         Consumer<Consumer<String>> later;           // its value takes a look at the book of trips
         boolean alert;                              // it lacks something
@@ -41,15 +46,26 @@ final class Options {
         One is(String v) { value = v; return this; }
         One sheet(Consumer<Sheet> s) { sheet = s; return this; }
         One go(Runnable r) { go = r; return this; }
-        One flip(boolean now, Runnable r) { on = now; value = now ? "يعمل" : "متوقف"; flip = r; return this; }
+        One flip(boolean now, Runnable r) { on = now; flip = r; return this; }   // the switch says it
+        One picks(Object[][] of, String now, Consumer<String> set) { picks = of; this.now = now; this.set = set; return this; }
+        One steps(String v, Runnable less, Runnable more) { steps = true; now = v; this.less = less; this.more = more; return this; }
         One alert(boolean a) { alert = a; return this; }
     }
     /** {id, name, short name}. */
-    static final String[][] TABS = {{"screen", "الشاشة", "الشاشة"}, {"road", "الطريق والملاحة", "الطريق"}, {"places", "الأماكن والرحلات", "الأماكن"}, {"prayer", "الصلاة والأذان", "الصلاة"},
+    static final String[][] TABS = {{"screen", "مظهر الشاشة", "الشاشة"}, {"road", "الطريق والملاحة", "الطريق"}, {"places", "الأماكن والرحلات", "الأماكن"}, {"prayer", "الصلاة والأذان", "الصلاة"},
             {"quran", "القرآن والأذكار", "القرآن"}, {"device", "الجهاز", "الجهاز"}, {"about", "التحديث والدعم", "الدعم"}};
-    static final int[] SIGNS = {Ui.Icon.SCREEN, Ui.Icon.ROAD, Ui.Icon.STAR, Ui.Icon.MOSQUE, Ui.Icon.BOOK, Ui.Icon.GEAR, Ui.Icon.INFO};
+    static final int[] SIGNS = {Ui.Icon.SCREEN, Ui.Icon.ROAD, Ui.Icon.PIN, Ui.Icon.MOSQUE, Ui.Icon.BOOK, Ui.Icon.GEAR, Ui.Icon.INFO};
     private static final String[][] DUAS = {{"riding", "ذكر الركوب"}, {"travel", "دعاء السفر"}, {"home", "دعاء دخول المنزل"}, {"leave", "دعاء الخروج من المنزل"}};
     static final String[][] COLORS = {{"gold", "الذهبي"}, {"silver", "الفضي"}, {"copper", "النحاسي"}, {"burgundy", "العنابي"}, {"green", "الأخضر"}, {"vivid", "الزاهي"}};
+
+    /** A look's own colour, as by night. */
+    static int color(String palette) {
+        String now = Ui.palette;
+        Ui.palette = palette;
+        int c = new Ui.Theme(false).sand;
+        Ui.palette = now;
+        return c;
+    }
 
     private final SettingsActivity a;
     private final List<One> all = new ArrayList<>();
@@ -83,8 +99,8 @@ final class Options {
     private Runnable to(Class<?> page) { return () -> a.startActivity(new Intent(a, page)); }
     private void toast(String s) { Toast.makeText(a, s, Toast.LENGTH_LONG).show(); }
     private void sure(String what, String yes, Runnable r) { new android.app.AlertDialog.Builder(a).setMessage(what).setPositiveButton(yes, (d, w) -> r.run()).setNegativeButton("لا", null).show(); }
-    /** The choices {id, name} of one setting kept as a word. */
-    private void picks(Sheet s, String[][] of, String now, Consumer<String> set) { for (String[] o : of) s.pick(o[1], o.length > 2 ? o[2] : "", o[0].equals(now), null, () -> set.accept(o[0])); }
+    /** Android's own pages take reading: only once the car stands. */
+    private Runnable standing(Runnable r) { return () -> { if (PanelService.live != null && PanelService.live.m.driving(System.currentTimeMillis())) toast("يُفتح حين تقف"); else r.run(); }; }
     private static String named(String[][] of, String id) { for (String[] o : of) if (o[0].equals(id)) return o[1]; return ""; }
     private void overlays() {
         try { a.startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + a.getPackageName()))); }
@@ -95,47 +111,33 @@ final class Options {
     private void screen() {
         boolean guest = Guest.on(a);
         if (guest) one("guest", Ui.Icon.LOCK, "وضع الضيف").is("يعمل، اضغط لإنهائه").go(to(GuestActivity.class));
-        group("المظهر");
-        one("style", Ui.Icon.GRID, "التصميم").is(Ui.youth() ? "العصري" : "الكلاسيكي").sheet(s -> {
-            for (String[] o : new String[][]{{"classic", "الكلاسيكي", "بطاقات في عمودين"}, {"youth", "العصري", "السرعة دائرة في الوسط"}})
-                s.pick(o[1], o[2], Ui.style.equals(o[0]), s.sketch(o[0].equals("youth")), () -> look(o[0], Ui.palette));
-        });
-        one("palette", Ui.Icon.COLORS, "الألوان").is(named(COLORS, Ui.palette)).sheet(s -> {
-            String now = Ui.palette;
-            for (String[] o : COLORS) {
-                Ui.palette = o[0];   // asked for its colours, and put back
-                Ui.Theme t = new Ui.Theme(a.th.day);
-                View art = o[0].equals("vivid") ? s.discs(Ui.tile(0, t), Ui.tile(2, t), Ui.tile(5, t)) : s.discs(t.bg, Ui.mix(t.panel, t.sand, .3f), t.sand);
-                Ui.palette = now;
-                s.pick(o[1], o[0].equals("vivid") ? "لكل بطاقة لونها" : "", now.equals(o[0]), art, () -> look(Ui.style, o[0]));
-            }
-        });
-        String[][] themes = {{"auto", "تلقائي", "نهاري من الشروق إلى المغرب"}, {"light", "نهاري"}, {"dark", "ليلي"}};
-        one("theme", Ui.Icon.SUN, "النهار والليل").is(named(themes, Prefs.theme(a))).sheet(s -> picks(s, themes, Prefs.theme(a), v -> put("theme", v)));
-        if (Ui.youth()) smart(one("dimwheel", Ui.Icon.CLOCK, "تخفيف الدائرة ليلًا"), "dimwheel", true, null)
-                .sheet(s -> s.say("تغمق دائرة السرعة قليلًا بالتدريج خلال ساعة من أذان العشاء، وتبقى كذلك حتى الشروق، فلا تبهر العين."));
-        String[][] sides = {{"left", "يسار"}, {"right", "يمين"}};
-        one("side", Ui.Icon.CAR, "جهة السائق").is(named(sides, Prefs.side(a))).sheet(s -> { picks(s, sides, Prefs.side(a), v -> put("side", v)); s.say("الأزرار الأكثر استعمالًا تصير أقرب إلى يدك."); });
-        if (!guest) {
-            one("edges", Ui.Icon.SCREEN, "حدود الشاشة").is("إن غطّى الإطار شيئًا").go(() -> a.startActivity(new Intent(a, SetupActivity.class).putExtra("only", 3)));
-            one("size", Ui.Icon.LETTERS, "حجم الصفحات").is("النص والأزرار").go(() -> a.startActivity(new Intent(a, SetupActivity.class).putExtra("only", 4)));
-        }
+        one("style", Ui.Icon.GRID, "التصميم").picks(new Object[][]{{"classic", "الكلاسيكي"}, {"youth", "العصري"}}, Ui.style, v -> look(a, v, Ui.palette));
+        one("theme", Ui.Icon.SUN, "الوضع").picks(new Object[][]{{"light", "نهاري", Ui.Icon.SUN}, {"dark", "ليلي", Ui.Icon.CRESCENT}, {"auto", "تلقائي", Ui.Icon.AUTO}}, Prefs.theme(a), v -> put("theme", v));
+        one("side", Ui.Icon.CAR, "جهة السائق").picks(new Object[][]{{"right", "يمين"}, {"left", "يسار"}}, Prefs.side(a), v -> put("side", v));
+        int size = 0;
+        for (int i = 0; i < PageActivity.SIZES.length; i++) if (Math.abs(p().getFloat("page_scale", 1) - PageActivity.SIZES[i]) < .01) size = i;
+        final int at = size;
+        one("size", Ui.Icon.LETTERS, "حجم النص").is("في الصفحات").steps(new String[]{"متوسط", "كبير", "أكبر"}[at], at == 0 ? null : () -> size(at - 1), at == PageActivity.SIZES.length - 1 ? null : () -> size(at + 1));
         group("الشاشة الرئيسية");
         bool(one("greet", Ui.Icon.PLAY, "الترحيب عند التشغيل"), "greet", true).sheet(s -> {
             s.press("اعرضه الآن", true, () -> { PanelService.greetDue = true; a.finish(); });
             s.say("التحية والتاريخ ودعاء الركوب، ست ثوانٍ، حين تعمل الشاشة أو تستيقظ بعد ١٠ دقائق. لمسها يتخطاها.");
         });
+        if (Ui.youth()) smart(one("dimwheel", Ui.Icon.CRESCENT, "تخفيف الدائرة ليلًا"), "dimwheel", true, null)
+                .sheet(s -> s.say("تغمق دائرة السرعة قليلًا بالتدريج خلال ساعة من أذان العشاء، وتبقى كذلك حتى الشروق، فلا تبهر العين."));
         if (guest) return;
         String mode = Shortcut.mode(a);
         String[][] modes = new String[Shortcut.PINS.length + 2][];
         modes[0] = new String[]{"auto", "يتغير بحسب اللحظة", "حفظ الموقف، الوقود، الصيانة…"};
         System.arraycopy(Shortcut.PINS, 0, modes, 1, Shortcut.PINS.length);
         modes[modes.length - 1] = new String[]{"off", "لا يظهر"};
-        one("short", Ui.Icon.BOLT, "الاختصار المتغير").is(named(modes, mode)).sheet(s -> { s.say("سطر واحد تحت السرعة وأنت واقف. توقع الوجهة والتذكيرات تظهر فيه في كل حال."); picks(s, modes, mode, v -> put("short", v)); });
+        one("short", Ui.Icon.BOLT, "الاختصار المتغير").is(named(modes, mode)).sheet(s -> { s.say("سطر واحد تحت السرعة وأنت واقف. توقع الوجهة والتذكيرات تظهر فيه في كل حال."); for (String[] o : modes) s.pick(o[1], o.length > 2 ? o[2] : "", o[0].equals(mode), () -> put("short", o[0])); });
         smart(one("gestures", Ui.Icon.PAUSE, "إيماءات الصوت"), "gestures", true, null)
                 .sheet(s -> s.say("بإصبعين معًا في أي مكان من الشاشة الرئيسية:\nلمسة توقف الصوت أو تعيده.\nسحبة إلى اليسار للمقطع التالي، وإلى اليمين للسابق."));
+        one("edges", Ui.Icon.SCREEN, "حدود الشاشة").is("إن غطّى الإطار شيئًا").go(() -> a.startActivity(new Intent(a, SetupActivity.class).putExtra("only", 3)));
     }
-    private void look(String style, String palette) { p().edit().putString("style", style).putString("palette", palette).apply(); Ui.palette(a); if (PanelService.live != null) PanelService.live.applyPrefs(); a.recreate(); }
+    private void size(int i) { p().edit().putFloat("page_scale", PageActivity.SIZES[i]).apply(); a.changed(); }
+    static void look(SettingsActivity a, String style, String palette) { Prefs.of(a).edit().putString("style", style).putString("palette", palette).apply(); Ui.palette(a); a.changed(); }
 
     private void road() {
         group("الملاحة");
@@ -145,22 +147,26 @@ final class Options {
         if (!hud.isEmpty()) apps.add(new String[]{hud, "هدهد"});   // found by its name on the screen
         String[][] navs = apps.toArray(new String[0][]);
         String now = named(navs, nav);
-        one("nav", Ui.Icon.NAVI, "تطبيق الملاحة").is(now.isEmpty() ? navs.length == 0 ? "لا تطبيق مثبت" : "لم يُختر" : now).alert(now.isEmpty()).sheet(s -> {
-            for (String[] o : navs) s.pick(o[1], "", o[0].equals(nav), null, () -> put("nav", o[0]));
+        One n = one("nav", Ui.Icon.NAVI, "تطبيق الملاحة").is(now.isEmpty() ? navs.length == 0 ? "لا تطبيق مثبت" : "لم يُختر" : now).alert(now.isEmpty());
+        n.sheet(s -> {
+            for (String[] o : navs) s.pick(o[1], "", o[0].equals(nav), () -> put("nav", o[0]));
             if (navs.length == 0) s.say("ثبّت خرائط Google أو Waze أو هدهد على الشاشة، ثم ارجع هنا.");
         });
+        boolean hears = NotiListener.allowed(a);
+        String seen;
+        synchronized (NotiListener.navSeen) { seen = String.join("\n", NotiListener.navSeen); }
+        One al = one("alerts", Ui.Icon.INFO, "إشعارات الملاحة").is(!hears ? "ينقصها إذن، اضغط لفتحه" : seen.isEmpty() ? "الإذن ممنوح، لم يصل شيء بعد" : "الإذن ممنوح، وتصل").alert(!hears);
+        if (!hears) al.go(standing(() -> { try { a.startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")); } catch (Exception e) { toast("فعّل وصول «سيارتك» إلى الإشعارات من إعدادات أندرويد"); } }));
+        else al.sheet(s -> s.say("المنعطف والكاميرا والمطب وغيرها تظهر إن كتبها تطبيق الملاحة في إشعاراته.\n" + (seen.isEmpty() ? "لم يصل شيء بعد: شغّل الملاحة إلى وجهة ثم ارجع هنا." : "آخر ما وصل:\n" + seen)));
         smart(one("predict", Ui.Icon.WHY, "توقّع الوجهة"), "predict", true, null).sheet(s -> s.say("عند بدء الرحلة يظهر تحت السرعة: «إلى العمل؟»، وضغطة واحدة تبدأ المسار. يختفي بعد ٤٥ ثانية.\nيتعلم من رحلتين متشابهتين أو أكثر. وقبل ذلك: صباح أيام العمل إلى العمل، وبعد الظهر إلى البيت."));
         boolean may = Settings.canDrawOverlays(a), strip = Smart.on(a, "strip", false);
-        One st = smart(one("strip", Ui.Icon.SCREEN, "الشريط فوق الملاحة"), "strip", false, () -> { if (PanelService.live != null) PanelService.live.stripReset(); if (Smart.on(a, "strip", false) && !Settings.canDrawOverlays(a)) overlays(); });
+        One st = smart(one("strip", Ui.Icon.SCREEN, "الشريط فوق الملاحة"), "strip", false, () -> { if (PanelService.live != null) PanelService.live.stripReset(); if (Smart.on(a, "strip", false) && !Settings.canDrawOverlays(a)) standing(this::overlays).run(); });
         if (strip && !may) st.is("ينقصه إذن").alert(true);
         st.sheet(s -> {
-            if (strip && !may) s.press("امنح إذن العرض فوق التطبيقات", true, this::overlays);
+            if (strip && !may) s.press("امنح إذن العرض فوق التطبيقات", true, standing(this::overlays));
             s.press("أعده إلى مكانه الأول", false, () -> { Strip.resetPlace(a); if (PanelService.live != null) PanelService.live.stripReset(); toast("أُعيد"); });
             s.say("شريط صغير فوق تطبيق الملاحة: السرعة وحدّها، والصلاة، وزر الصوت. لمسه يرجع إلى الشاشة الرئيسية، وسحبه ينقله.");
         });
-        String seen;
-        synchronized (NotiListener.navSeen) { seen = String.join("\n", NotiListener.navSeen); }
-        one("alerts", Ui.Icon.INFO, "تنبيهات الطريق").is(seen.isEmpty() ? "لا شيء بعد" : "آخر ما وصل").sheet(s -> s.say("الكاميرا والمطب وغيرهما، تظهر إن كتبها تطبيق الملاحة في إشعاراته.\n" + (seen.isEmpty() ? "لم يصل شيء بعد: شغّل الملاحة إلى وجهة ثم ارجع هنا." : "آخر ما وصل:\n" + seen)));
         group("السرعة");
         bool(one("limit", Ui.Icon.ROAD, "حد السرعة"), "limit_on", true).sheet(s -> s.say("لوحة بجانب السرعة، وتحمرّ السرعة إذا تجاوزتها. من خرائط OpenStreetMap للطرق الرئيسية في الخليج، وتعمل بلا إنترنت.\nليست كل الطرق فيها حدودها، وقد لا تطابق الواقع: المرجع لوحات الطريق."));
     }
@@ -189,7 +195,7 @@ final class Options {
         if (p().getFloat("home_lat", 999) < 90) {
             int r = Smart.ring(a);
             one("ring", Ui.Icon.PIN, "النطاق حول البيت").is(r == 0 ? "بلا نطاق" : Ui.ar(r) + " كم").sheet(s -> {
-                for (int km : new int[]{0, 1, 2, 3, 4, 5}) s.pick(km == 0 ? "بلا نطاق" : Ui.ar(km) + " كم", "", r == km, null, () -> { p().edit().putInt("places_ring", km).apply(); a.changed(); });
+                for (int km : new int[]{0, 1, 2, 3, 4, 5}) s.pick(km == 0 ? "بلا نطاق" : Ui.ar(km) + " كم", "", r == km, () -> { p().edit().putInt("places_ring", km).apply(); a.changed(); });
                 s.say("ما حول البيت لا يُحفظ ولا يُقترح ضمن هذا النطاق، إلا ما سمّيته أو أضفته أنت.");
             });
         }
@@ -202,43 +208,46 @@ final class Options {
     private void prayer() {
         group("المواقيت");
         String cm = p().getString("calc", "isna");
-        String[][] calc = {{"umm", "تقويم أم القرى", "المعتمد في السعودية"}, {"isna", "الجمعية الإسلامية لأمريكا الشمالية", "ISNA"}};
-        one("calc", Ui.Icon.CLOCK, "طريقة الحساب").is(cm.equals("umm") ? "أم القرى" : "ISNA").sheet(s -> {
-            picks(s, calc, cm, v -> put("calc", v));
-            s.say(cm.equals("umm") ? "الفجر ١٨٫٥° تحت الأفق، والعشاء بعد المغرب بـ٩٠ دقيقة، وفي رمضان ١٢٠." : "الفجر والعشاء ١٥° تحت الأفق. الظهر والعصر والمغرب واحدة في الطريقتين.");
-        });
+        one("calc", Ui.Icon.CLOCK, "طريقة الحساب").is(cm.equals("umm") ? "الفجر ١٨٫٥°" : "الفجر ١٥°")
+                .picks(new Object[][]{{"umm", "أم القرى"}, {"isna", "ISNA"}}, cm, v -> put("calc", v));
         smart(one("iqama", Ui.Icon.MOSQUE, "اللحاق بالإقامة"), "iqama", true, null).sheet(s -> {
             for (int i = 0; i < 5; i++) {
                 final int k = Day.FIVE[i], m = Smart.iqama(a, k);
                 s.step(Day.NAMES[k], Ui.ar(m), m <= 5 ? null : () -> iqama(k, m - 5), m >= 30 ? null : () -> iqama(k, m + 5));
             }
+            Day d = new Day();
+            d.lat = p().getFloat("lat", 24.7136f); d.lon = p().getFloat("lon", 46.6753f);
+            d.ensure(System.currentTimeMillis());
+            int k = Math.max(0, Math.min(Day.FIVE.length - 1, p().getInt("iqama_seen", 3)));
+            long t = d.at(Day.FIVE[k]);
+            s.show(Day.NAMES[Day.FIVE[k]] + " بعد الأذان بـ" + Ui.ar(Smart.iqama(a, Day.FIVE[k])) + " دقيقة\nالأذان " + Ui.ar(Day.clockOf(t)) + "، والإقامة " + Ui.ar(Day.clockOf(t + Smart.iqama(a, Day.FIVE[k]) * 60_000L)));
             s.say("الدقائق بين الأذان والإقامة في مسجدك. بعد الأذان يظهر ما بقي على الإقامة، وأثناء السير بُعد المسجد الذي أمامك. تقدير تقريبي، ولا يُحسب للجمعة.");
         });
         group("الأذان");
-        String[][] adhan = {{"full", "كاملًا"}, {"takbir", "التكبير الأول فقط"}, {"silent", "بلا صوت", "الشريط فقط"}};
-        String am = p().getString("adhan", "full");
-        one("adhan", Ui.Icon.PLAY, "صوت الأذان").is(named(adhan, am)).sheet(s -> picks(s, adhan, am, v -> put("adhan", v)));
+        one("adhan", Ui.Icon.PLAY, "الأذان").picks(new Object[][]{{"full", "كامل"}, {"takbir", "التكبير"}, {"silent", "صامت"}}, p().getString("adhan", "full"), v -> put("adhan", v));
         float av = p().getFloat("adhan_vol", 1f);
-        one("adhan_vol", Ui.Icon.SOUND, "مستوى الصوت").is(av < .5f ? "منخفض" : av < .8f ? "متوسط" : "عالٍ").sheet(s -> {
-            for (Object[] v : new Object[][]{{"منخفض", .35f}, {"متوسط", .65f}, {"عالٍ", 1f}})
-                s.pick((String) v[0], "", Math.abs(av - (Float) v[1]) < .01, null, () -> { p().edit().putFloat("adhan_vol", (Float) v[1]).apply(); a.changed(); });
-            s.say("للأذان والأذكار معًا.");
-        });
+        one("adhan_vol", Ui.Icon.SOUND, "الصوت").is("مع الأذكار").picks(new Object[][]{{"0.35", "منخفض"}, {"0.65", "متوسط"}, {"1", "عالٍ"}}, av < .5f ? "0.35" : av < .8f ? "0.65" : "1",
+                v -> { p().edit().putFloat("adhan_vol", Float.parseFloat(v)).apply(); a.changed(); });
     }
-    private void iqama(int prayer, int m) { p().edit().putInt("iqama_" + prayer, m).apply(); a.changed(); }
+    private void iqama(int prayer, int m) {
+        int seen = 0;
+        for (int i = 0; i < Day.FIVE.length; i++) if (Day.FIVE[i] == prayer) seen = i;
+        p().edit().putInt("iqama_" + prayer, m).putInt("iqama_seen", seen).apply();   // the example is of the one just set
+        a.changed();
+    }
 
     private void quran() {
         group("القرآن");
         Khatma k = PanelService.live != null ? PanelService.live.khatmaPlayer() : new Khatma(a);
         org.json.JSONArray rs = k.complete();   // a khatma needs all 114 surahs
         one("reciter", Ui.Icon.MIC, "قارئ الختمة").is(k.reciterName()).sheet(s -> {
-            for (int i = 0; i < rs.length(); i++) {
-                org.json.JSONObject r = rs.optJSONObject(i);
-                s.pick(r.optString("name"), "", r.optString("id").equals(k.reciterId()), null, () -> { k.setReciter(r.optString("id")); a.changed(); });
-            }
+            String[] names = new String[rs.length()];
+            int now = -1;
+            for (int i = 0; i < names.length; i++) { names[i] = rs.optJSONObject(i).optString("name"); if (rs.optJSONObject(i).optString("id").equals(k.reciterId())) now = i; }
+            s.list("ابحث عن قارئ", names, now, i -> { k.setReciter(rs.optJSONObject(i).optString("id")); a.changed(); });
         });
         String err = p().getString("k_err", "");
-        bool(one("khatma", Ui.Icon.PLAY, "الختمة مع الرحلة"), "khatma_auto", true).is(p().getBoolean("khatma_auto", true) ? "تبدأ وحدها" : "بالزر فقط").sheet(s -> {
+        bool(one("khatma", Ui.Icon.PLAY, "الختمة مع الرحلة"), "khatma_auto", true).is(p().getBoolean("khatma_auto", true) ? "تبدأ وحدها" : "تبدأ بالزر").sheet(s -> {
             s.say("وصلت إلى " + Ui.ar(k.percent()) + "٪، سورة " + k.surahName() + (k.done() > 0 ? "، وأتممت " + Ui.ar(k.done()) + " ختمة" : "") + ".");
             s.press("ابدأ من الفاتحة", false, () -> sure("يضيع موضعك الحالي في سورة " + k.surahName() + ". نبدأ من الفاتحة؟", "ابدأ", () -> { k.restart(); a.changed(); }));
             s.say("تبدأ إن لم يكن صوت آخر يعمل، وتتوقف بعد ٣ دقائق من الوقوف ثم تكمل. وتقف للمكالمة وأي صوت آخر وتكمل بعده. التلاوات من mp3quran.net وتحتاج إنترنت." + (err.isEmpty() ? "" : "\nآخر ما أوقفها: " + err));
@@ -249,8 +258,8 @@ final class Options {
         Object[] fm = Net.fmHere(a, lat, lon);
         String freq = fm == null ? "" : Ui.ar(String.format(Locale.US, "%.1f", ((Number) fm[1]).doubleValue()));
         one("radio", Ui.Icon.RADIO, "إذاعة القرآن").is(src.equals("net") ? "عبر الإنترنت" : freq.isEmpty() ? "FM" : "FM " + freq).sheet(s -> {
-            s.pick("FM من راديو الشاشة", freq.isEmpty() ? "لا تردد معروف قربك" : fm[0] + " " + freq + (Boolean.TRUE.equals(fm[2]) ? "" : "، غير مؤكد"), src.equals("fm"), null, () -> put("radio", "fm"));
-            s.pick("عبر الإنترنت", "", src.equals("net"), null, () -> put("radio", "net"));
+            s.pick("FM من راديو الشاشة", freq.isEmpty() ? "لا تردد معروف قربك" : fm[0] + " " + freq + (Boolean.TRUE.equals(fm[2]) ? "" : "، غير مؤكد"), src.equals("fm"), () -> put("radio", "fm"));
+            s.pick("عبر الإنترنت", "", src.equals("net"), () -> put("radio", "net"));
             EditText in = s.field("تردد آخر هنا، مثل 100.0");
             s.press("احفظ التردد", false, () -> {
                 double v = FormPage.num(in.getText().toString());
@@ -266,7 +275,7 @@ final class Options {
         group("الأذكار");
         boolean snd = p().getBoolean("dua_sound", true);
         bool(one("dua_sound", Ui.Icon.PHONES, "صوت الأذكار"), "dua_sound", true).is(snd ? "صوت ونص" : "النص فقط").sheet(s -> {
-            if (!Settings.canDrawOverlays(a)) s.press("أظهر البطاقة فوق التطبيقات أيضًا", false, this::overlays);
+            if (!Settings.canDrawOverlays(a)) s.press("أظهر البطاقة فوق التطبيقات أيضًا", false, standing(this::overlays));
             s.say("يظهر النص في بطاقة كبيرة تذهب بانتهاء الصوت أو بلمسة. وأثناء إرشاد الملاحة تبقى ٨ ثوانٍ فقط. الصوت بمستوى صوت الأذان.");
         });
         String[] when = {"عند بدء الرحلة.", "مرة واحدة حين تبتعد ٤٠ كم عن البيت، ولا يعاد حتى ترجع ثم تبتعد من جديد.", "عند الوصول إلى البيت.", "حين تغادر البيت بعد ٥ دقائق أو أكثر فيه. بطاقة بلا صوت، ما لم تضف صوتك."};
@@ -287,14 +296,14 @@ final class Options {
         for (String[] d : new String[][]{{"bt_app", "تطبيق البلوتوث", "بلا تطبيق تُفتح إعدادات البلوتوث."}, {"radio_app", "تطبيق الراديو", "بلا تطبيق تُشغَّل الإذاعة عبر الإنترنت."}}) {
             boolean mine = !p().getString(d[0], "").isEmpty();
             one(d[0], d[0].equals("bt_app") ? Ui.Icon.BT : Ui.Icon.RADIO, d[1]).is(Device.label(a, d[0].equals("bt_app") ? Device.btApp(a) : Device.radioApp(a))).sheet(s -> {
-                s.pick("تلقائي", "بحسب الشاشة", !mine, null, () -> { p().edit().remove(d[0]).apply(); a.changed(); });
-                s.pick("تطبيق أختاره", mine ? Device.label(a, p().getString(d[0], "")) : "", mine, null, () -> a.startActivity(new Intent(a, AppsActivity.class).putExtra("pick", d[0])));
+                s.pick("تلقائي", "بحسب الشاشة", !mine, () -> { p().edit().remove(d[0]).apply(); a.changed(); });
+                s.pick("تطبيق أختاره", mine ? Device.label(a, p().getString(d[0], "")) : "", mine, () -> a.startActivity(new Intent(a, AppsActivity.class).putExtra("pick", d[0])));
                 s.say(d[2]);
             });
         }
         group("النظام");
         boolean may = Settings.canDrawOverlays(a);
-        one("overlay", Ui.Icon.SHOW, "العرض فوق التطبيقات").is(may ? "ممنوح" : "ينقصه إذن").alert(!may).go(this::overlays);
+        one("overlay", Ui.Icon.SHOW, "العرض فوق التطبيقات").is(may ? "ممنوح" : "ينقصه إذن").alert(!may).go(standing(this::overlays));
         one("android", Ui.Icon.GEAR, "إعدادات أندرويد").is("الشبكة والصوت").go(() -> a.startActivity(new Intent(Settings.ACTION_SETTINGS)));
         one("launcher", Ui.Icon.APPS, "الواجهة الأصلية").is("تغيير شاشة البداية").go(() -> { try { a.startActivity(new Intent(Settings.ACTION_HOME_SETTINGS)); } catch (Exception e) { a.startActivity(new Intent(Settings.ACTION_SETTINGS)); } });
         one("guest", Ui.Icon.LOCK, "وضع الضيف").is("للورشة والمواقف").go(to(GuestActivity.class));
@@ -313,8 +322,7 @@ final class Options {
                 s.say("الإصدار " + ver + "." + (last.isEmpty() ? "" : "\nآخر محاولة: " + last));
             });
             String ch = p().getString("channel", "stable");
-            String[][] chs = {{"stable", "المستقرة", "ما جُرِّب واعتُمد"}, {"test", "التجريبية", "كل تعديل فور بنائه"}};
-            one("channel", Ui.Icon.PULSE, "قناة التحديث").is(ch.equals("test") ? "التجريبية" : "المستقرة").sheet(s -> picks(s, chs, ch, x -> put("channel", x)));
+            one("channel", Ui.Icon.PULSE, "قناة التحديث").is(ch.equals("test") ? "كل تعديل فور بنائه" : "ما جُرِّب واعتُمد").picks(new Object[][]{{"stable", "المستقرة"}, {"test", "التجريبية"}}, ch, x -> put("channel", x));
         }
         group("الدعم");
         String crash = guest ? "" : Crash.last(a);

@@ -260,7 +260,7 @@ public class PanelService extends Service implements Panel.Actions {
         drawRadio();
     }
 
-    private boolean themeDay(long now) {
+    boolean themeDay(long now) {
         String t = Prefs.theme(this);
         return t.equals("light") || (t.equals("auto") && !day.night(now));
     }

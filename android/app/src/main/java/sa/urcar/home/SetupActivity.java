@@ -191,10 +191,10 @@ public class SetupActivity extends PageActivity {
     }
     private void size() {
         LinearLayout c = middle();
-        boolean big = Prefs.of(this).getFloat("page_scale", 1) > 1;
+        float now = Prefs.of(this).getFloat("page_scale", 1);
         say(c, "هل تقرأ هذا بسهولة من مقعدك؟", 4.2f, th.fg, true);
         say(c, "يكبّر صفحات «خدماتي» وأزرارها. الشاشة الرئيسية تملأ مكانها أصلًا فلا تتغير.", 3, th.muted, false);
-        pills(c, new Object[][]{opt("عادي", !big, () -> scale(1)), opt("أكبر", big, () -> scale(1.1f))});
+        pills(c, new Object[][]{opt("متوسط", now < 1.05f, () -> scale(1)), opt("كبير", now >= 1.05f && now < 1.15f, () -> scale(1.1f)), opt("أكبر", now >= 1.15f, () -> scale(1.2f))});
     }
     private void scale(float v) { Prefs.of(this).edit().putFloat("page_scale", v).apply(); u = PageActivity.unit(this); build(); }
     private void look() {

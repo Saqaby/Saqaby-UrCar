@@ -29,5 +29,13 @@ final class Preview extends FrameLayout {
         panel.showKhatma("ختمة السيارة", "٣٧٪، سورة الكهف", false);
         panel.showRadio("إذاعة القرآن", "FM ١٠٠", false);
     }
+    /** The settings': a car on its way at a fixed hour, by day or by night. */
+    Preview still(boolean day) {
+        demo.play(day ? "80" : "night");
+        demo.s.speed = 87; demo.s.limit = 100; demo.s.bearing = 40; demo.s.moving = true;
+        demo.s.light = day;
+        paint();
+        return this;
+    }
     void paint() { demo.s.paint(panel, drive); }
 }

@@ -330,7 +330,7 @@ final class Ui {
     static final class Icon extends View {
         static final int PLAY = 1, PAUSE = 2, PREV = 3, NEXT = 4, YOUTUBE = 5, BT = 6, GEAR = 7, APPS = 8, RADIO = 9,
                 PIN = 10, SUN = 11, MOON = 12, CLOUD = 13, PHONES = 14, HOUSE = 15, BRIEFCASE = 16, MOSQUE = 17, FUEL = 18, DOWNLOAD = 19, TRASH = 20, DONE = 21, RAIN = 22, STORM = 23, FOG = 24, NAVI = 25, STAR = 26, CAR = 27, CLOCK = 28, STOP = 29, BACK15 = 30, FWD15 = 31, EDIT = 32,
-                BACK = 33, MAP = 34, NEXTUP = 35, MIC = 36, SCREEN = 37, BOOK = 38, INFO = 39, LOCK = 40, WHY = 41, PULSE = 42, SHOW = 43, ROAD = 44, GRID = 45, OUT = 46, COLORS = 47, LETTERS = 48, BOLT = 49, SOUND = 50, DOOR = 51;
+                BACK = 33, MAP = 34, NEXTUP = 35, MIC = 36, SCREEN = 37, BOOK = 38, INFO = 39, LOCK = 40, WHY = 41, PULSE = 42, SHOW = 43, ROAD = 44, GRID = 45, OUT = 46, COLORS = 47, LETTERS = 48, BOLT = 49, SOUND = 50, DOOR = 51, CRESCENT = 52, AUTO = 53;
         int kind;
         int[] four;   // APPS: a colour for each square; null: one colour
         boolean solid;   // YOUTUBE: filled, its arrow white, as its own sign is
@@ -426,6 +426,9 @@ final class Ui {
                 case SOUND: fill(); path.moveTo(3, 9); path.lineTo(7, 9); path.lineTo(12, 4.5f); path.lineTo(12, 19.5f); path.lineTo(7, 15); path.lineTo(3, 15); path.close(); c.drawPath(path, p);
                     stroke(); c.drawArc(new RectF(10.5f, 8, 17, 16), -55, 110, false, p); c.drawArc(new RectF(9, 4.5f, 21, 19.5f), -52, 104, false, p); break;
                 case DOOR: stroke(); path.moveTo(13, 4); path.lineTo(20, 4); path.lineTo(20, 20); path.lineTo(13, 20); c.drawPath(path, p); c.drawLine(15, 12, 4, 12, p); path.reset(); path.moveTo(8, 8); path.lineTo(4, 12); path.lineTo(8, 16); c.drawPath(path, p); break;
+                case CRESCENT: fill(); path.addCircle(11.5f, 12, 8.6f, Path.Direction.CW); { Path bite = new Path(); bite.addCircle(16, 8.6f, 7.4f, Path.Direction.CW); path.op(bite, Path.Op.DIFFERENCE); } c.drawPath(path, p); break;
+                case AUTO: stroke(); c.drawArc(new RectF(3.5f, 3.5f, 20.5f, 20.5f), -60, 130, false, p); c.drawArc(new RectF(3.5f, 3.5f, 20.5f, 20.5f), 120, 130, false, p);   // round by itself
+                    fill(); path.moveTo(11.5f, 1.8f); path.lineTo(17.6f, 4.3f); path.lineTo(12.6f, 8.4f); path.close(); path.moveTo(12.5f, 22.2f); path.lineTo(6.4f, 19.7f); path.lineTo(11.4f, 15.6f); path.close(); c.drawPath(path, p); break;
                 case OUT: stroke(); path.moveTo(15, 5); path.lineTo(8, 12); path.lineTo(15, 19); c.drawPath(path, p); break;   // onward, in a page read from the right
                 case CLOCK: stroke(); p.setStrokeWidth(2); c.drawCircle(12, 12, 9, p); path.moveTo(12, 7); path.lineTo(12, 12); path.lineTo(15, 14); c.drawPath(path, p); break;
                 case STOP: fill(); c.drawRoundRect(new RectF(5.5f, 5.5f, 18.5f, 18.5f), 2, 2, p); break;
