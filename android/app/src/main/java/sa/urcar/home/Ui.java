@@ -26,7 +26,7 @@ final class Ui {
 
     /** The design chosen in the settings: "classic", or "youth" (another structure, letter and curves). Any colours go with either. */
     static volatile String style = "classic";
-    /** The colours chosen after it: "gold" (the first), "silver", "copper", "burgundy", "green" or "vivid" (a colour for each card). */
+    /** The colours chosen after it: "gold" (the first), "silver", "copper", "burgundy", "green", "blue" or "vivid" (a colour for each card). */
     static volatile String palette = "gold";
     static void palette(Context c) {
         String p = Prefs.of(c).getString("palette", "gold");
@@ -144,6 +144,16 @@ final class Ui {
                 } else {
                     bg = 0xff0b120e; panel = 0xff121c16; panel2 = 0xff18261d; line = 0xff26382c;
                     fg = 0xffecf2ee; muted = 0xff92a598; sand = 0xff7fbf8e; sandInk = 0xff07130b; go = 0xffd9b46a;
+                }
+                return;
+            }
+            if (palette.equals("blue")) {   // midnight grounds and a calm sky blue: the first blue (v106) was too loud
+                if (day) {
+                    bg = 0xffecf1f8; panel = 0xffffffff; panel2 = 0xfff4f7fc; line = 0xffcfdaea;
+                    fg = 0xff111b29; muted = 0xff58677c; sand = 0xff24589a; sandInk = 0xffffffff; go = 0xff1d8a62;
+                } else {
+                    bg = 0xff0a0f18; panel = 0xff111927; panel2 = 0xff172236; line = 0xff263651;
+                    fg = 0xffebf0f7; muted = 0xff92a1b8; sand = 0xff74a9e6; sandInk = 0xff06101d; go = 0xff58c49a;
                 }
                 return;
             }

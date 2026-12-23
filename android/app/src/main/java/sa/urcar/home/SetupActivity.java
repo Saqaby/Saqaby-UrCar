@@ -201,10 +201,15 @@ public class SetupActivity extends PageActivity {
         LinearLayout c = beside();
         say(c, "اختر الشكل، وتراه بجانبك.", 3.6f, th.fg, true);
         pills(c, new Object[][]{style("classic", "الكلاسيكي"), style("youth", "العصري")});
-        pills(c, new Object[][]{color("gold", "الذهبي"), color("silver", "الفضي"), color("copper", "النحاسي"), color("burgundy", "العنابي"), color("green", "الأخضر"), color("vivid", "الزاهي")});
+        pills(c, colors());
         say(c, "بالنهار يفتح لونها وبالليل يغمق وحدها.", 2.8f, th.muted, false);
     }
     private Object[] style(String k, String n) { return opt(n, Ui.style.equals(k), () -> { Prefs.of(this).edit().putString("style", k).putString("palette", Ui.palette).apply(); changed(); }); }
+    private Object[][] colors() {
+        Object[][] c = new Object[Options.COLORS.length][];
+        for (int i = 0; i < c.length; i++) c[i] = color(Options.COLORS[i][0], Options.COLORS[i][1]);
+        return c;
+    }
     private Object[] color(String k, String n) { return opt(n, Ui.palette.equals(k), () -> { Prefs.of(this).edit().putString("style", Ui.style).putString("palette", k).apply(); changed(); }); }
 
     private void place() {

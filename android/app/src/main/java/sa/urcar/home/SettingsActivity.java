@@ -258,7 +258,7 @@ public class SettingsActivity extends PageActivity {
         c.setGravity(Gravity.CENTER_HORIZONTAL);
         c.setBackground(Ui.youth() ? Ui.box(th.panel, th.sand, px(5)) : Ui.box(th.panel, th.line, px(2.4f)));
         android.util.DisplayMetrics m = getResources().getDisplayMetrics();
-        int in = px(2), one = Math.min(px(10), (w - 2 * in) / 6), rim = Math.max(2, px(.3f));
+        int in = px(2), n = Options.COLORS.length, one = Math.min(px(10), (w - 2 * in) / n), rim = Math.max(2, px(.3f));
         int ph = Math.min(Math.round((w - 2 * in - 2 * rim) * (m.heightPixels / (float) m.widthPixels)), h - px(17) - one), pw = Math.round(ph * (m.widthPixels / (float) m.heightPixels));
         String as = Ui.style + Ui.palette + Prefs.side(this) + th.day + pw + "x" + ph;
         if (seen == null || !as.equals(seenAs)) { seen = new Preview(this, pw, ph).still(th.day); seenAs = as; }
@@ -282,7 +282,7 @@ public class SettingsActivity extends PageActivity {
             s.setContentDescription(o[1]);
             s.setSelected(on);
             s.setOnClickListener(v -> { if (!on) Options.look(this, Ui.style, o[0]); });
-            if (at++ % (tall ? 3 : 6) == 0) {
+            if (at++ % (tall ? 4 : n) == 0) {
                 c.addView(dots = new LinearLayout(this), new LinearLayout.LayoutParams(-2, -2));
                 dots.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
             }
@@ -291,8 +291,8 @@ public class SettingsActivity extends PageActivity {
             cell.setOrientation(LinearLayout.VERTICAL);
             cell.setGravity(Gravity.CENTER_HORIZONTAL);
             cell.addView(s, new LinearLayout.LayoutParams(one, one));
-            cell.addView(line(o[1], 2.7f, on ? th.fg : th.muted, on), new LinearLayout.LayoutParams(-2, -2));
-            dots.addView(cell, new LinearLayout.LayoutParams((w - 2 * in) / 3, -2) {{ bottomMargin = px(1); }});
+            cell.addView(line(o[1], Math.min(2.7f, .27f * ((w - 2 * in) / 4) / u), on ? th.fg : th.muted, on), new LinearLayout.LayoutParams(-2, -2));
+            dots.addView(cell, new LinearLayout.LayoutParams((w - 2 * in) / 4, -2) {{ bottomMargin = px(1); }});
         }
         c.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1));
         return c;

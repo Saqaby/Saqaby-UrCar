@@ -56,7 +56,7 @@ final class Options {
             {"quran", "القرآن والأذكار", "القرآن"}, {"device", "الجهاز", "الجهاز"}, {"about", "التحديث والدعم", "الدعم"}};
     static final int[] SIGNS = {Ui.Icon.SCREEN, Ui.Icon.ROAD, Ui.Icon.PIN, Ui.Icon.MOSQUE, Ui.Icon.BOOK, Ui.Icon.GEAR, Ui.Icon.INFO};
     private static final String[][] DUAS = {{"riding", "ذكر الركوب"}, {"travel", "دعاء السفر"}, {"home", "دعاء دخول المنزل"}, {"leave", "دعاء الخروج من المنزل"}};
-    static final String[][] COLORS = {{"gold", "الذهبي"}, {"silver", "الفضي"}, {"copper", "النحاسي"}, {"burgundy", "العنابي"}, {"green", "الأخضر"}, {"vivid", "الزاهي"}};
+    static final String[][] COLORS = {{"gold", "الذهبي"}, {"silver", "الفضي"}, {"copper", "النحاسي"}, {"burgundy", "العنابي"}, {"green", "الأخضر"}, {"blue", "الأزرق"}, {"vivid", "الزاهي"}};
 
     /** A look's own colour, as by night. */
     static int color(String palette) {
