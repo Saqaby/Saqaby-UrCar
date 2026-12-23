@@ -260,15 +260,15 @@ public class PanelService extends Service implements Panel.Actions {
     /** What the wheel says while the car stands: the iqama awaited, the time since the adhan, or the wait to the next one. */
     private String[] parkedNow(long now, int cur) {
         int[] a = awaitingIqama(now);
-        if (cur >= 0 && now - day.at(cur) < 60_000L) return new String[]{"حان الآن أذان", day.name(cur, now), ""};
-        if (a != null) return new String[]{"إقامة " + day.name(a[0], now) + " بعد", Ui.ar(a[1]), minuteWord(a[1])};
-        if (cur >= 0) { int m = (int) ((now - day.at(cur)) / 60_000L); return new String[]{"منذ أذان " + day.name(cur, now), Ui.ar(m), minuteWord(m)}; }
+        if (cur >= 0 && now - day.at(cur) < 60_000L) return new String[]{"حان الآن أذان", day.name(cur, now)};
+        if (a != null) return new String[]{"إقامة " + day.name(a[0], now) + " بعد", span(a[1])};
+        if (cur >= 0) { int m = (int) ((now - day.at(cur)) / 60_000L); return new String[]{"منذ أذان " + day.name(cur, now), span(m)}; }
         long[] n = day.next(now);
         long s = Math.max(60, Math.round((n[1] - now) / 1000.0));
-        int h = (int) (s / 3600), m = (int) (s % 3600 / 60);
-        return new String[]{"باقٍ على " + day.name((int) n[0], now), Ui.ar(h > 0 ? h + ":" + Ui.pad(m) : "" + m), h > 0 ? "ساعة ودقيقة" : minuteWord(m)};
+        return new String[]{"باقٍ على " + day.name((int) n[0], now), span((int) (s / 60))};
     }
-    private static String minuteWord(int m) { return m >= 3 && m <= 10 ? "دقائق" : "دقيقة"; }
+    /** «٣:٥٩», and the minutes alone under an hour («٠:٠٨» is a heap of dots): no word under it (the owner). */
+    private static String span(int m) { return Ui.ar(m < 60 ? "" + m : m / 60 + ":" + Ui.pad(m % 60)); }
     /** From Isha on, over an hour, the light wheel dims (0 to 1); whole until the sunrise. */
     private float lateNow(long now) {
         if (!Smart.on(this, "dimwheel", true)) return 0;

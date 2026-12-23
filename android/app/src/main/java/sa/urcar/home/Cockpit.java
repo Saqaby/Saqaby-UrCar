@@ -382,9 +382,9 @@ final class Cockpit extends FrameLayout {
             t.setColor(s.fg);
             android.graphics.Rect box = new android.graphics.Rect();
             t.getTextBounds("٨", 0, 1, box);
-            c.drawText(v, x, y - r * .03f - (box.top + box.bottom) / 2f, t);
+            c.drawText(v, x, y + r * (d.parked != null ? .03f : -.03f) - (box.top + box.bottom) / 2f, t);
             t.setTypeface(Ui.medium(getContext())); t.setTextSize(r * .1f); t.setColor(light ? s.fg : s.muted);
-            c.drawText(d.parked != null ? d.parked[2] : "كم/س", x, y + r * .39f, t);
+            if (d.parked == null) c.drawText("كم/س", x, y + r * .39f, t);
             if (limit > 0 && d.parked == null) {   // the road's limit: a badge on the rim
                 float br = r * .15f, bx = x + r * .62f, by = y + r * .62f;
                 q.setColor(b[1]); c.drawCircle(bx, by, br * 1.18f, q);

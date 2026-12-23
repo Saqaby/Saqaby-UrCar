@@ -349,7 +349,7 @@ final class Drive extends LinearLayout {
 
     private static final String[] DIRS = {"شمال", "شمال شرق", "شرق", "جنوب شرق", "جنوب", "جنوب غرب", "غرب", "شمال غرب"};
 
-    /** Standing a while («العصري»): what the wheel shows in place of the speed, {over it, the number, under it}; null: the speed. */
+    /** Standing a while («العصري»): what the wheel shows in place of the speed, {over it, the number}; null: the speed. */
     String[] parked;
     float parkedPart, dim;   // how much of the wait has gone; how far the light wheel is dimmed (after Isha)
     void showParked(String[] p, float part) {
