@@ -98,8 +98,8 @@ final class Updater {
                     : "لم أصل إلى التحديث: " + e.getClass().getSimpleName() + (e.getMessage() == null ? "" : " (" + e.getMessage() + ")"));
         }
     }
-    // ---------------------------------------------------------------- the card with «تثبيت»
-    /** The version downloaded and not yet installed (0: none), and whether its card has been shown since the last check. */
+    // ---------------------------------------------------------------- Android's «تثبيت»
+    /** The version downloaded and not yet installed (0: none), and whether Android has asked for it since the last check. */
     static volatile int waiting;
     static volatile boolean offered;
     private static File apk(Context c, int version) { return new File(new File(c.getFilesDir(), "update"), "urcar-" + version + ".apk"); }   // not the cache, which Android may empty while it is written
@@ -110,9 +110,9 @@ final class Updater {
         waiting = version;
         return true;
     }
-    /** PanelService shows the card at its next second (after a du'a's card, or when the home is back if it may not lie over apps). */
+    /** PanelService hands it over at its next second, or after the card that is up. */
     private static void offer(Context c) { offered = false; if (PanelService.live == null) go(c); }
-    /** «تثبيت» on the card: Android then asks once more itself. */
+    /** To Android's installer, which asks the owner itself. */
     static void go(Context c) {
         final int v = waiting;
         installingAt = System.currentTimeMillis();

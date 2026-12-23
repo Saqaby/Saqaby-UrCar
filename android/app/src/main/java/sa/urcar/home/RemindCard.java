@@ -9,6 +9,7 @@ import android.widget.TextView;
 /** A reminder that has come due, once the car stands: its words and two buttons, the size of the update's card. */
 final class RemindCard {
     private RemindCard() {}
+    static int width(Context c) { android.util.DisplayMetrics m = c.getResources().getDisplayMetrics(); return Math.round(620 * Math.min(m.heightPixels / 720f, m.widthPixels / 1280f)); }
     static View view(Context c, Remind.One o, boolean day, Runnable done, Runnable later) {
         Ui.Theme th = new Ui.Theme(day).on(Ui.CLOCK);
         android.util.DisplayMetrics m = c.getResources().getDisplayMetrics();

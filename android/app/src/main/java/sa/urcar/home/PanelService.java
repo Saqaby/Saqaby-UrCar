@@ -158,7 +158,7 @@ public class PanelService extends Service implements Panel.Actions {
         android.view.View card = RemindCard.view(host != null ? host.getContext() : this, o, themeDay(now),
                 () -> { DuaCard.drop(); remind.done(o, System.currentTimeMillis()); }, () -> { DuaCard.drop(); remind.later(o, System.currentTimeMillis() + 30 * 60_000L); });
         duaUp = "";
-        if (DuaCard.place(this, card, host, 60_000, UpdateCard.width(this), true)) remind.said(o, 2);
+        if (DuaCard.place(this, card, host, 60_000, RemindCard.width(this), true)) remind.said(o, 2);
     }
     // where the car last was, with its worth: any provider's fix, by its own age
     private long placeAt;
@@ -600,21 +600,19 @@ public class PanelService extends Service implements Panel.Actions {
     private boolean duaCard(String which, long most) {
         String[] d = duas.get(which);
         if (d == null) return false;
-        if (duaUp.isEmpty() && DuaCard.up()) Updater.offered = false;   // the update's card gives way, and comes back
         duaUp = which;
         android.view.ViewGroup host = HomeActivity.live != null && HomeActivity.resumed ? HomeActivity.live.page() : SettingsActivity.front;
         if (host == null && Updater.installing()) return false;
         return DuaCard.show(this, d, themeDay(System.currentTimeMillis()), host, most);
     }
-    /** A version waits: its card, with a big «تثبيت», for 20 seconds (12 while guiding, a minute while standing); a touch beside it takes it away. Again at the next check. */
+    /**
+     * A version waits: Android's own window asks for it, at once and alone (the owner: a card of ours before it was one
+     * step more, and that window cannot be restyled by an app). Only not under a card, which would take its taps.
+     */
     private void offerUpdate(long now) {
         if (DemoActivity.on || Updater.waiting == 0 || Updater.offered || DuaCard.up() || CityCard.up() || Updater.installing()) return;
-        android.view.ViewGroup host = HomeActivity.live != null && HomeActivity.resumed ? HomeActivity.live.page() : SettingsActivity.front;
-        if (host == null && !android.provider.Settings.canDrawOverlays(this)) return;
-        android.view.View card = UpdateCard.view(host != null ? host.getContext() : this, Updater.waiting, themeDay(now), () -> { DuaCard.drop(); Updater.go(this); });
-        duaUp = "";
         Updater.offered = true;
-        DuaCard.place(this, card, host, m.stoodAt > 0 && now - m.stoodAt >= Scene.STILL_MS ? 60_000 : NotiListener.navigating() ? 12_000 : 20_000, UpdateCard.width(this), true);
+        Updater.go(this);
     }
     void testDua(String which) {
         if (which.equals("leave")) leave(false);

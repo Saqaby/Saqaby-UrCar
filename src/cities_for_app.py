@@ -14,7 +14,7 @@ csv.field_size_limit(10**9)
 def clean(n):
     """No diacritics (بُرَيدَة → بريدة), the plain alif, no «إمارة» before an emirate's name; None if not Arabic letters."""
     n = re.sub("[\u064B-\u0652\u0670]", "", n).replace("ٱ", "ا").strip()
-    n = re.sub("^إمارة ", "", n)
+    n = re.sub("^إمارة ", "", n.replace("ـ", ""))
     return n if re.fullmatch("[\u0621-\u064A ]+", n) else None
 
 def rows(url, name):
