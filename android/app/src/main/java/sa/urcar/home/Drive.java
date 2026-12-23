@@ -28,7 +28,8 @@ final class Drive extends LinearLayout {
     private boolean mosqueHot, moving;
     final Compass compass;
     LinearLayout cp, navBox;
-    private android.widget.ImageView navArrow;
+    private Turn navArrow;
+    private LinearLayout navRow;
     private TextView navDist, navStep, navEta;
     private boolean navOn;
     private final LinearLayout dests;
@@ -81,14 +82,14 @@ final class Drive extends LinearLayout {
         navBox.setPadding(px(1.6f), px(1), px(1.6f), px(1));
         LinearLayout nrow = new LinearLayout(c);
         nrow.setGravity(Gravity.CENTER_VERTICAL);
-        navArrow = new android.widget.ImageView(c);
-        nrow.addView(navArrow, new LayoutParams(px(9), px(9)));
-        navDist = Ui.text(c, px(5), Ui.display(c), 0);
+        navArrow = new Turn(c);
+        nrow.addView(navArrow, new LayoutParams(px(15), px(15)));
+        navDist = Ui.text(c, px(7), Ui.display(c), 0);
         LayoutParams dl = new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1);
-        dl.setMarginStart(px(1.2f));
+        dl.setMarginStart(px(1.8f));
         nrow.addView(navDist, dl);
-        navBox.addView(nrow);
-        navStep = Ui.text(c, px(3.2f), Ui.medium(c), 0);
+        navBox.addView(navRow = nrow);
+        navStep = Ui.text(c, px(3.8f), Ui.medium(c), 0);
         navStep.setSingleLine(false);
         navStep.setMaxLines(3);
         navStep.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -226,7 +227,7 @@ final class Drive extends LinearLayout {
         Ui.Theme n = wing();
         navDist.setTextColor(n.fg); navStep.setTextColor(n.fg); navEta.setTextColor(n.muted);
         navBox.setBackground(Ui.youth() ? null : Ui.box(n.panel2, n.line, px(2)));
-        if (navArrow.getDrawable() != null) navArrow.setColorFilter(n.sand, android.graphics.PorterDuff.Mode.SRC_IN);
+        navArrow.set(NotiListener.navIcon, n.sand);
         compass.colors(ts);
         trip.setTextColor(ts.muted); qibla.setTextColor(ts.muted);
         if (look != null) look.run();
@@ -272,7 +273,7 @@ final class Drive extends LinearLayout {
      * While a navigation runs: the speed, a smaller compass (no words under it) and the next step: the turn's arrow,
      * the distance, the instruction and the arrival. Otherwise the speed and the compass as before.
      */
-    void showNav(boolean on, String dist, String step, String eta, android.graphics.drawable.Drawable icon) {
+    void showNav(boolean on, String dist, String step, String eta, android.graphics.Bitmap icon) {
         if (on != navOn) {
             navOn = on;
             navBox.setVisibility(on ? VISIBLE : GONE);
@@ -286,11 +287,21 @@ final class Drive extends LinearLayout {
         set(navDist, dist); set(navStep, step); set(navEta, eta);
         navStep.setVisibility(step.isEmpty() ? GONE : VISIBLE);
         navEta.setVisibility(eta.isEmpty() ? GONE : VISIBLE);
-        if (navArrow.getDrawable() != icon) {
-            navArrow.setImageDrawable(icon);
-            if (icon != null) navArrow.setColorFilter(wing().sand, android.graphics.PorterDuff.Mode.SRC_IN);   // the arrow in the card's gold
-            navArrow.setVisibility(icon == null ? GONE : VISIBLE);
+        navArrow.set(icon, wing().sand);   // in the card's gold
+        navDist.setVisibility(dist.isEmpty() ? GONE : VISIBLE);
+        navRow.setVisibility(dist.isEmpty() && icon == null ? GONE : VISIBLE);
+    }
+    /** «العصري»: the turn as large as its wing lets it; smaller while an alert's line stands over it. */
+    void navSize(boolean line) {
+        int s = px(line ? 12.5f : 16);
+        if (navArrow.getLayoutParams().width != s) {
+            navArrow.getLayoutParams().width = navArrow.getLayoutParams().height = s;
+            navDist.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px(line ? 7 : 8.4f));
+            navStep.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px(line ? 3.6f : 4));
+            navArrow.requestLayout();
         }
+        navStep.setLineSpacing(0, .88f);
+        navStep.setMaxLines(line ? 1 : 2);
     }
 
     void setMosqueHot(boolean hot) { if (hot != mosqueHot) { mosqueHot = hot; paintDests(); } }

@@ -970,6 +970,7 @@ public class PanelService extends Service implements Panel.Actions {
     private int nameIndex = -1;
     /** The gold line under the speed: «إلى العمل؟» when a trip starts, or, standing at a place of the owner's with no name, an offer to name it. */
     private void suggestLine(long now) {
+        if (NotiListener.navigating()) { drive.showSuggest(null, null); return; }   // a way is being followed: its room is the turn's
         if (suggest != null && now < suggestUntil) {
             final Object[] g = suggest;
             drive.showSuggest("إلى " + g[0] + "؟ اضغط لبدء المسار", () -> { suggestUntil = 0; goTo((Double) g[1], (Double) g[2], (String) g[0]); });

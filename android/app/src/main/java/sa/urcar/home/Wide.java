@@ -30,7 +30,9 @@ final class Wide extends FrameLayout {
     private Round.Page page;
     private Face face;
     private TextView[] say;
-    private ImageView arrow;
+    private Turn arrow;
+    private TextView far;
+    private LinearLayout turn;
     private TextView qText, qTitle, qSrc;
     private int ahead;
     private boolean over;
@@ -69,11 +71,20 @@ final class Wide extends FrameLayout {
             page.addView(back, l);
             return;
         }
-        arrow = new ImageView(c);
-        arrow.setVisibility(GONE);
-        LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(Math.round(10 * u), Math.round(10 * u));
-        al.setMarginStart(Math.round(2 * u));
-        page.dock.addView(arrow, al);
+        turn = new LinearLayout(c);   // the turn, large, beside the speed (the limit's sign is on its other side)
+        turn.setOrientation(LinearLayout.VERTICAL);
+        turn.setGravity(Gravity.CENTER);
+        turn.setVisibility(GONE);
+        turn.setOnClickListener(v -> NotiListener.openNav(getContext()));
+        arrow = new Turn(c);
+        turn.addView(arrow, new LinearLayout.LayoutParams(Math.round(22 * u), Math.round(22 * u)));
+        far = Ui.text(c, 7.4f * u, Ui.display(c), th.fg);
+        far.setGravity(Gravity.CENTER);
+        turn.addView(far, new LinearLayout.LayoutParams(-1, -2) {{ topMargin = Math.round(1.4f * u); }});
+        LayoutParams wl = new LayoutParams(Math.round(34 * u), Math.round(36 * u), Gravity.TOP | Gravity.LEFT);
+        wl.leftMargin = Math.round(getResources().getDisplayMetrics().widthPixels / 2f - 63 * u);
+        wl.topMargin = Math.round(46 * u);
+        page.addView(turn, wl);
         say = page.say(th);
         ((View) say[0].getParent()).setOnClickListener(v -> { if (NotiListener.navigating()) NotiListener.openNav(getContext()); });
         page.word(Ui.Icon.MAP, "الملاحة", th, true, openNav);
@@ -164,13 +175,13 @@ final class Wide extends FrameLayout {
         boolean nav = NotiListener.navigating();
         if (nav) {
             String step = NotiListener.navStep, eta = NotiListener.navEta;
-            set(say[0], NotiListener.navDist.isEmpty() ? step : NotiListener.navDist + (step.isEmpty() ? "" : "  ·  " + step));
+            set(say[0], step.isEmpty() ? "الملاحة تعمل" : step);
             set(say[1], eta);
-            android.graphics.drawable.Drawable icon = NotiListener.navIcon;
-            if (arrow.getDrawable() != icon) { arrow.setImageDrawable(icon); if (icon != null) arrow.setColorFilter(th.sand, android.graphics.PorterDuff.Mode.SRC_IN); }
-            arrow.setVisibility(icon == null ? GONE : VISIBLE);
+            arrow.set(NotiListener.navIcon, th.sand);
+            set(far, NotiListener.navDist);
+            turn.setVisibility(VISIBLE);
         } else {
-            arrow.setVisibility(GONE);
+            turn.setVisibility(GONE);
             String t = PanelService.join(s.tripNow(), s.homeNow());
             set(say[0], t.isEmpty() ? "الرحلة تبدأ مع السير" : t);
             set(say[1], qiblaWords());

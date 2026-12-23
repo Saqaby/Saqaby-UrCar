@@ -22,6 +22,7 @@ final class Report {
         b.append("nav ").append(Prefs.nav(c)).append(", radio ").append(Prefs.radioSource(c)).append('\n');
         b.append("gps ").append(c.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == 0 ? 1 : 0)
                 .append(", notif ").append(NotiListener.allowed(c) ? 1 : 0).append(", over ").append(android.provider.Settings.canDrawOverlays(c) ? 1 : 0);
+        if (!NotiListener.navSaid.isEmpty()) b.append("\nturn ").append(NotiListener.navSaid);
         String f = fault(Crash.last(c));
         if (!f.isEmpty()) b.append('\n').append(f);
         return b.toString();

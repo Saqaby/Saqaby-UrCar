@@ -29,7 +29,7 @@ public class NotiListener extends NotificationListenerService {
      * until the notification goes. Not yet seen on the owner's screen; Waze's notification may say less.
      */
     static volatile String navDist = "", navStep = "", navEta = "";
-    static volatile android.graphics.drawable.Drawable navIcon;
+    static volatile android.graphics.Bitmap navIcon;   // the turn's arrow, made ready by Turn
     /** What a tap on the navigation notification opens: the app on its guidance screen. */
     static volatile android.app.PendingIntent navTap;
 
@@ -42,6 +42,8 @@ public class NotiListener extends NotificationListenerService {
         if (i != null) try { c.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) { }
     }
     static volatile String navPkg = "";
+    /** For the fault report: the app, whether a distance, a step and an arrival were read, and the arrow's kind. Not the words. */
+    static volatile String navSaid = "";
     static final String[] NAV_APPS = {"com.google.android.apps.maps", "com.waze", "com.here.app.maps", "net.osmand", "net.osmand.plus", "com.sygic.aura"};
     static boolean navigating() { return !navPkg.isEmpty() && !(navDist.isEmpty() && navStep.isEmpty()); }
 
@@ -81,10 +83,12 @@ public class NotiListener extends NotificationListenerService {
         android.os.Bundle x = n.extras;
         CharSequence t = x.getCharSequence(android.app.Notification.EXTRA_TITLE), s = x.getCharSequence(android.app.Notification.EXTRA_TEXT),
                 sub = x.getCharSequence(android.app.Notification.EXTRA_SUB_TEXT);
-        navDist = t == null ? "" : t.toString().trim();
-        navStep = s == null ? "" : s.toString().trim();
-        navEta = sub == null ? "" : sub.toString().trim();
-        try { navIcon = n.getLargeIcon() != null ? n.getLargeIcon().loadDrawable(this) : null; } catch (Exception e) { navIcon = null; }
+        String[] said = Turn.read(t == null ? "" : t.toString(), s == null ? "" : s.toString(), sub == null ? "" : sub.toString());
+        navDist = said[0]; navStep = said[1]; navEta = said[2];
+        android.graphics.drawable.Drawable d = null;
+        try { if (n.getLargeIcon() != null) d = n.getLargeIcon().loadDrawable(this); } catch (Exception ignored) { }
+        try { navIcon = Turn.arrow(d, navStep); } catch (Exception e) { navIcon = null; }
+        navSaid = pkg + " " + (navDist.isEmpty() ? 0 : 1) + (navStep.isEmpty() ? 0 : 1) + (navEta.isEmpty() ? 0 : 1) + " " + Turn.made;
         navTap = n.contentIntent;
         navPkg = sbn.getPackageName();
     }

@@ -194,6 +194,7 @@ final class Cockpit extends FrameLayout {
         g.put(foot, 31, 7.4f);
         d.wingLook = () -> {   // the next step, or a line over the words: the wing down to its foot is theirs, without the title and the source
             boolean line = d.alertBox.getVisibility() == VISIBLE || d.suggestBox.getVisibility() == VISIBLE, all = line || d.navBox.getVisibility() == VISIBLE;
+            d.navSize(line);
             foot.setVisibility(all ? GONE : VISIBLE);
             d.qTitle.setVisibility(line ? GONE : VISIBLE);
             LayoutParams l = (LayoutParams) box.getLayoutParams();

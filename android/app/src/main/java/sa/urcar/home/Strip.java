@@ -23,7 +23,7 @@ final class Strip {
     private final LinearLayout box;
     private final TextView left, prayer;
     private final Ui.Icon play;
-    private final android.widget.ImageView arrow;
+    private final Turn arrow;
     private boolean shown, day, navMode;
     private final Runnable home, toNav;
     private final android.util.DisplayMetrics m;
@@ -51,8 +51,7 @@ final class Strip {
         pb.setGravity(Gravity.CENTER);
         pb.addView(play, new LinearLayout.LayoutParams(30, 30));
         pb.setOnClickListener(v -> toggle.run());
-        arrow = new android.widget.ImageView(c);
-        arrow.setVisibility(View.GONE);
+        arrow = new Turn(c);
         LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(52, 52);
         al.setMarginEnd(12);
         box.addView(arrow, al);
@@ -127,20 +126,16 @@ final class Strip {
     private void mode(boolean nav) {
         if (nav == navMode) return;
         navMode = nav;
-        arrow.setVisibility(nav && arrow.getDrawable() != null ? View.VISIBLE : View.GONE);
+        arrow.setVisibility(nav && arrow.any() ? View.VISIBLE : View.GONE);
         place();
         if (shown) try { wm.updateViewLayout(box, lp); } catch (Exception ignored) { }
     }
     /** The guidance's next step: its arrow, «انعطف يمينًا إلى …» and «٣٥٠ م». */
-    void updateNav(boolean d, android.graphics.drawable.Drawable icon, String step, String dist, boolean playing) {
+    void updateNav(boolean d, android.graphics.Bitmap icon, String step, String dist, boolean playing) {
         mode(true);
         if (d != day) paint(d);
         Ui.Theme th = new Ui.Theme(d);
-        if (arrow.getDrawable() != icon) {
-            arrow.setImageDrawable(icon);
-            if (icon != null) arrow.setColorFilter(th.sand, android.graphics.PorterDuff.Mode.SRC_IN);
-        }
-        arrow.setVisibility(icon == null ? View.GONE : View.VISIBLE);
+        arrow.set(icon, th.sand);
         if (!step.contentEquals(prayer.getText())) prayer.setText(step);
         if (!dist.contentEquals(left.getText())) left.setText(dist);
         prayer.setTextColor(th.fg);

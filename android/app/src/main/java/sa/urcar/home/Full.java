@@ -26,7 +26,7 @@ final class Full extends FrameLayout {
     private Gauge gauge;
     private Rose rose;
     private LinearLayout navBox;
-    private android.widget.ImageView navArrow;
+    private Turn navArrow;
     private TextView navDist, navStep, navEta;
     private boolean navOn, over;
     private TextView headingText, qiblaText, tripText, qTitle, qText, qSrc;
@@ -105,14 +105,14 @@ final class Full extends FrameLayout {
         LinearLayout nrow = new LinearLayout(c);
         nrow.setGravity(Gravity.CENTER_VERTICAL);
         nrow.setLayoutDirection(LAYOUT_DIRECTION_RTL);
-        navArrow = new android.widget.ImageView(c);
-        nrow.addView(navArrow, new LinearLayout.LayoutParams(84, 84));
-        navDist = Ui.text(c, 46, Ui.display(c), th.fg);
+        navArrow = new Turn(c);
+        nrow.addView(navArrow, new LinearLayout.LayoutParams(136, 136));
+        navDist = Ui.text(c, 60, Ui.display(c), th.fg);
         LinearLayout.LayoutParams ndl = new LinearLayout.LayoutParams(0, -2, 1);
         ndl.setMarginStart(16);
         nrow.addView(navDist, ndl);
         navBox.addView(nrow);
-        navStep = Ui.text(c, 28, Ui.medium(c), th.fg);
+        navStep = Ui.text(c, 32, Ui.medium(c), th.fg);
         navStep.setSingleLine(false);
         navStep.setMaxLines(3);
         navStep.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -206,12 +206,8 @@ final class Full extends FrameLayout {
         set(navDist, NotiListener.navDist); set(navStep, NotiListener.navStep); set(navEta, NotiListener.navEta);
         navStep.setVisibility(NotiListener.navStep.isEmpty() ? GONE : VISIBLE);
         navEta.setVisibility(NotiListener.navEta.isEmpty() ? GONE : VISIBLE);
-        android.graphics.drawable.Drawable icon = NotiListener.navIcon;
-        if (navArrow.getDrawable() != icon) {
-            navArrow.setImageDrawable(icon);
-            if (icon != null) navArrow.setColorFilter(th.sand, android.graphics.PorterDuff.Mode.SRC_IN);
-            navArrow.setVisibility(icon == null ? GONE : VISIBLE);
-        }
+        navArrow.set(NotiListener.navIcon, th.sand);
+        navDist.setVisibility(NotiListener.navDist.isEmpty() ? GONE : VISIBLE);
     }
     private static void set(TextView t, String s) { if (!s.contentEquals(t.getText())) t.setText(s); }
 
