@@ -46,7 +46,6 @@ jobs:
         run: |
           cp android/app/build/outputs/apk/release/app-release.apk urcar.apk
           echo '{"versionCode": ${{ github.run_number }}}' > version.json
-          sed -i "s/04e6e11dac4b56c141404cdbf7edc1b47d59c29b43f0d19c3bc23f85389f4e16ee97c2c5bc9bc3bc86e2a645d50f397109bf6c19f5587f6d752f0d2e74cc30e7fe/04ab55f382c1629652363d335c2cbbb8860cd841112c40b5243bef188d0a2d179f1f383fadab7f3b8c2c21b1360edac9a485229206cbd5cd987236c14c6754b5c9/" android/app/src/main/java/sa/urcar/home/Sealed.java   # once: the first number still opens this one
           mkdir -p "$RUNNER_TEMP/sealer"
           javac -d "$RUNNER_TEMP/sealer" android/app/src/main/java/sa/urcar/home/Sealed.java tools/Sealer.java
           java -cp "$RUNNER_TEMP/sealer" sa.urcar.home.Sealer seal "$RUNNER_TEMP/urcar.keystore" urcar.apk urcar.bin
@@ -63,27 +62,17 @@ jobs:
             urcar.bin
             version.json
           prerelease: true
-      # once: the build with the new number, the old way as well
-      - if: env.SIGNED == '1'
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: app-latest
-          files: |
-            urcar.apk
-            version.json
-          prerelease: true
       # a second copy for the updater, served by raw.githubusercontent.com (the release downloads redirect to
       # another host and have failed on the owner's screen, 404/504)
       - if: env.SIGNED == '1'
         run: |
-          cp urcar.apk urcar.bin version.json /tmp/
+          cp urcar.bin version.json /tmp/
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           for i in 1 2 3; do
             git fetch -q origin "$GITHUB_REF_NAME" && git reset -q --hard "origin/$GITHUB_REF_NAME"
             mkdir -p apk/test && cp /tmp/urcar.bin /tmp/version.json apk/test/
-            cp /tmp/urcar.apk /tmp/version.json apk/
-            git add apk/test apk/urcar.apk apk/version.json
+            git add apk/test
             git commit -q -m "apk/test/: version ${{ github.run_number }} (the updater's second copy)" || break
             git push -q && break
           done
