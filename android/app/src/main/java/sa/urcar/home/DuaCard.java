@@ -80,27 +80,41 @@ final class DuaCard {
 
     /** host: the app's own page in front, or null (over another app). most: gone after so long even if the voice goes on; 0: with the voice. */
     static boolean show(Context c, String[] d, boolean day, ViewGroup host, long most) {
-        drop();
         View card = view(host != null ? host.getContext() : c, d, day);
-        int w = Math.round(c.getResources().getDisplayMetrics().widthPixels * .88f);
+        card.setOnClickListener(v -> drop());
+        return place(c, card, host, most, Math.round(c.getResources().getDisplayMetrics().widthPixels * .88f), false);
+    }
+    /** A card in the middle of the screen, in place of the one that is up. outside: a touch anywhere but on it takes it away at once (and still reaches what is there). */
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    static boolean place(Context c, View it, ViewGroup host, long most, int w, boolean outside) {
+        drop();
+        View card = it;
+        if (outside && host != null) {
+            FrameLayout all = new FrameLayout(host.getContext());
+            all.addView(it, new FrameLayout.LayoutParams(w, -2, Gravity.CENTER));
+            all.setOnTouchListener((v, e) -> { if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) H.post(() -> { if (now == v) drop(); }); return false; });
+            it.setClickable(true);   // the card's own ground is not outside it
+            card = all;
+        } else if (outside) it.setOnTouchListener((v, e) -> { if (e.getActionMasked() == android.view.MotionEvent.ACTION_OUTSIDE) drop(); return false; });
         try {
             if (host != null) {
                 card.setElevation(30);
-                host.addView(card, new FrameLayout.LayoutParams(w, -2, Gravity.CENTER));
+                host.addView(card, outside ? new FrameLayout.LayoutParams(-1, -1) : new FrameLayout.LayoutParams(w, -2, Gravity.CENTER));
             } else {
                 if (!android.provider.Settings.canDrawOverlays(c)) return false;
                 WindowManager.LayoutParams lp = new WindowManager.LayoutParams(w, WindowManager.LayoutParams.WRAP_CONTENT,
                         WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, PixelFormat.TRANSLUCENT);
+                        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                                | (outside ? WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH : 0), PixelFormat.TRANSLUCENT);
                 lp.gravity = Gravity.CENTER;
                 ((WindowManager) c.getSystemService(Context.WINDOW_SERVICE)).addView(card, lp);
             }
         } catch (Exception e) { return false; }
         now = card;
-        card.setOnClickListener(v -> drop());
         card.setAlpha(0f); card.setScaleX(.92f); card.setScaleY(.92f);
         card.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(500).start();
-        H.postDelayed(() -> leave(card), most > 0 ? most : 180_000);   // the voice's end takes it away; this only if that never comes
+        final View up = card;
+        H.postDelayed(() -> leave(up), most > 0 ? most : 180_000);   // the voice's end takes it away; this only if that never comes
         return true;
     }
     /** The voice ended: a moment to finish reading, then gone. */

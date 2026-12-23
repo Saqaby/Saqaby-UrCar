@@ -65,7 +65,7 @@ public class PanelService extends Service implements Panel.Actions {
     private int restFor;
     private boolean khatmaPausedByStop, khatmaMoved;
     private double[] wx;   // {°C, code}
-    private long wxAt, fmAt, updAt;
+    private long wxAt, wxTriedAt, fmAt, updAt;
     private double wxLat, wxLon;
     private String lastFg = "", playedFor = "";
     private LocationManager lm;
@@ -110,11 +110,6 @@ public class PanelService extends Service implements Panel.Actions {
         library.step = d -> h.post(() -> libraryStep(d));   // the wheel's next and previous
         PrayerMath.method = Prefs.of(this).getString("calc", "isna");
         Ui.palette(this);
-        if (!Prefs.of(this).getBoolean("vol_restored", false)) {   // the volume gestures (v106-109) may have left it low
-            android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
-            am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC), 0);
-            Prefs.of(this).edit().putBoolean("vol_restored", true).apply();
-        }
         day.lat = Prefs.of(this).getFloat("lat", (float) day.lat);
         day.lon = Prefs.of(this).getFloat("lon", (float) day.lon);
         startLocation();
@@ -172,6 +167,7 @@ public class PanelService extends Service implements Panel.Actions {
             if (panel != null && HomeActivity.resumed) draw(now);
             strip(now);
             background(now);
+            offerUpdate(now);
             h.postDelayed(this, 1000);
         }
     };
@@ -229,7 +225,7 @@ public class PanelService extends Service implements Panel.Actions {
             boolean fresh = now - fixAt < 6000, moving = fresh && kmh >= 10;
             drive.showParked(Ui.youth() && stoodAt > 0 && now - stoodAt >= STILL_MS ? parkedNow(now, cur) : null, Math.max(0, way));
             drive.showDim(d ? 0 : lateNow(now));
-            drive.showSpeed(fresh ? Math.round(kmh) : (fixAt == 0 ? -1 : 0), fresh ? bearing : -1, limitNow());
+            drive.showSpeed(Math.round(speedNow(now)), fresh ? bearing : -1, limitNow());
             drive.showQibla(day.qibla());
             // Radarbot first; else dust (dustNow)
             String alert = now - NotiListener.radarAt < 20_000 ? NotiListener.radar : null;
@@ -284,7 +280,7 @@ public class PanelService extends Service implements Panel.Actions {
      * visibility 2 km from the rain). Dense: under 1 km.
      */
     private boolean dustNow(long now) {
-        if (dust < 150 || now - dustAt > 3 * 3600_000L || wx == null || wx.length < 3) return false;
+        if (dust < 150 || now - dustAt > 3 * 3600_000L || now - wxAt > 3600_000L || wx == null || wx.length < 3) return false;
         double vis = wx[2];
         int code = (int) wx[1];
         return vis >= 0 && vis < 5000 && code <= 3;
@@ -449,12 +445,12 @@ public class PanelService extends Service implements Panel.Actions {
     private void background(long now) {
         if (!Net.online(this)) return;
         boolean moved = Day.km(wxLat, wxLon, day.lat, day.lon) > 10;
-        if (now - wxAt > 30 * 60_000L || moved) {
-            wxAt = now; wxLat = day.lat; wxLon = day.lon;
+        if ((now - wxAt > 30 * 60_000L || moved) && now - wxTriedAt > 3 * 60_000L) {   // its age counts from the last answer, not from the last question
+            wxTriedAt = now;
             final double la = day.lat, lo = day.lon;
             new Thread(() -> {
                 double[] r = Net.weather(la, lo);
-                if (r != null) h.post(() -> { wx = r; wxAt = System.currentTimeMillis(); });
+                if (r != null) h.post(() -> { wx = r; wxAt = System.currentTimeMillis(); wxLat = la; wxLon = lo; });
                 double d = Net.dust(la, lo);
                 if (d >= 0) h.post(() -> { dust = d; dustAt = System.currentTimeMillis(); });
             }).start();
@@ -464,17 +460,29 @@ public class PanelService extends Service implements Panel.Actions {
     }
 
     // ---------------------------------------------------------------- GPS
+    private long keptAt;
+    private double keptLat = 999, keptLon = 999;
+    /** The place kept on the screen: every 30 seconds, and where the car slows to a stop (the power may go at once). */
+    private void keepPlace(boolean must) {
+        long now = System.currentTimeMillis();
+        if (!must && now - keptAt < 30_000 && !(kmh < 4 && Day.km(keptLat, keptLon, day.lat, day.lon) > 0.03)) return;
+        keptAt = now; keptLat = day.lat; keptLon = day.lon;
+        Prefs.of(this).edit().putFloat("lat", (float) day.lat).putFloat("lon", (float) day.lon).apply();
+    }
+    /** Before a page saves «here» as the home or the work: the place of this moment, if there has been one. */
+    static void placeNow() { if (live != null && live.keptAt > 0) live.keepPlace(true); }
     private final LocationListener gps = new LocationListener() {
         @Override public void onLocationChanged(Location l) {
             day.lat = l.getLatitude(); day.lon = l.getLongitude();
             if (LocationManager.GPS_PROVIDER.equals(l.getProvider()) || l.hasSpeed()) {
+                if (!l.hasSpeed() && kmh >= 4 && System.currentTimeMillis() - fixAt < 30_000) { keepPlace(false); return; }   // a fix without a speed says nothing of a car that was moving
                 kmh = l.hasSpeed() ? l.getSpeed() * 3.6f : 0;
                 trip(l, System.currentTimeMillis());
                 // GPS gives a heading only while moving; below 5 km/h it wanders, so the last one stays
                 bearing = l.hasBearing() && kmh >= 5 ? l.getBearing() : -1;
                 fixAt = System.currentTimeMillis();
             }
-            Prefs.of(PanelService.this).edit().putFloat("lat", (float) day.lat).putFloat("lon", (float) day.lon).apply();
+            keepPlace(false);
         }
         @Override public void onStatusChanged(String p, int s, Bundle b) { }
         @Override public void onProviderEnabled(String p) { }
@@ -534,7 +542,7 @@ public class PanelService extends Service implements Panel.Actions {
         android.content.SharedPreferences p = Prefs.of(this);
         float hl = p.getFloat("home_lat", 999), ho = p.getFloat("home_lon", 999);
         return hl <= 90 && (Day.km(hl, ho, l.getLatitude(), l.getLongitude()) <= 0.2
-                || Day.km(hl, ho, p.getFloat("lat", 999), p.getFloat("lon", 999)) <= 0.2);   // «lat» is still the fix before this one
+                || Day.km(hl, ho, p.getFloat("lat", 999), p.getFloat("lon", 999)) <= 0.2);   // «lat» is still a fix before this one
     }
     private void ride() {
         duaKind = "riding";
@@ -604,16 +612,27 @@ public class PanelService extends Service implements Panel.Actions {
     private String duaUp = "";
     private void duaCard(String which) {
         if (which != null) { duaCard(which, NotiListener.navigating() ? 8000 : 0); return; }
-        DuaCard.end();
+        if (!duaUp.isEmpty()) DuaCard.end();
         if (rideNext) { rideNext = false; h.postDelayed(this::ride, 3300); }
     }
     private boolean duaCard(String which, long most) {
         String[] d = duas.get(which);
         if (d == null) return false;
+        if (duaUp.isEmpty() && DuaCard.up()) Updater.offered = false;   // the update's card gives way, and comes back
         duaUp = which;
         android.view.ViewGroup host = HomeActivity.live != null && HomeActivity.resumed ? HomeActivity.live.page() : SettingsActivity.front;
         if (host == null && Updater.installing()) return false;
         return DuaCard.show(this, d, themeDay(System.currentTimeMillis()), host, most);
+    }
+    /** A version waits: its card, with a big «تثبيت», for 20 seconds (12 while guiding, a minute while standing); a touch beside it takes it away. Again at the next check. */
+    private void offerUpdate(long now) {
+        if (Updater.waiting == 0 || Updater.offered || DuaCard.up() || CityCard.up() || Updater.installing()) return;
+        android.view.ViewGroup host = HomeActivity.live != null && HomeActivity.resumed ? HomeActivity.live.page() : SettingsActivity.front;
+        if (host == null && !android.provider.Settings.canDrawOverlays(this)) return;
+        android.view.View card = UpdateCard.view(host != null ? host.getContext() : this, Updater.waiting, themeDay(now), () -> { DuaCard.drop(); Updater.go(this); });
+        duaUp = "";
+        Updater.offered = true;
+        DuaCard.place(this, card, host, stoodAt > 0 && now - stoodAt >= STILL_MS ? 60_000 : NotiListener.navigating() ? 12_000 : 20_000, UpdateCard.width(this), true);
     }
     void testDua(String which) {
         if (which.equals("leave")) leave(false);
@@ -756,11 +775,13 @@ public class PanelService extends Service implements Panel.Actions {
         launchPkg(nav);   // it takes no search from another app
         Toast.makeText(this, "ابحث عن «" + what + "» في " + Prefs.navName(this, nav), Toast.LENGTH_LONG).show();
     }
+    /** The speed to show, or -1: not known. A car last heard of standing still stands at 0; one last heard of moving (a tunnel) is not at 0. */
+    private float speedNow(long now) { return now - fixAt < 6000 ? kmh : fixAt == 0 || kmh >= 4 ? -1 : 0; }
     /** For the full-screen gauge: {km/h or -1 without a recent fix, bearing or -1, qibla}. */
     float[] driveNow() {
         long now = System.currentTimeMillis();
         boolean fresh = now - fixAt < 6000;
-        return new float[]{fresh ? kmh : (fixAt == 0 ? -1 : 0), fresh ? bearing : -1, day.qibla(), limitNow()};
+        return new float[]{speedNow(now), fresh ? bearing : -1, day.qibla(), limitNow()};
     }
     /** The speed limit to show: the last one found, for 8 seconds and 150 m (a moment off the road's line keeps it); else 0. */
     int limitNow() {
@@ -843,7 +864,7 @@ public class PanelService extends Service implements Panel.Actions {
         if (cur.isEmpty() || now - last < 3 * 3600_000L) return;   // the first city ever is not «new»
         Prefs.of(this).edit().putLong("welcomed_" + c, now).apply();
         if (HomeActivity.live != null && HomeActivity.resumed) { welcomeCity = ""; HomeActivity.live.welcome(c); }
-        else if (!Updater.installing() && CityCard.show(this, c, themeDay(now))) welcomeCity = "";   // over the app in front
+        else if (!Updater.installing() && !DuaCard.up() && CityCard.show(this, c, themeDay(now))) welcomeCity = "";   // over the app in front
         else { welcomeCity = c; welcomeAt = now; }
     }
 
@@ -982,14 +1003,14 @@ public class PanelService extends Service implements Panel.Actions {
     /**
      * «هل ألحق الصلاة؟»: while moving with a mosque ahead (the one beside the mosque's symbol), the minutes to it against
      * the minutes to the iqama. The road is taken as a third longer than the straight line, at the car's speed (30 km/h at
-     * least); two minutes are kept for parking and walking in.
+     * least). The two times only: the car knows neither the road nor its traffic, so it does not say «تلحق».
      */
     private String catchPrayer(long now) {
         int[] a = awaitingIqama(now);
         if (a == null || ahead == null || mosques == null || now - fixAt > 6000 || kmh < 10) return null;
         double k = Day.km(day.lat, day.lon, mosques.lat((int) ahead[0]), mosques.lon((int) ahead[0]));
         int eta = (int) Math.ceil(k * 1.3 / Math.max(kmh, 30) * 60);
-        return "الإقامة بعد " + Ui.minutes(a[1]) + "، والمسجد على " + Ui.minutes(Math.max(1, eta)) + (eta + 2 <= a[1] ? ": تلحق" : ": قد لا تلحق");
+        return "الإقامة بعد " + Ui.minutes(a[1]) + "، والمسجد على نحو " + Ui.minutes(Math.max(1, eta));
     }
 
     /** Two fingers on the home screen: what plays stops, and what was stopped this way plays again. */

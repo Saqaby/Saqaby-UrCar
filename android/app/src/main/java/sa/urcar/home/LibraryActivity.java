@@ -221,7 +221,7 @@ public class LibraryActivity extends Activity {
         float u = page.u;
         for (int i = 0; i < 114; i++) {   // the number filled: that surah is on the screen; the whole pill lit: it plays
             if (numbers[i] == null) continue;
-            boolean k = LibStore.file(this, id, i + 1).length() > 0, on = i + 1 == now;
+            boolean k = LibStore.has(this, id, i + 1), on = i + 1 == now;
             if (!all && k == kept[i]) continue;
             kept[i] = k;
             View row = (View) numbers[i].getParent();
@@ -379,7 +379,7 @@ public class LibraryActivity extends Activity {
             TextView t = surahViews[i];
             if (t == null) continue;
             t.setAlpha(chosenR == null || Khatma.has(chosenR, i + 1) ? 1f : .3f);   // not by this reciter
-            boolean k = LibStore.file(this, id, i + 1).length() > 0;
+            boolean k = LibStore.has(this, id, i + 1);
             if (!all && k == kept[i]) continue;
             kept[i] = k;
             t.setBackground(k ? Ui.box(th.panel, th.sand, 14, 4) : Ui.box(th.panel, th.line, 14));

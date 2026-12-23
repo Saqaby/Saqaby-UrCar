@@ -24,12 +24,27 @@ final class LibStore {
 
     static File dir(Context c, String id) { return new File(c.getFilesDir(), "library/" + id); }
     static File file(Context c, String id, int s) { return new File(dir(c, id), String.format(java.util.Locale.US, "%03d.mp3", s)); }
-    static int count(Context c, String id) {
-        String[] l = dir(c, id).list();
-        int n = 0;
-        if (l != null) for (String x : l) if (x.endsWith(".mp3")) n++;
-        return n;
+    /** reciter -> {how many, then each surah: 1 on the screen}: the folder is read once, and again after a download or a deletion. */
+    private static final Map<String, int[]> index = new java.util.HashMap<>();
+    private static int[] index(Context c, String id) {
+        synchronized (index) {
+            int[] a = index.get(id);
+            if (a != null) return a;
+            a = new int[115];
+            File[] l = dir(c, id).listFiles();
+            if (l != null) for (File x : l) {
+                String n = x.getName();
+                if (!n.matches("\\d{3}\\.mp3") || x.length() == 0) continue;
+                int s = Integer.parseInt(n.substring(0, 3));
+                if (s >= 1 && s <= 114) { a[s] = 1; a[0]++; }
+            }
+            index.put(id, a);
+            return a;
+        }
     }
+    private static void changed(String id) { synchronized (index) { index.remove(id); } }
+    static int count(Context c, String id) { return index(c, id)[0]; }
+    static boolean has(Context c, String id, int s) { return index(c, id)[s] == 1; }
     static long bytes(Context c, String id) {
         File[] l = dir(c, id).listFiles();
         long n = 0;
@@ -62,6 +77,7 @@ final class LibStore {
                 catch (Exception e) {
                     try { Net.download(url, f); } catch (Exception e2) { failed++; new File(f.getPath() + ".part").delete(); }
                 }
+                changed(id);
             }
             boolean stopped = cancel.remove(id);
             running.remove(id);
@@ -77,5 +93,6 @@ final class LibStore {
         File[] l = dir(c, id).listFiles();
         if (l != null) for (File x : l) x.delete();
         dir(c, id).delete();
+        changed(id);
     }
 }

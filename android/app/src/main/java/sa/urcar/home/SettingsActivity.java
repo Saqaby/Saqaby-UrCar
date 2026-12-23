@@ -189,6 +189,7 @@ public class SettingsActivity extends Activity {
         for (String[] d : new String[][]{{"home", "البيت"}, {"work", "العمل"}}) {
             boolean saved = Prefs.of(this).getFloat(d[0] + "_lat", 999) < 90;
             dest.addView(chip("احفظ موقعي الآن كـ" + d[1] + (saved ? " (محفوظ)" : ""), saved, () -> {
+                PanelService.placeNow();
                 Prefs.of(this).edit().putFloat(d[0] + "_lat", Prefs.of(this).getFloat("lat", 999)).putFloat(d[0] + "_lon", Prefs.of(this).getFloat("lon", 999)).apply();
                 Toast.makeText(this, "حُفظ " + d[1] + " على موقع السيارة الآن", Toast.LENGTH_SHORT).show();
                 build();
@@ -368,7 +369,7 @@ public class SettingsActivity extends Activity {
             iq.addView(chip(Day.NAMES[k] + " " + Ui.ar(m), false, () -> { Prefs.of(this).edit().putInt("iqama_" + k, m >= 30 ? 5 : m + 5).apply(); build(); }));
         }
         list.addView(iq, new LinearLayout.LayoutParams(-1, -2) {{ topMargin = 12; }});
-        list.addView(note("بعد الأذان يصير الشريط: «العصر: الإقامة بعد ٨ دقائق». وإن كنت تسير وأمامك مسجد يظهر: «الإقامة بعد ٨ دقائق، والمسجد على ٤ دقائق: تلحق». الأرقام أعلاه دقائق الانتظار بين الأذان والإقامة: اضغط الصلاة لتغييرها بحسب مسجدك (من ٥ إلى ٣٠). التقدير تقريبي، ولا يُحسب للجمعة."));
+        list.addView(note("بعد الأذان يصير الشريط: «العصر: الإقامة بعد ٨ دقائق». وإن كنت تسير وأمامك مسجد يظهر: «الإقامة بعد ٨ دقائق، والمسجد على نحو ٤ دقائق». الأرقام أعلاه دقائق الانتظار بين الأذان والإقامة: اضغط الصلاة لتغييرها بحسب مسجدك (من ٥ إلى ٣٠). التقدير تقريبي، ولا يُحسب للجمعة."));
 
         head("إيماءات الصوت");
         toggle("gestures", true, null);

@@ -61,6 +61,8 @@ final class CityCard {
         }
     }
 
+    private static long until;
+    static boolean up() { return System.currentTimeMillis() < until; }
     /** False when Android does not allow it (no permission): the welcome then waits for the home screen. */
     static boolean show(Context c, String city, boolean day) {
         if (!android.provider.Settings.canDrawOverlays(c)) return false;
@@ -71,6 +73,7 @@ final class CityCard {
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, PixelFormat.TRANSLUCENT);
         lp.gravity = Gravity.CENTER;
         try { wm.addView(card, lp); } catch (Exception e) { return false; }
+        until = System.currentTimeMillis() + 7000;
         card.setAlpha(0f); card.setScaleX(.85f); card.setScaleY(.85f);
         card.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(700)
                 .setInterpolator(new android.view.animation.OvershootInterpolator(1.2f)).start();

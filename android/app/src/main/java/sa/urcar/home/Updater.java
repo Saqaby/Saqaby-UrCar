@@ -67,10 +67,10 @@ final class Updater {
             }
             if (theirs < 0) throw last;
             if (theirs <= ours) { said(c, "محدّثة: الإصدار " + Ui.ar(ours)); if (manual) toast(c, "سيارتك محدّثة (الإصدار " + Ui.ar(ours) + ")"); return; }
+            if (ready(c, theirs)) { offer(c); return; }   // downloaded before and not installed
             if (manual) toast(c, "يُنزَّل الإصدار " + Ui.ar(theirs) + "…");
-            File dir = new File(c.getFilesDir(), "update");   // not the cache, which Android may empty while it is written
+            File apk = apk(c, theirs), dir = apk.getParentFile();
             dir.mkdirs();
-            File apk = new File(dir, "urcar-" + theirs + ".apk");
             File[] old = dir.listFiles();
             if (old != null) for (File f : old) if (!f.equals(apk)) f.delete();
             new File(c.getCacheDir(), "urcar.apk").delete();
@@ -90,16 +90,45 @@ final class Updater {
             }
             if (!got) throw last;
             said(c, "نُزّل الإصدار " + Ui.ar(theirs) + "، وينتظر «تثبيت»");
-            installingAt = System.currentTimeMillis();
-            if (PanelService.live != null) PanelService.live.stripReset();
-            try { install(c, apk); }
-            catch (Exception e) { sleep(2000); install(c, apk); }   // once more, in a new session
+            waiting = theirs;
+            offer(c);
         } catch (Exception e) {
             said(c, "لم أصل إلى التحديث: " + e.getClass().getSimpleName() + (e.getMessage() == null ? "" : " (" + e.getMessage() + ")"));
             if (manual) toast(c, e instanceof java.net.UnknownHostException ? "لا إنترنت في الشاشة الآن: وصّلها بشبكة الجوال ثم أعد المحاولة"
                     : "لم أصل إلى التحديث: " + e.getClass().getSimpleName() + (e.getMessage() == null ? "" : " (" + e.getMessage() + ")"));
         }
     }
+    // ---------------------------------------------------------------- the card with «تثبيت»
+    /** The version downloaded and not yet installed (0: none), and whether its card has been shown since the last check. */
+    static volatile int waiting;
+    static volatile boolean offered;
+    private static File apk(Context c, int version) { return new File(new File(c.getFilesDir(), "update"), "urcar-" + version + ".apk"); }   // not the cache, which Android may empty while it is written
+    private static boolean ready(Context c, int version) {
+        android.content.pm.PackageInfo p = null;
+        try { if (apk(c, version).exists()) p = c.getPackageManager().getPackageArchiveInfo(apk(c, version).getPath(), 0); } catch (Exception ignored) { }
+        if (p == null || p.versionCode != version || !c.getPackageName().equals(p.packageName)) return false;   // half a file is not read as an app
+        waiting = version;
+        return true;
+    }
+    /** PanelService shows the card at its next second (after a du'a's card, or when the home is back if it may not lie over apps). */
+    private static void offer(Context c) { offered = false; if (PanelService.live == null) go(c); }
+    /** «تثبيت» on the card: Android then asks once more itself. */
+    static void go(Context c) {
+        final int v = waiting;
+        installingAt = System.currentTimeMillis();
+        if (PanelService.live != null) PanelService.live.stripReset();
+        new Thread(() -> {
+            try {
+                try { install(c, apk(c, v)); }
+                catch (Exception e) { sleep(2000); install(c, apk(c, v)); }   // once more, in a new session
+            } catch (Exception e) {
+                installingAt = 0;
+                said(c, "لم يكتمل التثبيت (" + e.getMessage() + ")");
+                toast(c, "لم يكتمل التحديث");
+            }
+        }).start();
+    }
+
     /** An APK is a zip of some size: «PK» first, more than half a megabyte. */
     private static boolean isApk(File f) {
         if (f.length() < 500_000) return false;

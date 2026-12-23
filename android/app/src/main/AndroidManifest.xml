@@ -17,7 +17,7 @@
     <!-- the WebView's microphone (WebRTC) needs it besides RECORD_AUDIO -->
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
-    <application android:label="سيارتك" android:supportsRtl="true"
+    <application android:allowBackup="false" android:label="سيارتك" android:supportsRtl="true"
         android:icon="@android:drawable/ic_menu_compass"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
 

@@ -81,7 +81,7 @@ final class Net {
     static double[] weather(double lat, double lon) {
         try {
             JSONObject j = new JSONObject(get(String.format(java.util.Locale.US,
-                    "https://api.open-meteo.com/v1/forecast?latitude=%.3f&longitude=%.3f&current=temperature_2m,weather_code,visibility", lat, lon)));
+                    "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f&current=temperature_2m,weather_code,visibility", lat, lon)));
             JSONObject cur = j.getJSONObject("current");
             return new double[]{cur.getDouble("temperature_2m"), cur.optInt("weather_code", 0), cur.optDouble("visibility", -1)};
         } catch (Exception e) { return null; }
@@ -91,7 +91,7 @@ final class Net {
     static double dust(double lat, double lon) {
         try {
             JSONObject c = new JSONObject(get(String.format(java.util.Locale.US,
-                    "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=%.3f&longitude=%.3f&current=pm10,dust", lat, lon))).getJSONObject("current");
+                    "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=%.2f&longitude=%.2f&current=pm10,dust", lat, lon))).getJSONObject("current");
             return Math.max(c.optDouble("pm10", 0), c.optDouble("dust", 0));
         } catch (Exception e) { return -1; }
     }
