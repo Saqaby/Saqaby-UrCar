@@ -19,17 +19,18 @@ import android.widget.TextView;
  */
 public class SetupActivity extends PageActivity {
     static final int STEPS = 12;
-    private int step;
+    private int step, only = -1;   // only: one step alone, from the settings
     private final Handler h = new Handler(Looper.getMainLooper());
     private TextView live, under;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         if (Guest.on(this)) { finish(); return; }
-        step = Math.max(0, Math.min(STEPS - 1, Prefs.of(this).getInt("setup_step", 0)));
+        only = getIntent().getIntExtra("only", -1);
+        step = Math.max(0, Math.min(STEPS - 1, only >= 0 ? only : Prefs.of(this).getInt("setup_step", 0)));
     }
     @Override protected void onPause() { h.removeCallbacksAndMessages(null); super.onPause(); }
-    @Override public void onBackPressed() { if (step > 0) go(step - 1); else super.onBackPressed(); }
+    @Override public void onBackPressed() { if (only < 0 && step > 0) go(step - 1); else super.onBackPressed(); }
     @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) { if (PanelService.live != null) PanelService.live.startLocation(); build(); }
 
     private void go(int to) { step = to; Prefs.of(this).edit().putInt("setup_step", to).apply(); build(); }
@@ -48,10 +49,13 @@ public class SetupActivity extends PageActivity {
         h.removeCallbacksAndMessages(null);
         live = under = null;
         String[] names = {"أهلًا بك في سيارتك", "شاشتك", "جهة السائق", "حدود الشاشة", "حجم الصفحات", "التصميم واللون", "الموقع", "تطبيق الملاحة", "الإشعارات والبطاقات", "الصوت", "الأذان والختمة", "المراجعة"};
-        frame(names[step], "الخطوة " + Ui.ar(step + 1) + " من " + Ui.ar(STEPS));
+        frame(names[step], only >= 0 ? "" : "الخطوة " + Ui.ar(step + 1) + " من " + Ui.ar(STEPS));
+        if (only >= 0) act(Ui.Icon.DONE, "تم", true, () -> { PanelService.prefsChanged = true; finish(); });
+        else {
         if (step < STEPS - 1) act(Ui.Icon.DONE, step == 0 ? "ابدأ" : "التالي", true, () -> go(step + 1)); else act(Ui.Icon.DONE, "ابدأ القيادة", true, this::done);
         if (step > 0) act(Ui.Icon.BACK, "السابق", false, () -> go(step - 1));
         if (step == 0) act(Ui.Icon.NEXTUP, "تخطَّ الإعداد", false, () -> go(STEPS - 1));
+        }
         switch (step) {
             case 0: welcome(); break;
             case 1: screen(); break;
@@ -111,7 +115,7 @@ public class SetupActivity extends PageActivity {
     /** Pills, folding onto new lines. */
     private void pills(LinearLayout to, Object[][] all) {
         if ((to.getGravity() & Gravity.HORIZONTAL_GRAVITY_MASK) != Gravity.CENTER_HORIZONTAL) {
-            SettingsActivity.Flow f = new SettingsActivity.Flow(this);
+            Round.Flow f = new Round.Flow(this);
             for (Object[] o : all) f.addView(pill((String) o[0], (Boolean) o[1], (Runnable) o[2]));
             to.addView(f, new LinearLayout.LayoutParams(-1, -2) {{ topMargin = px(2.4f); }});
             return;
@@ -276,7 +280,7 @@ public class SetupActivity extends PageActivity {
         pills(c, new Object[][]{opt("كاملًا", a.equals("full"), () -> { Prefs.put(this, "adhan", "full"); build(); }), opt("التكبير الأول", a.equals("takbir"), () -> { Prefs.put(this, "adhan", "takbir"); build(); }), opt("بلا صوت", a.equals("silent"), () -> { Prefs.put(this, "adhan", "silent"); build(); })});
         say(c, "ختمة السيارة" + (who.isEmpty() ? "" : "، بصوت " + who), 3.6f, th.sand, true);
         pills(c, new Object[][]{opt("تبدأ مع الرحلة", k, () -> { Prefs.of(this).edit().putBoolean("khatma_auto", true).apply(); build(); }), opt("بالزر فقط", !k, () -> { Prefs.of(this).edit().putBoolean("khatma_auto", false).apply(); build(); }),
-                opt("غيّر القارئ", false, () -> { Prefs.put(this, "set_tab", "quran"); open(new Intent(this, SettingsActivity.class)); })});
+                opt("غيّر القارئ", false, () -> { Prefs.put(this, "set_tab", "quran"); open(new Intent(this, SettingsActivity.class).putExtra("open", "reciter")); })});
     }
     private void review() {
         LinearLayout c = middle();

@@ -70,7 +70,7 @@ public class CareActivity extends FormPage {
             half[0].addView(card, new LinearLayout.LayoutParams(-1, -2) {{ bottomMargin = px(1.2f); }});
         }
         half[1].addView(words("أضف", 3, th.sand, true), new LinearLayout.LayoutParams(-1, -2) {{ bottomMargin = px(1); }});
-        SettingsActivity.Flow f = new SettingsActivity.Flow(this);
+        Round.Flow f = new Round.Flow(this);
         for (String[] k : Care.KINDS) {
             boolean has = false;
             for (Care.Item i : items) has |= i.kind.equals(k[0]);

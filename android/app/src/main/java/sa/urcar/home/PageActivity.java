@@ -21,7 +21,7 @@ abstract class PageActivity extends Activity {
     Ui.Theme th;
     float u;
     FrameLayout stage;
-    private Round.Page page;
+    Round.Page page;   // «العصري» only
     private LinearLayout bar;
     private TextView[] say;
     private View cover;
@@ -43,11 +43,13 @@ abstract class PageActivity extends Activity {
     @Override protected void onResume() { super.onResume(); build(); h.post(guard); }
     @Override protected void onPause() { h.removeCallbacksAndMessages(null); super.onPause(); }
 
+    /** «رجوع». */
+    void back() { finish(); }
     /** The page's frame, empty: its name and a line under it. */
     void frame(String title, String sub) {
         cover = null;
         if (Ui.youth()) {
-            page = new Round.Page(this, th, this::finish);
+            page = new Round.Page(this, th, this::back);
             stage = page.stage;
             say = page.say(th);
             setContentView(page);
@@ -70,7 +72,7 @@ abstract class PageActivity extends Activity {
             l.topMargin = px(1.6f);
             root.addView(stage, l);
             setContentView(root);
-            barButton("رجوع", false, this::finish);
+            barButton("رجوع", false, this::back);
         }
         say[0].setText(title);
         say[1].setText(sub == null ? "" : sub);

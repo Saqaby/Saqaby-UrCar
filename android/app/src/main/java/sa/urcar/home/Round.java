@@ -166,26 +166,31 @@ final class Round {
         }
     }
 
-    /** Cards in two columns, each put where there is more room (the settings). */
-    static final class Masonry extends ViewGroup {
-        private final int gap;
-        Masonry(Context c, int gap) { super(c); this.gap = gap; }
-        private int run(int w, boolean lay) {
-            int cw = (w - gap) / 2;
-            int[] y = {0, 0};
+    /** A row that wraps to the next line when it runs out of room. */
+    static final class Flow extends LinearLayout {
+        Flow(android.content.Context c) { super(c); }
+        @Override protected void onMeasure(int ws, int hs) {
+            int w = MeasureSpec.getSize(ws), x = 0, y = 0, rowH = 0;
             for (int i = 0; i < getChildCount(); i++) {
-                View v = getChildAt(i);
-                if (!lay) v.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
-                int k = y[0] <= y[1] ? 0 : 1, x = k == 0 ? w - cw : 0;   // the right column first
-                if (lay) v.layout(x, y[k], x + cw, y[k] + v.getMeasuredHeight());
-                y[k] += v.getMeasuredHeight() + gap;
+                View ch = getChildAt(i);
+                measureChild(ch, MeasureSpec.makeMeasureSpec(w, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+                int cw = ch.getMeasuredWidth() + 14;
+                if (x > 0 && x + cw - 14 > w) { x = 0; y += rowH + 12; rowH = 0; }
+                x += cw; rowH = Math.max(rowH, ch.getMeasuredHeight());
             }
-            return Math.max(y[0], y[1]);
+            setMeasuredDimension(w, y + rowH);
         }
-        @Override protected void onMeasure(int ws, int hs) { int w = MeasureSpec.getSize(ws); setMeasuredDimension(w, run(w, false)); }
-        @Override protected void onLayout(boolean changed, int l, int t, int r, int b) { run(r - l, true); }
+        @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            int w = r - l, x = 0, y = 0, rowH = 0;
+            for (int i = 0; i < getChildCount(); i++) {
+                View ch = getChildAt(i);
+                int cw = ch.getMeasuredWidth(), chh = ch.getMeasuredHeight();
+                if (x > 0 && x + cw + 14 > w + 14) { x = 0; y += rowH + 12; rowH = 0; }
+                ch.layout(w - x - cw, y, w - x, y + chh);   // right to left
+                x += cw + 14; rowH = Math.max(rowH, chh);
+            }
+        }
     }
-
     /** Round things in staggered rows, as a honeycomb (the apps). */
     static final class Honey extends ViewGroup {
         private final int cw, ch;

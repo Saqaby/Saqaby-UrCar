@@ -27,7 +27,7 @@ public class DiagActivity extends PageActivity {
         for (Diag.Row r : rows) { if (r.state == Diag.BAD) bad++; if (r.state == Diag.WARN) warn++; }
         frame("التشخيص", bad + warn == 0 ? "كل شيء سليم" : (bad > 0 ? Ui.ar(bad) + (bad == 1 ? " يحتاج إصلاحًا" : " تحتاج إصلاحًا") : "") + (bad > 0 && warn > 0 ? "، و" : "") + (warn > 0 ? Ui.ar(warn) + " للانتباه" : ""));
         act(Ui.Icon.NEXTUP, "أعد الاختبار", true, () -> { Diag.netTried = 0; tried = false; build(); });
-        act(Ui.Icon.INFO, "أبلغ عن مشكلة", false, () -> { Prefs.put(this, "set_tab", "about"); startActivity(new android.content.Intent(this, SettingsActivity.class)); });
+        act(Ui.Icon.INFO, "أبلغ عن مشكلة", false, () -> { Prefs.put(this, "set_tab", "about"); startActivity(new android.content.Intent(this, SettingsActivity.class).putExtra("open", "report")); });
         if (!Guest.on(this)) act(Ui.Icon.WHY, "لماذا؟", false, () -> startActivity(new android.content.Intent(this, WhyActivity.class)));
         LinearLayout list = column();
         // what needs a hand first, then the rest as they are

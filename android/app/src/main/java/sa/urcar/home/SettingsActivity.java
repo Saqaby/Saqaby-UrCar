@@ -1,11 +1,15 @@
 package sa.urcar.home;
 
-import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
 import android.os.Bundle;
-import android.provider.Settings;
-import android.text.InputType;
+import android.text.TextUtils;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -13,60 +17,47 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
-/** «الإعدادات»: the navigation app, the driver's side, day/night, the Quran radio, Android's settings, the update. */
-public class SettingsActivity extends Activity {
-    private LinearLayout list, side, content;
-    private ScrollView body;
-    private Ui.Theme th;
-    private Round.Page page;
-    private Round.Masonry cards;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
+/**
+ * «الإعدادات»: each thing with its value now, in seven sections (Options); its choices and its few words only when it is
+ * touched. The classic: the sections, the section's things and the chosen one's choices side by side, nothing to go
+ * into and come back from. «العصري»: the sections on the dock, the things as large tiles over it, and a tile opens into
+ * the whole stage.
+ */
+public class SettingsActivity extends PageActivity {
+    private String one = "";                                  // the thing that is open; "": none
+    private final Map<String, Integer> slid = new HashMap<>();   // how far each list was slid, by its name
+    private String pending = "";
+    /** This page while it is in front (the du'a's card lies in it when tried from here). */
+    static ViewGroup front;
+
+    @Override boolean asksReading() { return false; }
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        Ui.palette(this);
-        th = new Ui.Theme(false);
-        if (Ui.youth()) {   // «العصري»: the sections on the dock, the chosen one's cards in two columns over it
-            page = new Round.Page(this, th, this::finish);
-            body = new ScrollView(this);
-            int g = Math.round(2 * page.u);
-            body.setPadding(g, g, g, 0);
-            body.setClipToPadding(false);
-            cards = new Round.Masonry(this, g);
-            body.addView(cards, new FrameLayout.LayoutParams(-1, -2));
-            page.stage.addView(body, new FrameLayout.LayoutParams(-1, -1));
-            setContentView(page);
-            return;
-        }
-        // the sections down the side (the start, RTL), the chosen one's cards beside them
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.HORIZONTAL);
-        root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        root.setBackgroundColor(th.bg);
-        side = new LinearLayout(this);
-        side.setOrientation(LinearLayout.VERTICAL);
-        side.setPadding(28, 32, 28, 28);
-        // the sections in a column that scrolls when the screen is too short for them all (a colleague's small screen
-        // showed three, and «الجهاز والتطبيقات» could not be reached); on a tall one it fills it as before, «رجوع» at its foot
-        ScrollView sideScroll = new ScrollView(this);
-        sideScroll.setFillViewport(true);
-        sideScroll.setBackgroundColor(th.panel);
-        sideScroll.addView(side, new FrameLayout.LayoutParams(-1, -2));
-        root.addView(sideScroll, new LinearLayout.LayoutParams(300, -1));
-        body = new ScrollView(this);
-        content = new LinearLayout(this);
-        content.setOrientation(LinearLayout.VERTICAL);
-        content.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        content.setPadding(32, 12, 32, 40);
-        body.addView(content);
-        root.addView(body, new LinearLayout.LayoutParams(0, -1, 1));
-        setContentView(root);
+        String open = b != null ? b.getString("one", "") : getIntent().getStringExtra("open");
+        one = open == null ? "" : open;
+        if (b != null) pending = b.getString("pending", "");
     }
-    /** This page while it is in front (the du'a's card lies in it when tried from here). */
-    static android.view.ViewGroup front;
-    @Override protected void onResume() { super.onResume(); front = findViewById(android.R.id.content); build(); }
+    @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putString("one", one); b.putString("pending", pending); }
+    @Override protected void onResume() { front = findViewById(android.R.id.content); super.onResume(); }
     @Override protected void onPause() { front = null; DuaCard.drop(); super.onPause(); }
+    @Override void back() { if (Ui.youth() && !one.isEmpty()) { one = ""; build(); } else finish(); }
+    @Override public void onBackPressed() { back(); }
 
-    private String pending = "";
+    /** A setting was changed: the service takes it, and the page shows it. */
+    void changed() {
+        if (PanelService.live != null) PanelService.live.applyPrefs();
+        build();
+    }
+    /** A recording for that du'a. */
+    void choose(String dua) {
+        pending = dua;
+        try { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*"), 7); }
+        catch (Exception e) { Toast.makeText(this, "لا يوجد مدير ملفات لاختيار الصوت", Toast.LENGTH_LONG).show(); }
+    }
     /** The chosen recording is copied into the app, so it plays without the file or the flash drive. */
     @Override protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
@@ -84,551 +75,399 @@ public class SettingsActivity extends Activity {
         build();
     }
 
-    /** The sections, each a tab of the side list: what the driver sees, the road, the Quran and the sounds, the screen, about. */
-    private static final String[][] TABS = {{"screen", "الشاشة"}, {"road", "الملاحة والطريق"}, {"quran", "القرآن والأذكار"}, {"smart", "المزايا الذكية"}, {"device", "الجهاز والتطبيقات"}, {"about", "عن التطبيق"}};
-
-    private void build() {
+    // ---------------------------------------------------------------- the page
+    private void section(String id) { Prefs.put(this, "set_tab", id); one = ""; slid.clear(); build(); }
+    @Override void build() {
         String tab = Prefs.of(this).getString("set_tab", "screen");
-        if (!shown(tab)) tab = "screen";
-        if (page != null) tabs(tab); else {
-        side.removeAllViews();
-        TextView title = Ui.text(this, 32, Ui.display(this), th.fg);
-        title.setText("الإعدادات");
-        side.addView(title, new LinearLayout.LayoutParams(-2, -2) {{ bottomMargin = 24; }});
-        for (String[] t : TABS) {
-            if (!shown(t[0])) continue;
-            boolean on = t[0].equals(tab);
-            TextView b = Ui.text(this, 24, Ui.medium(this), on ? th.sandInk : th.fg);
-            b.setText(t[1]);
-            b.setPadding(24, 18, 24, 18);
-            b.setBackground(on ? Ui.box(th.sand, 0, 14) : null);
-            b.setOnClickListener(v -> { Prefs.put(this, "set_tab", t[0]); body.scrollTo(0, 0); build(); });
-            side.addView(b, new LinearLayout.LayoutParams(-1, -2) {{ bottomMargin = 6; }});
-        }
-        side.addView(new android.view.View(this), new LinearLayout.LayoutParams(1, 0, 1));
-        TextView back = chip("رجوع", false, this::finish);
-        back.setGravity(android.view.Gravity.CENTER);
-        side.addView(back, new LinearLayout.LayoutParams(-1, -2));
-
-        content.removeAllViews();
-        }
-        switch (tab) {
-            case "road": road(); break;
-            case "quran": quran(); break;
-            case "smart": smart(); break;
-            case "device": device(); break;
-            case "about": about(); break;
-            default: screen();
+        int at = 0;
+        for (int i = 0; i < Options.TABS.length; i++) if (Options.TABS[i][0].equals(tab) && Options.shown(this, tab)) at = i;
+        List<Options.One> all = Options.of(this, Options.TABS[at][0]);
+        Options.One open = null;
+        for (Options.One o : all) if (o.key.equals(one) && o.sheet != null) open = o;
+        if (Ui.youth()) { if (open == null) { one = ""; tiles(at, all); } else whole(at, open, all.indexOf(open)); }
+        else {
+            if (open == null) for (Options.One o : all) if (open == null && o.sheet != null) open = o;
+            one = open == null ? "" : open.key;
+            panes(at, all, open);
         }
     }
-
-    /** A guest finds the look and the fault report; the rest tells of the owner, or changes what is his. */
-    private boolean shown(String tab) { return !Guest.on(this) || tab.equals("screen") || tab.equals("about"); }
-
-    private void screen() {
-        if (Guest.on(this)) {
-            head("وضع الضيف يعمل");
-            LinearLayout gu = grid();
-            gu.addView(chip("أنهِه برمزك", true, () -> startActivity(new Intent(this, GuestActivity.class))));
-            list.addView(gu);
-            list.addView(note("بقية الإعدادات تعود بعد إنهائه."));
-        }
-        head("التصميم");
-        LinearLayout st = grid();
-        for (String[] o : new String[][]{{"classic", "الكلاسيكي"}, {"youth", "العصري"}})
-            st.addView(chip(o[1], Ui.style.equals(o[0]), () -> { Prefs.of(this).edit().putString("style", o[0]).putString("palette", Ui.palette).apply(); Ui.palette(this); changed(); recreate(); }));
-        list.addView(st);
-        list.addView(note("بناء الشاشة. الكلاسيكي: بطاقات في عمودين. العصري: السرعة دائرة كبيرة في الوسط والبوصلة إطارها، وحولها البطاقات، والأزرار شريط في الأسفل."));
-
-        head("الألوان");
-        LinearLayout pal = grid();
-        String pc = Ui.palette;
-        for (String[] o : new String[][]{{"gold", "الذهبي"}, {"silver", "الفضي"}, {"copper", "النحاسي"}, {"burgundy", "العنابي"}, {"green", "الأخضر"}, {"vivid", "الزاهي"}})
-            pal.addView(chip(o[1], pc.equals(o[0]), () -> { Prefs.of(this).edit().putString("style", Ui.style).putString("palette", o[0]).apply(); Ui.palette(this); changed(); recreate(); }));
-        list.addView(pal);
-        list.addView(note("ألوان الواجهة كلها: الخلفية والبطاقات واللون البارز، في النهار والليل. وكلها تصلح للتصميمين. «الزاهي»: لكل بطاقة لونها."));
-
-        head("جهة السائق");
-        LinearLayout side = grid();
-        String s = Prefs.side(this);
-        side.addView(chip("يسار", s.equals("left"), () -> { Prefs.put(this, "side", "left"); changed(); }));
-        side.addView(chip("يمين", s.equals("right"), () -> { Prefs.put(this, "side", "right"); changed(); }));
-        list.addView(side);
-
-        head("الترحيب عند التشغيل");
-        boolean gr = Prefs.of(this).getBoolean("greet", true);
-        LinearLayout gg = grid();
-        gg.addView(chip("يظهر", gr, () -> { Prefs.of(this).edit().putBoolean("greet", true).apply(); build(); }));
-        gg.addView(chip("لا يظهر", !gr, () -> { Prefs.of(this).edit().putBoolean("greet", false).apply(); build(); }));
-        gg.addView(chip("اعرضه الآن", false, () -> { PanelService.greetDue = true; finish(); }));
-        list.addView(gg);
-        list.addView(note("شاشة «سيارتك»: التحية والتاريخ ودعاء الركوب والصلاة القادمة، ست ثوانٍ، حين تعمل الشاشة أو تستيقظ بعد ١٠ دقائق من السكون. لمسها يتخطاها."));
-
-        head("المظهر");
-        LinearLayout look = grid();
-        String t = Prefs.theme(this);
-        look.addView(chip("تلقائي (نهاري من الشروق إلى المغرب)", t.equals("auto"), () -> { Prefs.put(this, "theme", "auto"); changed(); }));
-        look.addView(chip("نهاري", t.equals("light"), () -> { Prefs.put(this, "theme", "light"); changed(); }));
-        look.addView(chip("ليلي", t.equals("dark"), () -> { Prefs.put(this, "theme", "dark"); changed(); }));
-        list.addView(look);
-
-        if (Ui.youth()) {
-            head("تخفيف الدائرة بعد العشاء");
-            toggle("dimwheel", true, null);
-            list.addView(note("في الوضع الليلي تغمق دائرة السرعة قليلًا بالتدريج خلال ساعة من أذان العشاء، وتبقى كذلك حتى الشروق، فلا تبهر العين في الطريق المظلم."));
-        }
-    }
-
-    private void road() {
-        head("تطبيق الملاحة");
-        LinearLayout navRow = grid();
-        String nav = Prefs.nav(this);
-        for (String[] n : Prefs.NAV) {
-            if (!Prefs.installed(this, n[0])) continue;
-            navRow.addView(chip(n[1], n[0].equals(nav), () -> { Prefs.put(this, "nav", n[0]); changed(); }));
-        }
-        final String hud = Prefs.hudhud(this);   // found by its name on the screen
-        if (!hud.isEmpty()) navRow.addView(chip("هدهد", hud.equals(nav), () -> { Prefs.put(this, "nav", hud); changed(); }));
-        list.addView(navRow);
-
-        String seen;
-        synchronized (NotiListener.navSeen) { seen = String.join("\n", NotiListener.navSeen); }
-        list.addView(note("تنبيهات الطريق من تطبيق الملاحة (كاميرا، سرعة، مطب…) تظهر في السطر البرتقالي إن كتبها في إشعاراته. آخر ما أرسله:\n"
-                + (seen.isEmpty() ? "لا شيء بعد: شغّل الملاحة إلى وجهة ثم ارجع هنا." : seen)));
-
-        head("الوجهات السريعة");
-        LinearLayout dest = grid();
-        for (String[] d : new String[][]{{"home", "البيت"}, {"work", "العمل"}}) {
-            boolean saved = Prefs.of(this).getFloat(d[0] + "_lat", 999) < 90;
-            dest.addView(chip("احفظ موقعي الآن كـ" + d[1] + (saved ? " (محفوظ)" : ""), saved, () -> {
-                PanelService.placeNow();
-                Prefs.of(this).edit().putFloat(d[0] + "_lat", Prefs.of(this).getFloat("lat", 999)).putFloat(d[0] + "_lon", Prefs.of(this).getFloat("lon", 999)).apply();
-                Toast.makeText(this, "حُفظ " + d[1] + " على موقع السيارة الآن", Toast.LENGTH_SHORT).show();
-                build();
-            }));
-            if (saved && !Guest.on(this)) dest.addView(chip("عدّل نقطة " + d[1], false, () -> startActivity(PinActivity.of(this, d[0]))));
-        }
-        list.addView(dest);
-        list.addView(note("قف عند البيت أو العمل واضغط الزر، فيُحفظ موقع السيارة من GPS."));
-
-        head("حد السرعة للطريق");
-        boolean limOn = Prefs.of(this).getBoolean("limit_on", true);
-        LinearLayout lr = grid();
-        lr.addView(chip("يظهر", limOn, () -> { Prefs.of(this).edit().putBoolean("limit_on", true).apply(); build(); }));
-        lr.addView(chip("لا يظهر", !limOn, () -> { Prefs.of(this).edit().putBoolean("limit_on", false).apply(); build(); }));
-        list.addView(lr);
-        list.addView(note("لوحة بجانب السرعة، وتحمرّ السرعة إذا تجاوزتها. من خرائط OpenStreetMap للطرق الرئيسية في الخليج، محفوظة في التطبيق وتعمل بلا إنترنت، وتُحدَّث شهريًا. ليست كل الطرق فيها حدودها، وقد لا تطابق اللوحات: المرجع لوحات الطريق."));
-
-        head("رحلاتي");
-        TextView log = note("…");
-        list.addView(log);
-        tripLog(log);
-        if (!Guest.on(this)) {
-            LinearLayout lg = grid();
-            lg.addView(chip("رحلاتي", false, () -> startActivity(new Intent(this, TripsActivity.class))));
-            lg.addView(chip("جواز السفر", false, () -> startActivity(new Intent(this, PassportActivity.class))));
-            list.addView(lg, new LinearLayout.LayoutParams(-2, -2) {{ topMargin = 8; }});
-        }
-
-    }
-
-    private void quran() {
-        head("إذاعة القرآن");
-        LinearLayout radio = grid();
-        String r = Prefs.radioSource(this);
-        radio.addView(chip("FM من راديو الشاشة", r.equals("fm"), () -> { Prefs.put(this, "radio", "fm"); changed(); }));
-        radio.addView(chip("عبر الإنترنت", r.equals("net"), () -> { Prefs.put(this, "radio", "net"); changed(); }));
-        list.addView(radio);
-        float lat = Prefs.of(this).getFloat("lat", 24.7136f), lon = Prefs.of(this).getFloat("lon", 46.6753f);
-        Object[] fm = Net.fmHere(this, lat, lon);
-        TextView fmInfo = note(fm == null ? "لا تردد معروف قرب موقعك؛ الزر يشغّل الإذاعة عبر الإنترنت. اكتب التردد هنا ليُحفظ لهذا المكان:"
-                : "التردد هنا (" + fm[0] + "): " + Ui.ar(String.format(java.util.Locale.US, "%.1f", ((Number) fm[1]).doubleValue()))
-                + (Boolean.TRUE.equals(fm[2]) ? "" : "، غير مؤكد. صحّحه إن لم يكن الإذاعة:"));
-        list.addView(fmInfo);
-        LinearLayout fix = grid();
-        EditText in = new EditText(this);
-        in.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        in.setHint("مثل 100.0");
-        in.setTextSize(24);
-        fix.addView(in, new LinearLayout.LayoutParams(260, -2));
-        fix.addView(chip("حفظ", false, () -> {
-            float v;
-            try { v = Float.parseFloat(in.getText().toString().replace('٫', '.')); } catch (Exception e) { v = 0; }
-            if (v < 87.5f || v > 108f) { Toast.makeText(this, "التردد بين 87.5 و108", Toast.LENGTH_SHORT).show(); return; }
-            Day here = new Day();
-            here.lat = lat; here.lon = lon;
-            String city = here.placeName().isEmpty() ? (fm != null ? (String) fm[0] : "موقعك") : here.placeName();
-            Net.saveMine(this, city, lat, lon, v);   // kept for this place (80 km around it), table or not
-            Toast.makeText(this, "حُفظ " + Ui.ar(v) + " لـ" + city, Toast.LENGTH_SHORT).show();
-            changed();
-        }));
-        list.addView(fix);
-
-        head("ختمة السيارة");
-        Khatma k = PanelService.live != null ? PanelService.live.khatmaPlayer() : new Khatma(this);
-        list.addView(note("وصلت إلى " + Ui.ar(k.percent()) + "٪، سورة " + k.surahName() + (k.done() > 0 ? "، وأتممت " + Ui.ar(k.done()) + " ختمة" : "") + ". القارئ: " + k.reciterName() + "."));
-        LinearLayout kr = grid();
-        kr.addView(chip("تغيير القارئ", false, () -> {
-            org.json.JSONArray rs = k.complete();   // a khatma needs all 114 surahs
-            String[] names = new String[rs.length()];
-            for (int i = 0; i < rs.length(); i++) names[i] = rs.optJSONObject(i).optString("name");
-            new android.app.AlertDialog.Builder(this).setTitle("القارئ").setItems(names, (d, i) -> { k.setReciter(rs.optJSONObject(i).optString("id")); build(); }).show();
-        }));
-        boolean ka = Prefs.of(this).getBoolean("khatma_auto", true);
-        kr.addView(chip("تبدأ وحدها مع الرحلة", ka, () -> { Prefs.of(this).edit().putBoolean("khatma_auto", true).apply(); build(); }));
-        kr.addView(chip("بالزر فقط", !ka, () -> { Prefs.of(this).edit().putBoolean("khatma_auto", false).apply(); build(); }));
-        list.addView(kr);
-        LinearLayout kr2 = grid();
-        if (!Guest.on(this)) kr2.addView(chip("على قدر الطريق", Wird.auto(this), () -> startActivity(new Intent(this, KhatmaActivity.class))));
-        kr2.addView(chip("ابدأ من الفاتحة", false, () -> { k.restart(); build(); }));
-        list.addView(kr2, new LinearLayout.LayoutParams(-2, -2) {{ topMargin = 12; }});
-        String kerr = Prefs.of(this).getString("k_err", "");
-        if (!kerr.isEmpty()) list.addView(note("آخر ما أوقف الختمة: " + kerr));
-        list.addView(note("تبدأ مع الرحلة إن لم يكن صوت آخر يعمل، وتتوقف بعد ٣ دقائق من الوقوف، وتكمل حين تتحرك. تقف مع المكالمة أو أي صوت آخر (مقطع، موسيقى الجوال، إشعار) وتكمل وحدها بعد انتهائه، راجعةً ٣ ثوانٍ. وإن بقيت تنتظر فزرها يكملها. التلاوات من mp3quran.net وتحتاج إنترنت."));
-
-        head("طريقة حساب المواقيت");
-        LinearLayout calc = grid();
-        String cm = Prefs.of(this).getString("calc", "isna");
-        calc.addView(chip("الجمعية الإسلامية لأمريكا الشمالية (ISNA)", cm.equals("isna"), () -> { Prefs.put(this, "calc", "isna"); changed(); }));
-        calc.addView(chip("تقويم أم القرى", cm.equals("umm"), () -> { Prefs.put(this, "calc", "umm"); changed(); }));
-        list.addView(calc);
-        list.addView(note(cm.equals("umm") ? "أم القرى: الفجر والشمس ١٨٫٥° تحت الأفق، والعشاء بعد المغرب بـ٩٠ دقيقة (وفي رمضان ١٢٠). المعتمد في السعودية."
-                : "ISNA: الفجر والعشاء والشمس ١٥° تحت الأفق. الظهر والعصر والمغرب واحدة في الطريقتين."));
-
-        head("الأذان في السيارة");
-        LinearLayout ad = grid();
-        String am = Prefs.of(this).getString("adhan", "full");
-        ad.addView(chip("كاملًا", am.equals("full"), () -> { Prefs.put(this, "adhan", "full"); build(); }));
-        ad.addView(chip("التكبير الأول فقط", am.equals("takbir"), () -> { Prefs.put(this, "adhan", "takbir"); build(); }));
-        ad.addView(chip("بلا صوت (الشريط فقط)", am.equals("silent"), () -> { Prefs.put(this, "adhan", "silent"); build(); }));
-        list.addView(ad);
-        LinearLayout vol = grid();
-        float av = Prefs.of(this).getFloat("adhan_vol", 1f);
-        for (Object[] v : new Object[][]{{"منخفض", .35f}, {"متوسط", .65f}, {"عالٍ", 1f}}) {
-            float f = (Float) v[1];
-            vol.addView(chip("الصوت " + v[0], Math.abs(av - f) < .01, () -> { Prefs.of(this).edit().putFloat("adhan_vol", f).apply(); build(); }));
-        }
-        list.addView(vol, new LinearLayout.LayoutParams(-2, -2) {{ topMargin = 12; }});
-
-        head("أصوات الأذكار");
-        list.addView(note("ذكر الركوب عند بدء الرحلة، ودعاء السفر مرة واحدة حين تبتعد ٤٠ كم عن البيت (ولا يُعاد حتى ترجع دون ٤٠ كم ثم تبتعد من جديد)، ودعاء دخول المنزل عند الوصول إليه، ودعاء الخروج منه حين تغادره بعد ٥ دقائق أو أكثر (بطاقة بلا صوت ١٣ ثانية، ما لم تضف صوتك). ومع الصوت يظهر النص في بطاقة كبيرة تذهب بانتهائه أو بلمسة. وأثناء إرشاد الملاحة تبقى ٨ ثوانٍ فقط."));
-        if (!Settings.canDrawOverlays(this)) {
-            LinearLayout ov = grid();
-            ov.addView(chip("أظهر البطاقة فوق التطبيقات الأخرى أيضًا (إذن)", false, () -> {
-                try { startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + getPackageName()))); }
-                catch (Exception e) { Toast.makeText(this, "فعّل «العرض فوق التطبيقات» لسيارتك من إعدادات أندرويد", Toast.LENGTH_LONG).show(); }
-            }));
-            list.addView(ov);
-        }
-        LinearLayout du = grid();
-        for (String[] d : new String[][]{{"riding", "ذكر الركوب"}, {"travel", "دعاء السفر"}, {"home", "دعاء دخول المنزل"}, {"leave", "دعاء الخروج من المنزل"}}) {
-            boolean have = Sound.duaFile(this, d[0]).exists();
-            du.addView(chip(have ? d[1] + ": صوتك (استبدله)" : d[1] + (d[0].equals("leave") ? ": بلا صوت (أضف صوتك)" : ": الصوت الأساسي (استبدله بصوتك)"), have, () -> {
-                pending = d[0];
-                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*");
-                try { startActivityForResult(i, 7); } catch (Exception e) { Toast.makeText(this, "لا يوجد مدير ملفات لاختيار الصوت", Toast.LENGTH_LONG).show(); }
-            }));
-        }
-        list.addView(du);
-        LinearLayout du2 = grid();
-        boolean on = Prefs.of(this).getBoolean("dua_sound", true);
-        du2.addView(chip("الصوت يعمل", on, () -> { Prefs.of(this).edit().putBoolean("dua_sound", true).apply(); build(); }));
-        du2.addView(chip("بلا صوت (النص فقط)", !on, () -> { Prefs.of(this).edit().putBoolean("dua_sound", false).apply(); build(); }));
-        for (String[] d : new String[][]{{"riding", "ذكر الركوب"}, {"travel", "دعاء السفر"}, {"home", "دعاء دخول المنزل"}, {"leave", "دعاء الخروج من المنزل"}})
-            du2.addView(chip("جرّب " + d[1], false, () -> { if (PanelService.live != null) PanelService.live.testDua(d[0]); }));
-        list.addView(du2, new LinearLayout.LayoutParams(-2, -2) {{ topMargin = 12; }});
-        LinearLayout du3 = grid();
-        for (String[] d : new String[][]{{"riding", "ذكر الركوب"}, {"travel", "دعاء السفر"}, {"home", "دعاء دخول المنزل"}, {"leave", "دعاء الخروج من المنزل"}})
-            if (Sound.duaFile(this, d[0]).exists())
-                du3.addView(chip(d[0].equals("leave") ? "احذف صوت " + d[1] : "أرجع " + d[1] + " إلى الصوت الأساسي", false, () -> { Sound.duaFile(this, d[0]).delete(); build(); }));
-        if (du3.getChildCount() > 0) list.addView(du3, new LinearLayout.LayoutParams(-2, -2) {{ topMargin = 12; }});
-        list.addView(note("في التطبيق ثلاثة أصوات أساسية. ولك أن تستبدل أيًّا منها بتسجيل على الشاشة، فيُحفظ داخل التطبيق ولا يُرفع إلى أي مكان. الصوت بمستوى صوت الأذان."));
-
-    }
-
-    /** يعمل / متوقف for one of the five extras. */
-    private void toggle(String key, boolean def, Runnable after) {
-        boolean on = Smart.on(this, key, def);
-        LinearLayout g = grid();
-        g.addView(chip("يعمل", on, () -> { Smart.set(this, key, true); if (after != null) after.run(); build(); }));
-        g.addView(chip("متوقف", !on, () -> { Smart.set(this, key, false); if (after != null) after.run(); build(); }));
-        list.addView(g);
-    }
-
-    private void smart() {
-        head("توقّع الوجهة");
-        toggle("predict", true, null);
-        list.addView(note("عند بدء الرحلة يظهر سطر ذهبي تحت السرعة: «إلى العمل؟»، وضغطة واحدة تبدأ المسار في تطبيق الملاحة. التوقع من رحلاتك السابقة من المكان نفسه في مثل هذا اليوم والساعة، ويحتاج رحلتين متشابهتين على الأقل. قبل ذلك: من البيت صباح أيام العمل إلى العمل، ومن العمل بعد الظهر إلى البيت. يختفي السطر بعد ٤٥ ثانية."));
-
-        head("الاختصار المتغير");
-        LinearLayout sh = grid();
-        String mode = Shortcut.mode(this);
-        sh.addView(chip("يتغير بحسب اللحظة", mode.equals("auto"), () -> { Prefs.put(this, "short", "auto"); build(); }));
-        for (String[] p : Shortcut.PINS) sh.addView(chip(p[1], mode.equals(p[0]), () -> { Prefs.put(this, "short", p[0]); build(); }));
-        sh.addView(chip("لا يظهر", mode.equals("off"), () -> { Prefs.put(this, "short", "off"); build(); }));
-        list.addView(sh);
-        list.addView(note("السطر الذهبي نفسه: يعرض اختصارًا واحدًا يناسب وقوفك، مثل حفظ مكان السيارة بعد رحلة، أو المحفوظ من التلاوات عند انقطاع الإنترنت. أو ثبّت مكانه ما تختاره، فيظهر وأنت واقف. توقّع الوجهة والتذكيرات يظهران فيه في كل حال."));
-
-        head("أماكني المتكررة");
-        toggle("places", true, null);
-        java.util.List<Object[]> ps = Smart.places(this);
-        if (!ps.isEmpty()) {
-            LinearLayout g = grid();
-            for (Object[] pl : ps) {
-                final int idx = (Integer) pl[0];
-                g.addView(chip(Smart.placeLabel(pl) + " (" + Ui.ar(pl[2]) + ")", !((String) pl[1]).isEmpty(), () -> {
-                    EditText in = new EditText(this);
-                    in.setText((String) pl[1]);
-                    in.setHint("مثل: النادي، بيت الوالد");
-                    in.setTextSize(26);
-                    new android.app.AlertDialog.Builder(this).setTitle("اسم المكان").setView(in)
-                            .setPositiveButton("حفظ", (d, w) -> { Smart.edit(this, idx, in.getText().toString(), false, false); build(); })
-                            .setNegativeButton("احذفه", (d, w) -> { Smart.edit(this, idx, null, true, false); build(); }).show();
-                }));
-            }
-            list.addView(g, new LinearLayout.LayoutParams(-1, -2) {{ topMargin = 12; }});
-        }
-        if (Prefs.of(this).getFloat("home_lat", 999) < 90 && !Guest.on(this)) {
-            LinearLayout ring = grid();
-            for (int km : new int[]{0, 1, 2, 3, 4, 5})
-                ring.addView(chip(km == 0 ? "احفظ الكل" : Ui.ar(km) + " كم", Smart.ring(this) == km, () -> { Prefs.of(this).edit().putInt("places_ring", km).apply(); build(); }));
-            list.addView(note("ما حول البيت لا يُحفظ ولا يُقترح، ضمن:"));
-            list.addView(ring);
-        }
-        list.addView(note("المكان الذي تقف عنده ٥ مرات أو أكثر (غير البيت والعمل) يصير وجهة في «خدماتي» ثم «أماكني»، وتسألك الشاشة عن اسمه مرة واحدة وأنت واقف عنده. اضغط مكانًا هنا لتسميته أو حذفه. المكان الذي سمّيته يبقى ولو كان قرب البيت. الأماكن والرحلات تبقى على الشاشة فقط."
-                + (ps.isEmpty() ? " لا أماكن بعد." : "")));
-
-        head("اللحاق بالصلاة");
-        toggle("iqama", true, null);
-        LinearLayout iq = grid();
-        for (int i = 0; i < 5; i++) {
-            final int k = Day.FIVE[i];
-            final int m = Smart.iqama(this, k);
-            iq.addView(chip(Day.NAMES[k] + " " + Ui.ar(m), false, () -> { Prefs.of(this).edit().putInt("iqama_" + k, m >= 30 ? 5 : m + 5).apply(); build(); }));
-        }
-        list.addView(iq, new LinearLayout.LayoutParams(-1, -2) {{ topMargin = 12; }});
-        list.addView(note("بعد الأذان يصير الشريط: «العصر: الإقامة بعد ٨ دقائق». وإن كنت تسير وأمامك مسجد يظهر: «الإقامة بعد ٨ دقائق، والمسجد على نحو ٤ دقائق». الأرقام أعلاه دقائق الانتظار بين الأذان والإقامة: اضغط الصلاة لتغييرها بحسب مسجدك (من ٥ إلى ٣٠). التقدير تقريبي، ولا يُحسب للجمعة."));
-
-        head("إيماءات الصوت");
-        toggle("gestures", true, null);
-        list.addView(note("في الشاشة الرئيسية بإصبعين معًا في أي مكان: لمسة توقف الصوت أو تعيده (الختمة، الإذاعة، التلاوة، أو تطبيق الصوت)، وسحبة إلى اليسار للمقطع التالي وإلى اليمين للسابق. لا تحتاج النظر إلى الشاشة."));
-
-        head("الشريط العائم فوق الملاحة");
-        boolean may = Settings.canDrawOverlays(this);
-        toggle("strip", false, () -> {
-            if (PanelService.live != null) PanelService.live.stripReset();
-            if (Smart.on(this, "strip", false) && !Settings.canDrawOverlays(this))
-                try { startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + getPackageName()))); }
-                catch (Exception e) { Toast.makeText(this, "فعّل «العرض فوق التطبيقات» لسيارتك من إعدادات أندرويد", Toast.LENGTH_LONG).show(); }
-        });
-        LinearLayout sg = grid();
-        sg.addView(chip("أعده إلى مكانه الأول", false, () -> { Strip.resetPlace(this); if (PanelService.live != null) PanelService.live.stripReset(); Toast.makeText(this, "أُعيد", Toast.LENGTH_SHORT).show(); }));
-        list.addView(sg, new LinearLayout.LayoutParams(-1, -2) {{ topMargin = 12; }});
-        list.addView(note((Smart.on(this, "strip", false) && !may ? "ينقصه إذن «العرض فوق التطبيقات»: اضغط «يعمل» مرة أخرى لفتح صفحته. " : "")
-                + "حين تفتح تطبيق الملاحة من الشاشة الرئيسية يبقى فوقه شريط صغير: السرعة وحدّها، والصلاة القادمة، وزر الصوت. لمسه يرجع إلى الشاشة الرئيسية، وسحبه ينقله إلى حيث لا يغطي شيئًا."));
-    }
-
-    private void device() {
-        head("تطبيقا البلوتوث والراديو");
-        LinearLayout ap = grid();
-        for (String[] d : new String[][]{{"bt_app", "البلوتوث"}, {"radio_app", "الراديو"}}) {
-            String now = d[0].equals("bt_app") ? Device.btApp(this) : Device.radioApp(this);
-            ap.addView(chip(d[1] + ": " + Device.label(this, now) + " (غيّره)", false,
-                    () -> startActivity(new Intent(this, AppsActivity.class).putExtra("pick", d[0]))));
-        }
-        list.addView(ap);
-        if (!Prefs.of(this).getString("bt_app", "").isEmpty() || !Prefs.of(this).getString("radio_app", "").isEmpty()) {
-            LinearLayout ap2 = grid();
-            ap2.addView(chip("ارجع للاختيار التلقائي", false, () -> { Prefs.of(this).edit().remove("bt_app").remove("radio_app").apply(); build(); }));
-            list.addView(ap2, new LinearLayout.LayoutParams(-2, -2) {{ topMargin = 12; }});
-        }
-        list.addView(note("يُختاران تلقائيًا بحسب الشاشة، فإن أخطأ الاختيار فاختر التطبيق الصحيح. بلا تطبيق بلوتوث تُفتح إعدادات البلوتوث، وبلا راديو تُشغَّل الإذاعة عبر الإنترنت."));
-
-        head("الجهاز والتحديثات");
-        LinearLayout dev = grid();
-        dev.addView(chip("إعدادات أندرويد", false, () -> startActivity(new Intent(Settings.ACTION_SETTINGS))));
-        dev.addView(chip("الواجهة الأصلية", false, () -> {
-            try { startActivity(new Intent(Settings.ACTION_HOME_SETTINGS)); }
-            catch (Exception e) { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
-        }));
-        dev.addView(chip("تحديث الآن", false, () -> new Thread(() -> Updater.check(this, true)).start()));
-        list.addView(dev);
-        boolean test = Prefs.of(this).getString("channel", "stable").equals("test");
-        LinearLayout ch = grid();
-        ch.addView(chip("التحديثات: المستقرة", !test, () -> { Prefs.put(this, "channel", "stable"); build(); }));
-        ch.addView(chip("التحديثات: التجريبية", test, () -> { Prefs.put(this, "channel", "test"); build(); }));
-        list.addView(ch, new LinearLayout.LayoutParams(-2, -2) {{ topMargin = 12; }});
-        list.addView(note(test ? "التجريبية: كل تعديل يصل فور بنائه، للتجربة قبل الجميع." : "المستقرة: لا يصل إلا ما جُرِّب واعتُمد."));
-        String upd = Prefs.of(this).getString("upd_last", "");
-        if (!upd.isEmpty()) list.addView(note("آخر محاولة تحديث: " + upd));
-        String crash = Crash.last(this);
-        if (!crash.isEmpty()) {
-            list.addView(note("آخر عطل أوقف التطبيق (صوّره وأرسله لصاحب التطبيق):"));
-            TextView cr = Ui.text(this, 15, Ui.regular(this), th.fg);
-            cr.setSingleLine(false);
-            cr.setTextDirection(View.TEXT_DIRECTION_LTR);
-            cr.setText(crash);
-            cr.setPadding(16, 12, 16, 12);
-            cr.setBackground(Ui.box(th.panel, th.line, 12));
-            list.addView(cr, new LinearLayout.LayoutParams(-1, -2));
-            LinearLayout cl = grid();
-            cl.addView(chip("امسح العطل", false, () -> { Crash.file(this).delete(); build(); }));
-            list.addView(cl, new LinearLayout.LayoutParams(-2, -2) {{ topMargin = 8; }});
-        }
-    }
-
-    private void about() {
-        head("خدماتي");
-        LinearLayout hub = grid();
-        hub.addView(chip("التشخيص", false, () -> startActivity(new Intent(this, DiagActivity.class))));
-        if (!Guest.on(this)) hub.addView(chip("لماذا حدث هذا؟", false, () -> startActivity(new Intent(this, WhyActivity.class))));
-        if (!Guest.on(this)) hub.addView(chip("أعد إعداد الشاشة", false, () -> { Prefs.of(this).edit().putInt("setup_step", 1).apply(); startActivity(new Intent(this, SetupActivity.class)); }));
-        hub.addView(chip("كل الخدمات", false, () -> startActivity(new Intent(this, HubActivity.class))));
-        list.addView(hub);
-
-        head("أبلغ عن مشكلة");
-        try {
-            LinearLayout.LayoutParams ql = new LinearLayout.LayoutParams(-2, -2);
-            ql.gravity = android.view.Gravity.CENTER_HORIZONTAL; ql.topMargin = 8; ql.bottomMargin = 8;
-            list.addView(new Qr.Look(this, new Qr(Report.link(this).getBytes("UTF-8")), Math.min(430, Math.round(getResources().getDisplayMetrics().widthPixels * .38f))), ql);
-        } catch (Exception e) { list.addView(note("تعذر رسم الرمز: صوّر السطور أدناه.")); }
-        list.addView(note("صوّر الرمز بكاميرا جوالك: يفتح واتساب برسالة جاهزة فيها السطور أدناه. اكتب فيها ما حدث، ثم اختر لمن ترسلها."));
-        TextView what = Ui.text(this, 17, Ui.regular(this), th.fg);
-        what.setSingleLine(false);
-        what.setTextDirection(View.TEXT_DIRECTION_LTR);
-        what.setText(Report.text(this));
-        list.addView(what, new LinearLayout.LayoutParams(-1, -2));
-        list.addView(note("لا يرسل التطبيق شيئًا من نفسه، وليس في الرسالة موقعك ولا رحلاتك ولا رقم جهازك."));
-
-        head("عن التطبيق");
-        String v;
-        try { v = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { v = "?"; }
-        list.addView(note("الإصدار " + v + ". التحديثات من github.com/Saqaby/Saqaby-UrCar"));
-        list.addView(note("© ٢٠٢٦ سلمان الصقعبي. جميع الحقوق محفوظة."));
-        list.addView(note("الطقس Open-Meteo.com، حدود السرعة والخريطة © OpenStreetMap، المدن GeoNames.org، الخط IBM Plex Sans Arabic، التلاوات mp3quran.net."));
-    }
-
-    /** «هذا الشهر: ٤٢ رحلة، ١٢٣٠ كم، ٣١ ساعة» and the month before, from the trips kept on the screen. */
-    private void tripLog(TextView into) {
-        if (Guest.on(this)) { into.setText("لا تظهر في وضع الضيف."); return; }
-        Store.read(this, d -> new double[][]{Journal.month(d, 0), Journal.month(d, 1)}, r -> {
-            String[] lbl = {"هذا الشهر", "الشهر الماضي"};
-            StringBuilder b = new StringBuilder();
-            for (int k = 0; k < 2; k++) {
-                if (k > 0) b.append("\n");
-                b.append(lbl[k]).append(": ");
-                if (r == null || r[k][0] == 0) b.append("لا رحلات بعد");
-                else b.append(TripsActivity.trips((int) r[k][0])).append("، ").append(Odo.text(this, r[k][1])).append("، ").append(Ui.remaining((long) r[k][2] / 1000));
-            }
-            into.setText(b.append("\nتنتهي الرحلة بوقوف ٢٥ دقيقة أو أكثر، وتبقى على الشاشة فقط."));
-        });
-    }
-
-    private void changed() {
-        if (PanelService.live != null) PanelService.live.applyPrefs();
+    private void touch(Options.One o) {
+        if (o.go != null) { o.go.run(); return; }
+        slid.remove("sheet");
+        one = o.key;
         build();
     }
+    /** A list that slides, and stays where it was when the page is built again. */
+    private ScrollView slide(String name, View in) {
+        ScrollView sv = new ScrollView(this);
+        sv.setClipToPadding(false);
+        sv.setScrollBarStyle(View.SCROLLBARS_OUTSIDE_OVERLAY);
+        sv.addView(in, new FrameLayout.LayoutParams(-1, -2));
+        final boolean[] put = {false};
+        sv.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (put[0] || b == t) return;
+            put[0] = true;
+            Integer y = slid.get(name);
+            if (y == null) {   // first seen: the chosen one of a long list in the middle
+                View on = in.findViewWithTag("chosen");
+                y = 0;
+                if (on != null) {
+                    int top = 0;
+                    for (View x = on; x != in; x = (View) x.getParent()) top += x.getTop();
+                    if (top + on.getHeight() > sv.getHeight()) y = top - sv.getHeight() / 2 + on.getHeight() / 2;
+                }
+            }
+            sv.scrollTo(0, y);
+            slid.put(name, y);
+        });
+        sv.setOnScrollChangeListener((v, x, y, ox, oy) -> { if (put[0]) slid.put(name, y); });
+        return sv;
+    }
+    private TextView line(String s, float size, int color, boolean strong) { TextView t = words(s, size, color, strong); t.setSingleLine(true); t.setEllipsize(TextUtils.TruncateAt.END); t.setTextDirection(View.TEXT_DIRECTION_RTL); return t; }
+    private TextView value(Options.One o, float size) {
+        TextView t = line(o.value, size, o.alert ? 0xffe0902a : th.muted, false);
+        if (o.later != null) o.later.accept(t::setText);
+        return t;
+    }
+    private Flip flip(Options.One o) { Flip f = new Flip(this, th, o.on); f.setContentDescription(o.name + "، " + (o.on ? "يعمل" : "متوقف")); f.setOnClickListener(v -> o.flip.run()); return f; }
 
-    /** A section: a card of its own with its title; what follows goes into it. */
-    private static final int[] SIGNS = {Ui.Icon.SCREEN, Ui.Icon.NAVI, Ui.Icon.BOOK, Ui.Icon.STAR, Ui.Icon.CAR, Ui.Icon.INFO};
-    private static final String[] SHORT = {"الشاشة", "الطريق", "القرآن", "الذكية", "الجهاز", "عن التطبيق"};
-    private void tabs(String tab) {
-        cards.removeAllViews();
-        page.dress(th, this::finish);
-        float u = page.u;
-        for (int k = 0; k < TABS.length; k++) {
-            int i = Round.right(this) ? k : TABS.length - 1 - k;   // from the right whichever side the way back is on
-            final String id = TABS[i][0];
-            if (!shown(id)) continue;
-            boolean on = id.equals(tab);
+    // ---------------------------------------------------------------- the classic: three side by side
+    private void panes(int at, List<Options.One> all, Options.One open) {
+        LinearLayout root = new LinearLayout(this);
+        root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        root.setBackgroundColor(th.bg);
+
+        LinearLayout side = new LinearLayout(this), rail = new LinearLayout(this);
+        side.setOrientation(LinearLayout.VERTICAL);
+        side.setBackgroundColor(th.panel);
+        side.setPadding(px(2.2f), px(2.6f), px(2.2f), px(2.4f));
+        side.addView(words("الإعدادات", 4.6f, th.fg, true), new LinearLayout.LayoutParams(-1, -2) {{ bottomMargin = px(1.8f); setMarginStart(px(1.6f)); }});
+        rail.setOrientation(LinearLayout.VERTICAL);
+        for (int i = 0; i < Options.TABS.length; i++) {
+            final String id = Options.TABS[i][0];
+            if (!Options.shown(this, id)) continue;
+            boolean on = i == at;
+            LinearLayout b = new LinearLayout(this);
+            b.setGravity(Gravity.CENTER_VERTICAL);
+            b.setPadding(px(1), 0, px(1.6f), 0);
+            if (on) b.setBackground(Ui.box(th.sand, 0, px(2)));
+            b.addView(new Ui.Icon(this, Options.SIGNS[i], on ? th.sandInk : th.sand), new LinearLayout.LayoutParams(px(4.6f), px(4.6f)));
+            b.addView(line(Options.TABS[i][1], 3.1f, on ? th.sandInk : th.fg, true), new LinearLayout.LayoutParams(0, -2, 1) {{ setMarginStart(px(1.4f)); }});
+            b.setContentDescription(Options.TABS[i][1]);
+            b.setOnClickListener(v -> section(id));
+            rail.addView(b, new LinearLayout.LayoutParams(-1, px(9.4f)) {{ bottomMargin = px(.6f); }});
+        }
+        side.addView(slide("rail", rail), new LinearLayout.LayoutParams(-1, 0, 1));
+        TextView back = line("رجوع", 3.1f, th.fg, true);
+        back.setGravity(Gravity.CENTER);
+        back.setBackground(Ui.box(th.panel2, th.line, px(2)));
+        back.setOnClickListener(v -> back());
+        side.addView(back, new LinearLayout.LayoutParams(-1, px(9)) {{ topMargin = px(1); }});
+        root.addView(side, new LinearLayout.LayoutParams(0, -1, 25));
+
+        LinearLayout mid = new LinearLayout(this);
+        mid.setOrientation(LinearLayout.VERTICAL);
+        mid.setPadding(px(2.4f), px(2), px(2.4f), px(3));
+        String group = null;
+        LinearLayout box = null;
+        for (Options.One o : all) {
+            if (!o.group.equals(group)) {
+                group = o.group;
+                if (!group.isEmpty()) mid.addView(words(group, 2.8f, th.sand, true), new LinearLayout.LayoutParams(-2, -2) {{ topMargin = px(1); bottomMargin = px(.8f); setMarginStart(px(1.4f)); }});
+                box = new LinearLayout(this);
+                box.setOrientation(LinearLayout.VERTICAL);
+                box.setBackground(Ui.box(th.panel, th.line, px(2.4f)));
+                box.setPadding(px(.7f), px(.7f), px(.7f), px(.7f));
+                mid.addView(box, new LinearLayout.LayoutParams(-1, -2) {{ bottomMargin = px(1.4f); }});
+            }
+            box.addView(row(o, open != null && o.key.equals(open.key)), new LinearLayout.LayoutParams(-1, px(10.4f)));
+        }
+        root.addView(slide("rows", mid), new LinearLayout.LayoutParams(0, -1, 39));
+
+        View rule = new View(this);
+        rule.setBackgroundColor(th.line);
+        root.addView(rule, new LinearLayout.LayoutParams(1, -1));
+        LinearLayout sheet = new LinearLayout(this);
+        sheet.setOrientation(LinearLayout.VERTICAL);
+        sheet.setPadding(px(3), px(.6f), px(3), px(3));
+        LinearLayout last = new LinearLayout(this);   // the name stays while the choices slide
+        last.setOrientation(LinearLayout.VERTICAL);
+        if (open != null) {
+            last.addView(words(open.name, 4.4f, th.fg, true), new LinearLayout.LayoutParams(-1, -2) {{ setMargins(px(3), px(2.4f), px(3), px(1.2f)); }});
+            if (open.on != null) sheet.addView(wide(open), new LinearLayout.LayoutParams(-1, px(10)) {{ bottomMargin = px(1.4f); }});
+            open.sheet.accept(new Laid(sheet, 1));
+        }
+        last.addView(slide("sheet", sheet), new LinearLayout.LayoutParams(-1, 0, 1));
+        root.addView(last, new LinearLayout.LayoutParams(0, -1, 36));
+        setContentView(root);
+    }
+    private View row(Options.One o, boolean open) {
+        LinearLayout r = new LinearLayout(this), w = new LinearLayout(this);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(px(1), 0, px(1.6f), 0);
+        if (open) r.setBackground(Ui.box(Ui.alpha(th.sand, .14f), Ui.alpha(th.sand, .6f), px(1.8f)));
+        r.addView(new Ui.Icon(this, o.icon, th.sand), new LinearLayout.LayoutParams(px(4.4f), px(4.4f)));
+        w.setOrientation(LinearLayout.VERTICAL);
+        w.addView(line(o.name, 3.2f, th.fg, true));
+        w.addView(value(o, 2.6f));
+        r.addView(w, new LinearLayout.LayoutParams(0, -2, 1) {{ setMarginStart(px(1.6f)); }});
+        if (o.on != null) r.addView(flip(o), new LinearLayout.LayoutParams(px(10), -1));
+        else if (o.go != null) r.addView(new Ui.Icon(this, Ui.Icon.OUT, th.muted), new LinearLayout.LayoutParams(px(3), px(3)) {{ setMarginEnd(px(1)); }});
+        r.setContentDescription(o.name);
+        r.setOnClickListener(v -> touch(o));
+        return r;
+    }
+    /** The switch of what is open, across its sheet. */
+    private View wide(Options.One o) {
+        LinearLayout r = new LinearLayout(this);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(px(1), 0, px(Ui.youth() ? 3.4f : 2), 0);
+        r.setBackground(ground(o.on));
+        r.addView(line(o.on ? "يعمل" : "متوقف", 3.4f, th.fg, true), new LinearLayout.LayoutParams(0, -2, 1));
+        Flip f = flip(o);
+        f.setClickable(false);
+        r.addView(f, new LinearLayout.LayoutParams(px(11), -1));
+        r.setOnClickListener(v -> o.flip.run());
+        return r;
+    }
+
+    // ---------------------------------------------------------------- «العصري»: tiles, and one over the whole stage
+    private void tiles(int at, List<Options.One> all) {
+        page = new Round.Page(this, th, this::back);
+        stage = page.stage;
+        for (int k = 0; k < Options.TABS.length; k++) {
+            int i = Round.right(this) ? k : Options.TABS.length - 1 - k;   // from the right whichever side the way back is on
+            final String id = Options.TABS[i][0];
+            if (!Options.shown(this, id)) continue;
+            boolean on = i == at;
             LinearLayout b = new LinearLayout(this);
             b.setOrientation(LinearLayout.VERTICAL);
-            b.setGravity(android.view.Gravity.CENTER);
-            if (on) b.setBackground(Ui.box(Round.hue(th, i), 0, 20 * u));
-            b.addView(new Ui.Icon(this, SIGNS[i], on ? Round.hueInk(th) : th.muted), new LinearLayout.LayoutParams(Math.round(5 * u), Math.round(5 * u)));
-            TextView t = Ui.text(this, 2.6f * u, Ui.medium(this), on ? Round.hueInk(th) : th.fg);
-            t.setText(SHORT[i]);
+            b.setGravity(Gravity.CENTER);
+            if (on) b.setBackground(Ui.box(Round.hue(th, i), 0, px(20)));
+            b.addView(new Ui.Icon(this, Options.SIGNS[i], on ? Round.hueInk(th) : th.muted), new LinearLayout.LayoutParams(px(4.8f), px(4.8f)));
+            TextView t = line(Options.TABS[i][2], 2.6f, on ? Round.hueInk(th) : th.fg, true);
             b.addView(t, new LinearLayout.LayoutParams(-2, -2));
-            b.setContentDescription(TABS[i][1]);
-            b.setOnClickListener(v -> { Prefs.put(this, "set_tab", id); body.scrollTo(0, 0); build(); });
-            LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(0, Math.round(11.6f * u), 1);
-            l.setMarginStart(Math.round(1.2f * u));
+            b.setContentDescription(Options.TABS[i][1]);
+            b.setOnClickListener(v -> section(id));
+            LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(0, Math.round(11.6f * page.u), 1);
+            l.setMarginStart(px(1));
             page.dock.addView(b, l);
         }
-    }
-    /** A card of «العصري»: its name a coloured tab on its corner. */
-    private void roundHead(String t) {
-        float u = page.u;
-        int i = cards.getChildCount();
-        list = new LinearLayout(this);
-        list.setOrientation(LinearLayout.VERTICAL);
-        list.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        list.setPadding(Math.round(3.4f * u), Math.round(3 * u), Math.round(3.4f * u), Math.round(3 * u));
-        list.setBackground(Ui.box(th.panel, 0, 4 * u));
-        TextView h = Ui.text(this, 3.3f * u, Ui.medium(this), Round.hueInk(th));
-        h.setText(t);
-        h.setPadding(Math.round(3 * u), Math.round(.9f * u), Math.round(3 * u), Math.round(.9f * u));
-        h.setBackground(Ui.box(Round.hue(th, i), 0, 6 * u));
-        list.addView(h, new LinearLayout.LayoutParams(-2, -2) {{ bottomMargin = Math.round(2.2f * page.u); }});
-        cards.addView(list, new android.view.ViewGroup.LayoutParams(-1, -2));
-    }
-    private void head(String t) {
-        if (page != null) { roundHead(t); return; }
-        list = new LinearLayout(this);
-        list.setOrientation(LinearLayout.VERTICAL);
-        list.setPadding(28, 22, 28, 26);
-        list.setBackground(Ui.box(th.panel, th.line, 18));
-        TextView h = Ui.text(this, 25, Ui.medium(this), th.sand);
-        h.setText(t);
-        list.addView(h, new LinearLayout.LayoutParams(-2, -2) {{ bottomMargin = 14; }});
-        content.addView(list, new LinearLayout.LayoutParams(-1, -2) {{ topMargin = 20; }});
-    }
-    private TextView note(String t) {
-        TextView n = Ui.text(this, 19, Ui.regular(this), th.muted);
-        n.setSingleLine(false);
-        n.setText(t);
-        n.setPadding(0, 12, 0, 8);
-        return n;
-    }
-    /** A row of chips that wraps to the next line when it runs out of room. */
-    private LinearLayout grid() { return new Flow(this); }
-    static final class Flow extends LinearLayout {
-        Flow(android.content.Context c) { super(c); }
-        @Override protected void onMeasure(int ws, int hs) {
-            int w = MeasureSpec.getSize(ws), x = 0, y = 0, rowH = 0;
-            for (int i = 0; i < getChildCount(); i++) {
-                View ch = getChildAt(i);
-                measureChild(ch, MeasureSpec.makeMeasureSpec(w, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
-                int cw = ch.getMeasuredWidth() + 14;
-                if (x > 0 && x + cw - 14 > w) { x = 0; y += rowH + 12; rowH = 0; }
-                x += cw; rowH = Math.max(rowH, ch.getMeasuredHeight());
+        LinearLayout col = new LinearLayout(this), line = null;
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        col.setPadding(px(2), px(1.6f), px(2), px(1));
+        int across = getResources().getDisplayMetrics().widthPixels > 210 * u ? 4 : 3, in = 0, n = 0;
+        String group = null;
+        for (Options.One o : all) {
+            if (!o.group.equals(group)) {
+                fill(line, across - in);
+                group = o.group; in = 0; line = null;
+                if (!group.isEmpty()) col.addView(words(group, 3, th.sand, true), new LinearLayout.LayoutParams(-2, -2) {{ setMarginStart(px(2)); bottomMargin = px(.8f); topMargin = px(.4f); }});
             }
-            setMeasuredDimension(w, y + rowH);
+            if (line == null || in == across) { col.addView(line = new LinearLayout(this), new LinearLayout.LayoutParams(-1, px(15.6f)) {{ bottomMargin = px(1.4f); }}); in = 0; }
+            LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(0, -1, 1);
+            if (in > 0) l.setMarginStart(px(1.4f));
+            line.addView(tile(o, n++), l);
+            in++;
         }
-        @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
-            int w = r - l, x = 0, y = 0, rowH = 0;
-            for (int i = 0; i < getChildCount(); i++) {
-                View ch = getChildAt(i);
-                int cw = ch.getMeasuredWidth(), chh = ch.getMeasuredHeight();
-                if (x > 0 && x + cw + 14 > w + 14) { x = 0; y += rowH + 12; rowH = 0; }
-                ch.layout(w - x - cw, y, w - x, y + chh);   // right to left
-                x += cw + 14; rowH = Math.max(rowH, chh);
+        fill(line, across - in);
+        stage.addView(slide("rows", col), new FrameLayout.LayoutParams(-1, -1));
+        setContentView(page);
+    }
+    private void fill(LinearLayout line, int room) { for (int i = 0; line != null && i < room; i++) line.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1) {{ setMarginStart(px(1.4f)); }}); }
+    private View tile(Options.One o, int i) {
+        LinearLayout t = new LinearLayout(this), w = new LinearLayout(this);
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        t.setPadding(px(1.8f), 0, px(1.4f), 0);
+        t.setBackground(Ui.box(th.panel, 0, px(8)));
+        boolean dim = o.on != null && !o.on;   // what is off is seen to be, before it is read
+        FrameLayout b = new FrameLayout(this);
+        b.setBackground(Ui.box(dim ? th.panel2 : Round.hue(th, i), 0, px(6)));
+        b.addView(new Ui.Icon(this, o.icon, dim ? th.muted : Round.hueInk(th)), new FrameLayout.LayoutParams(px(5.2f), px(5.2f), Gravity.CENTER));
+        t.addView(b, new LinearLayout.LayoutParams(px(9.6f), px(9.6f)));
+        w.setOrientation(LinearLayout.VERTICAL);
+        w.addView(line(o.name, 3.2f, th.fg, true));
+        w.addView(value(o, 2.7f));
+        t.addView(w, new LinearLayout.LayoutParams(0, -2, 1) {{ setMarginStart(px(1.6f)); }});
+        if (o.on != null) t.addView(flip(o), new LinearLayout.LayoutParams(px(10), -1));
+        t.setContentDescription(o.name);
+        t.setOnClickListener(v -> touch(o));
+        return t;
+    }
+    private void whole(int at, Options.One o, int i) {
+        frame(o.name, Options.TABS[at][1]);
+        LinearLayout both = new LinearLayout(this), hero = new LinearLayout(this), list = new LinearLayout(this);
+        both.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        hero.setOrientation(LinearLayout.VERTICAL);
+        hero.setGravity(Gravity.CENTER);
+        hero.setPadding(px(2.4f), px(1), px(2.4f), px(1));
+        hero.setBackground(Ui.box(th.panel, 0, px(8)));
+        FrameLayout b = new FrameLayout(this);
+        b.setBackground(Ui.box(Round.hue(th, i), 0, px(20)));
+        b.addView(new Ui.Icon(this, o.icon, Round.hueInk(th)), new FrameLayout.LayoutParams(px(12), px(12), Gravity.CENTER));
+        hero.addView(b, new LinearLayout.LayoutParams(px(24), px(24)));
+        TextView v = words(o.value, 4.2f, o.alert ? 0xffe0902a : th.fg, true);   // its name is on the dock
+        v.setGravity(Gravity.CENTER);
+        hero.addView(v, new LinearLayout.LayoutParams(-1, -2) {{ topMargin = px(2.6f); }});
+        LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(0, -1, 26);
+        hl.setMargins(px(2), px(2), px(2), 0);
+        both.addView(hero, hl);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setPadding(px(2), px(2), 0, px(1));
+        if (o.on != null) list.addView(wide(o), new LinearLayout.LayoutParams(-1, px(12)) {{ bottomMargin = px(1.6f); }});
+        o.sheet.accept(new Laid(list, 2));
+        both.addView(slide("sheet", list), new LinearLayout.LayoutParams(0, -1, 74));
+        stage.addView(both, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    // ---------------------------------------------------------------- the choices
+    /** One under another in the classic; in «العصري» two side by side, larger. */
+    private final class Laid implements Options.Sheet {
+        private final LinearLayout col;
+        private final int across;
+        private LinearLayout line;
+        private int in;
+        Laid(LinearLayout col, int across) { this.col = col; this.across = across; }
+        private void cell(View v, float h) {
+            if (line == null || in == across) {
+                col.addView(line = new LinearLayout(SettingsActivity.this), new LinearLayout.LayoutParams(-1, px(h)) {{ bottomMargin = px(1.2f); }});
+                in = 0;
+                for (int i = 0; i < across; i++) line.addView(new View(SettingsActivity.this), new LinearLayout.LayoutParams(0, -1, 1) {{ setMarginStart(line.getChildCount() > 0 ? px(1.4f) : 0); }});
+            }
+            LinearLayout.LayoutParams l = (LinearLayout.LayoutParams) line.getChildAt(in).getLayoutParams();
+            line.removeViewAt(in);
+            line.addView(v, in++, l);
+        }
+        @Override public void pick(String name, String under, boolean on, View art, Runnable r) {
+            LinearLayout b = new LinearLayout(SettingsActivity.this), w = new LinearLayout(SettingsActivity.this);
+            boolean y = Ui.youth(), full = y && on;
+            b.setGravity(Gravity.CENTER_VERTICAL);
+            b.setPadding(px(y ? 2.6f : 1.8f), 0, px(y ? 2.6f : 1.8f), 0);
+            b.setBackground(y ? Ui.box(on ? th.sand : th.panel, 0, px(8)) : Ui.box(on ? Ui.alpha(th.sand, .14f) : th.panel, on ? th.sand : th.line, px(2)));
+            if (art != null) b.addView(art, new LinearLayout.LayoutParams(px(art instanceof Sketch ? 16 : 11), px(9)) {{ setMarginEnd(px(1.8f)); }});
+            w.setOrientation(LinearLayout.VERTICAL);
+            w.addView(line(name, 3.2f, full ? th.sandInk : th.fg, true));
+            if (!under.isEmpty()) w.addView(line(under, 2.6f, full ? Ui.alpha(th.sandInk, .8f) : th.muted, false));
+            b.addView(w, new LinearLayout.LayoutParams(0, -2, 1));
+            if (on) { b.addView(new Ui.Icon(SettingsActivity.this, Ui.Icon.DONE, full ? th.sandInk : th.sand), new LinearLayout.LayoutParams(px(4.4f), px(4.4f)) {{ setMarginStart(px(1)); }}); b.setTag("chosen"); }
+            b.setContentDescription(name);
+            b.setSelected(on);
+            b.setOnClickListener(v -> { if (!on || name.startsWith("تطبيق أختاره")) r.run(); });
+            cell(b, art != null || !under.isEmpty() || y ? 12.6f : 9.4f);
+        }
+        @Override public void press(String name, boolean strong, Runnable r) {
+            TextView t = line(name, 3.2f, strong ? th.sandInk : th.fg, true);
+            t.setGravity(Gravity.CENTER);
+            t.setPadding(px(2), 0, px(2), 0);
+            t.setBackground(strong ? Ui.box(th.sand, 0, px(Ui.youth() ? 8 : 2)) : Ui.youth() ? Ui.box(th.panel2, 0, px(8)) : Ui.box(th.panel, th.line, px(2)));
+            t.setOnClickListener(v -> r.run());
+            cell(t, Ui.youth() ? 12.6f : 9.4f);
+        }
+        @Override public void step(String name, String value, Runnable less, Runnable more) {
+            LinearLayout b = new LinearLayout(SettingsActivity.this);
+            b.setGravity(Gravity.CENTER_VERTICAL);
+            b.setPadding(px(1), 0, px(Ui.youth() ? 3.2f : 1.8f), 0);
+            b.setBackground(ground(false));
+            b.addView(line(name, 3.2f, th.fg, true), new LinearLayout.LayoutParams(0, -2, 1));
+            b.addView(sign("−", name + " أقل", less), new LinearLayout.LayoutParams(px(8), px(8)));
+            TextView n = line(value, 3.8f, th.sand, true);
+            n.setGravity(Gravity.CENTER);
+            b.addView(n, new LinearLayout.LayoutParams(px(8), -2));
+            b.addView(sign("+", name + " أكثر", more), new LinearLayout.LayoutParams(px(8), px(8)));
+            cell(b, Ui.youth() ? 12.6f : 10);
+        }
+        private View sign(String s, String name, Runnable r) {
+            TextView t = line(s, 4.4f, r == null ? th.muted : th.fg, true);
+            t.setGravity(Gravity.CENTER);
+            t.setAlpha(r == null ? .4f : 1);
+            t.setBackground(Ui.youth() ? Ui.box(th.panel2, 0, px(4)) : Ui.box(th.panel2, th.line, px(1.6f)));
+            t.setContentDescription(name);
+            if (r != null) t.setOnClickListener(v -> r.run());
+            return t;
+        }
+        @Override public void say(String s) { line = null; col.addView(words(s, 2.9f, th.muted, false), new LinearLayout.LayoutParams(-1, -2) {{ topMargin = px(.6f); bottomMargin = px(1.6f); }}); }
+        @Override public void put(View v, int w, int h) {
+            line = null;
+            LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(w, h);
+            l.gravity = Gravity.CENTER_HORIZONTAL;
+            l.bottomMargin = px(1.4f);
+            col.addView(v, l);
+        }
+        @Override public View discs(int... c) { return new Discs(SettingsActivity.this, c, th.line); }
+        @Override public View sketch(boolean youth) { return new Sketch(SettingsActivity.this, youth, th); }
+        @Override public View raw(String s) {
+            TextView t = words(s, 2.4f, th.fg, false);
+            t.setTextDirection(View.TEXT_DIRECTION_LTR);
+            t.setPadding(px(2), px(1.4f), px(2), px(1.4f));
+            t.setBackground(ground(false));
+            return t;
+        }
+        @Override public EditText field(String hint) {
+            EditText in = new EditText(SettingsActivity.this);
+            in.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
+            in.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE | android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+            in.setHint(hint);
+            in.setSingleLine(true);
+            in.setTypeface(Ui.medium(SettingsActivity.this));
+            in.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 3.1f * u);
+            in.setTextColor(th.fg);
+            in.setHintTextColor(th.muted);
+            in.setPadding(px(2.6f), 0, px(2.6f), 0);
+            in.setBackground(ground(false));
+            cell(in, Ui.youth() ? 12.6f : 9.4f);
+            return in;
+        }
+    }
+
+    // ---------------------------------------------------------------- what is drawn
+    /** On or off, seen from the seat: a filled track with its knob at the end, or an empty one. */
+    static final class Flip extends View {
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Ui.Theme th;
+        private final boolean on;
+        Flip(Context c, Ui.Theme th, boolean on) { super(c); this.th = th; this.on = on; }
+        @Override protected void onDraw(Canvas c) {
+            float w = Math.min(getWidth() * .8f, getHeight() * 1.2f), h = w * .56f, x = (getWidth() - w) / 2, y = (getHeight() - h) / 2, r = h * .37f;
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(on ? th.sand : Ui.mix(th.panel, th.fg, .16f));
+            c.drawRoundRect(new RectF(x, y, x + w, y + h), h / 2, h / 2, p);
+            p.setColor(on ? th.sandInk : th.muted);
+            c.drawCircle(on ? x + h / 2 : x + w - h / 2, y + h / 2, r, p);   // right to left: on is at the left
+        }
+    }
+    /** Three of a look's colours. */
+    static final class Discs extends View {
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final int[] of; private final int rim;
+        Discs(Context c, int[] of, int rim) { super(c); this.of = of; this.rim = rim; }
+        @Override protected void onDraw(Canvas c) {
+            float r = Math.min(getHeight() * .42f, getWidth() / 4.6f), step = r * 1.25f, x = getWidth() / 2f + step;
+            for (int k : of) {
+                p.setStyle(Paint.Style.FILL); p.setColor(k); c.drawCircle(x, getHeight() / 2f, r, p);
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(Math.max(1, r * .06f)); p.setColor(rim); c.drawCircle(x, getHeight() / 2f, r, p);
+                x -= step;
             }
         }
     }
-    private TextView chip(String text, boolean on, Runnable r) {
-        TextView c = Ui.text(this, 24, Ui.medium(this), on ? th.sand : th.fg);
-        c.setText(text);
-        c.setPadding(28, 20, 28, 20);
-        c.setBackground(Ui.box(th.panel, on ? th.sand : th.line, 14));
-        if (page != null) {   // a pill, the chosen one filled
-            c.setTextColor(on ? th.sandInk : th.fg);
-            c.setBackground(Ui.box(on ? th.sand : Ui.mix(th.panel2, th.fg, .06f), 0, 60));
+    /** A design in a few strokes. */
+    static final class Sketch extends View {
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final boolean youth; private final Ui.Theme th;
+        Sketch(Context c, boolean youth, Ui.Theme th) { super(c); this.youth = youth; this.th = th; }
+        private void box(Canvas c, float l, float t, float r, float b, int color) { float w = getWidth() / 16f, h = getHeight() / 9f; p.setColor(color); c.drawRoundRect(new RectF(l * w, t * h, r * w, b * h), w * .5f, w * .5f, p); }
+        @Override protected void onDraw(Canvas c) {
+            int a = Ui.mix(th.bg, th.sand, .35f), b = Ui.mix(th.bg, th.fg, .3f);
+            box(c, 0, 0, 16, 9, th.bg);
+            if (youth) {
+                box(c, .6f, .6f, 7.8f, 3.6f, b); box(c, 8.2f, .6f, 15.4f, 3.6f, b); box(c, .6f, 4, 7.8f, 7, b); box(c, 8.2f, 4, 15.4f, 7, b); box(c, .6f, 7.5f, 15.4f, 8.5f, a);
+                p.setColor(th.bg); c.drawCircle(getWidth() / 2f, getHeight() * 3.8f / 9, getHeight() * .37f, p);
+                p.setColor(th.sand); c.drawCircle(getWidth() / 2f, getHeight() * 3.8f / 9, getHeight() * .32f, p);
+            } else {
+                box(c, .6f, .6f, 6, 2.4f, b); box(c, .6f, 2.8f, 6, 6.2f, b); box(c, .6f, 6.6f, 6, 8.4f, a);
+                box(c, 6.4f, .6f, 15.4f, 4.4f, b); box(c, 6.4f, 4.8f, 15.4f, 5.8f, a); box(c, 6.4f, 6.2f, 15.4f, 8.4f, b);
+                p.setColor(th.sand); c.drawCircle(getWidth() * .82f, getHeight() * 2.5f / 9, getHeight() * .15f, p);
+            }
         }
-        c.setOnClickListener(v -> r.run());
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-        lp.setMarginEnd(14);
-        c.setLayoutParams(lp);
-        return c;
     }
 }
