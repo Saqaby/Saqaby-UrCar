@@ -13,7 +13,7 @@ import java.util.Calendar;
 import java.util.List;
 
 /**
- * «أماكني» (the star beside the destinations): the places the car keeps stopping at, a card each, the most visited
+ * «أماكني» (from «خدماتي»): the places the car keeps stopping at, a card each, the most visited
  * first: its name, the city and how far, the visits and the last one. A tap on the card starts the way to it; under it
  * «تعديل» (its name and its exact point), «عرض الموقع» (on the map, to know what it is, no way started) and «حذف». The city is from the app's own
  * list (Cities): nothing about the places leaves the screen until the owner opens one in a map.

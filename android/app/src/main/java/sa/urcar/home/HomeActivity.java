@@ -73,7 +73,7 @@ public class HomeActivity extends Activity {
         int w = root.getWidth(), h = root.getHeight();
         Panel panel = new Panel(this, PanelService.live, h);
         PanelService s = PanelService.live;
-        Drive drive = new Drive(this, h, () -> showFull("gauge"), () -> showFull("quote"), () -> s.goPlace("home", "البيت"), () -> s.goPlace("work", "العمل"), s::mosque, s::station, s::navApp, s::places);
+        Drive drive = new Drive(this, h, () -> showFull("gauge"), () -> showFull("quote"), () -> s.goPlace("home", "البيت"), () -> s.goPlace("work", "العمل"), s::mosque, s::station, s::navApp);
         homePanel = panel; homeDrive = drive;
         root.addView(halves(this, panel, drive, w, h, s, () -> showFull("gauge"), () -> showFull("quote")), new FrameLayout.LayoutParams(-1, -1));
         if (greeting != null && greeting.getParent() == null)   // the greeting came first: it stays over the screen just built

@@ -32,7 +32,7 @@ final class Scene {
     int mosqueMin = -1;                 // the minutes to the mosque ahead, moving; -1: none
     String mosqueKm;
     String suggest; Runnable suggestGo; int suggestIcon = Ui.Icon.NAVI;
-    boolean places, guest;
+    boolean guest;
     String trip = "";
     float home = -1;                    // the bearing to it; -1: not said
     boolean nav; String navDist = "", navStep = "", navEta = ""; android.graphics.Bitmap navIcon;
@@ -100,7 +100,6 @@ final class Scene {
         drive.setAlertAction(tap);
         drive.showAlert(alert);
         drive.showSuggest(suggest, suggestGo, suggestIcon);
-        drive.showPlaces(places);
         drive.setMosqueHot(day.bar(now) != null);
         drive.setMosqueAhead(mosqueKm);
         drive.showTrip(trip);

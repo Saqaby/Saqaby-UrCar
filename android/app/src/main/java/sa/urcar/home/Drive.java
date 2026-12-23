@@ -17,11 +17,10 @@ final class Drive extends LinearLayout {
     private final float H;
     Ui.Theme th, ts, tq;   // the look, and on the speed's and the quote's cards
     final LinearLayout top, alertBox, quoteBox, speedCard;
-    /** Called when the look changes; the word's box and the star's place on the dock (Cockpit). */
+    /** Called when the look changes; the word's box (Cockpit). */
     Runnable look;
     Runnable wingLook;   // «العصري»: what stands in the wing changed
     LinearLayout wordBox;
-    View placesHold;
     final Dial dial;
     private final View tripRule;
     final TextView trip, heading, qibla, alert, remind, qTitle, qText, qSrc;
@@ -38,16 +37,16 @@ final class Drive extends LinearLayout {
     final LinearLayout[] destViews = new LinearLayout[4];
     private final Ui.Icon[] destIcons = new Ui.Icon[4];
     TextView mosqueKm;
-    LinearLayout navCell, placesCell, suggestBox;
+    LinearLayout navCell, suggestBox;
     TextView suggestText;
-    private Ui.Icon placesIcon, suggestIcon;
+    private Ui.Icon suggestIcon;
     private Runnable suggestRun;
     private boolean suggestOn;
     private int suggestKind = Ui.Icon.NAVI;
     private Ui.Icon navIcon;
 
     /** openGauge / openQuote: the speed card and the quote card open to the whole screen (Full). */
-    Drive(Context c, int height, Runnable openGauge, Runnable openQuote, Runnable home, Runnable work, Runnable mosque, Runnable fuel, Runnable navApp, Runnable places) {
+    Drive(Context c, int height, Runnable openGauge, Runnable openQuote, Runnable home, Runnable work, Runnable mosque, Runnable fuel, Runnable navApp) {
         super(c);
         H = height / 100f;
         setOrientation(VERTICAL);
@@ -190,17 +189,6 @@ final class Drive extends LinearLayout {
         LayoutParams nl = new LayoutParams(0, LayoutParams.MATCH_PARENT, 1);
         nl.setMarginStart(px(1.4f));
         dests.addView(navCell, nl);
-        // the owner's own places (learned from the trips), when there are any: a star that lists them
-        placesCell = new LinearLayout(c);
-        placesCell.setGravity(Gravity.CENTER);
-        placesCell.setContentDescription("أماكني");
-        placesIcon = new Ui.Icon(c, Ui.Icon.STAR, 0);
-        placesCell.addView(placesIcon, new LayoutParams(px(5.6f), px(5.6f)));
-        placesCell.setOnClickListener(v -> places.run());
-        placesCell.setVisibility(GONE);
-        LayoutParams sl2 = new LayoutParams(0, LayoutParams.MATCH_PARENT, 1);
-        sl2.setMarginStart(px(1.4f));
-        dests.addView(placesCell, 4, sl2);
         addView(dests, new LayoutParams(LayoutParams.MATCH_PARENT, px(9)) {{ topMargin = px(1.6f); }});
 
         // ---- the quote of the hour
@@ -279,8 +267,6 @@ final class Drive extends LinearLayout {
         mosqueKm.setTextColor(Ui.blocks() ? Ui.tileInk(mosqueHot ? 5 : 2, th) : mosqueHot ? th.sandInk : th.fg);
         navCell.setBackground(Ui.blocks() ? Ui.box(Ui.tile(5, th), 0, round) : Ui.box(Ui.alpha(th.sand, .16f), Ui.alpha(th.sand, .55f), px(2)));
         navIcon.set(Ui.Icon.NAVI, Ui.blocks() ? Ui.tileInk(5, th) : th.sand);
-        placesCell.setBackground(Ui.blocks() ? Ui.box(Ui.tile(4, th), 0, round) : Ui.box(th.panel, th.line, px(2)));
-        placesIcon.set(Ui.Icon.STAR, Ui.blocks() ? Ui.tileInk(4, th) : th.sand);
         suggestBox.setBackground(Ui.box(th.sand, 0, px(1.6f)));
         suggestText.setTextColor(th.sandInk);
         suggestIcon.set(suggestKind, th.sandInk);
@@ -362,10 +348,6 @@ final class Drive extends LinearLayout {
         View work = destViews[1].getParent() == dests ? destViews[1] : (View) destViews[1].getParent();   // in «العصري» each stands in a place of its own
         work.setVisibility(on ? GONE : VISIBLE);
         paintDests();
-    }
-    void showPlaces(boolean any) {
-        placesCell.setVisibility(any ? VISIBLE : GONE);
-        if (placesHold != null) placesHold.setVisibility(any ? VISIBLE : GONE);
     }
 
     void showTrip(String s) {

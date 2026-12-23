@@ -19,7 +19,7 @@ final class Preview extends FrameLayout {
         Runnable no = () -> { };
         demo = new Demo(c);
         panel = new Panel(c, none, h);
-        drive = new Drive(c, h, no, no, no, no, no, no, no, no);
+        drive = new Drive(c, h, no, no, no, no, no, no, no);
         addView(HomeActivity.halves(c, panel, drive, w, h, none, no, no), new LayoutParams(-1, -1));
         View glass = new View(c);
         glass.setClickable(true);

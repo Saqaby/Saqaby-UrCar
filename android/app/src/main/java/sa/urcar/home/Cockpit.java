@@ -218,7 +218,7 @@ final class Cockpit extends FrameLayout {
         dock.setLayoutDirection(LAYOUT_DIRECTION_LTR);
         dock.setGravity(Gravity.CENTER);
         dock.setPadding(px(1.4f), 0, px(1.4f), 0);
-        View[] apps = p.keys, go = {d.navCell, d.placesCell, d.destViews[3], d.destViews[2], d.destViews[1], d.destViews[0]};
+        View[] apps = p.keys, go = {d.navCell, d.destViews[3], d.destViews[2], d.destViews[1], d.destViews[0]};
         View[] first = driverRight ? go : apps, second = driverRight ? apps : go;
         for (View v : first) round(v);
         View line = new View(getContext());
@@ -236,8 +236,6 @@ final class Cockpit extends FrameLayout {
         int s = px(12);
         f.addView(take(v), new LayoutParams(s, s, Gravity.CENTER));
         dock.addView(f, new LinearLayout.LayoutParams(0, -1, 1));
-        if (v == d.placesCell) d.placesHold = f;   // no places yet: its room goes with it
-        if (v == d.placesCell) f.setVisibility(v.getVisibility());
         ViewGroup g = (ViewGroup) v;
         if (g.getChildAt(0) instanceof Ui.Icon) g.getChildAt(0).setLayoutParams(new LinearLayout.LayoutParams(px(6), px(6)));
     }

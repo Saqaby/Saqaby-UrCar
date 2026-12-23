@@ -246,7 +246,6 @@ public class PanelService extends Service implements Panel.Actions {
         s.mosqueMin = mosqueMinutes(now);
         suggestLine(now);
         s.guest = Guest.on(this);
-        s.places = !s.guest && Smart.on(this, "places", true) && !Smart.places(this).isEmpty();
         s.trip = join(tripNow(), homeNow());
         s.home = homeBearing();
         s.nav = NotiListener.navigating(); s.navDist = NotiListener.navDist; s.navStep = NotiListener.navStep; s.navEta = NotiListener.navEta; s.navIcon = NotiListener.navIcon;
@@ -1095,8 +1094,6 @@ public class PanelService extends Service implements Panel.Actions {
     }
     /** The settings: the strip's switch or its place changed. */
     void stripReset() { if (strip != null) { strip.show(false); strip = null; } }
-    /** «أماكني»: the owner's places as cards. */
-    void places() { if (!Guest.on(this)) launch(new Intent(this, PlacesActivity.class)); }
     /** Where the car is (the last fix): {lat, lon}. */
     /** The day for the clock's page: the five prayers' names and times, and where the moment stands among them (0 at Fajr, 4 at Isha). */
     Object[] dayPath() {
