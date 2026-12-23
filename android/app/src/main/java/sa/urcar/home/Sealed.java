@@ -42,9 +42,9 @@ import javax.crypto.spec.SecretKeySpec;
  */
 final class Sealed {
     private Sealed() {}
-    static final String OWNER = "04ab55f382c1629652363d335c2cbbb8860cd841112c40b5243bef188d0a2d179f1f383fadab7f3b8c2c21b1360edac9a485229206cbd5cd987236c14c6754b5c9";
+    static final String OWNER = "04e6e11dac4b56c141404cdbf7edc1b47d59c29b43f0d19c3bc23f85389f4e16ee97c2c5bc9bc3bc86e2a645d50f397109bf6c19f5587f6d752f0d2e74cc30e7fe";
     static final String SALT = "UrCar test channel 1";
-    static final int ROUNDS = 200_000, DIGITS = 16, HEAD = 4 + 65 + 48 + 60, TAG = 32;
+    static final int ROUNDS = 600_000, LEAST = 8, HEAD = 4 + 65 + 48 + 60, TAG = 32;
     static final byte[] MAGIC = {'U', 'R', 'C', '1'};
 
     /** The digits of a number typed any way: Arabic or not, with spaces or dashes. */
@@ -53,10 +53,10 @@ final class Sealed {
         for (char c : s.toCharArray()) if (Character.digit(c, 10) >= 0) b.append((char) ('0' + Character.digit(c, 10)));
         return b.toString();
     }
-    /** The key a number makes, in hex, or null when it is not the owner's number. Takes a second or more: not on the main thread. */
+    /** The key a number makes, in hex, or null when it is not the owner's number. Takes seconds: not on the main thread. */
     static String key(String typed) throws Exception {
         String code = digits(typed);
-        if (code.length() != DIGITS) return null;
+        if (code.length() < LEAST) return null;
         byte[] raw = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(new PBEKeySpec(code.toCharArray(), SALT.getBytes("UTF-8"), ROUNDS, 256)).getEncoded();
         String k = new BigInteger(1, raw).mod(curve().getOrder().subtract(BigInteger.ONE)).add(BigInteger.ONE).toString(16);
         return fits(k) ? k : null;

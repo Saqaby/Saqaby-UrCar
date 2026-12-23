@@ -327,9 +327,9 @@ final class Options {
                 boolean[] busy = {false};
                 s.press("افتح", true, () -> {
                     if (busy[0]) return;
-                    if (Sealed.digits(n.getText().toString()).length() != Sealed.DIGITS) { toast("الرقم ١٦ خانة"); return; }
+                    if (Sealed.digits(n.getText().toString()).length() < Sealed.LEAST) { toast("الرقم غير مكتمل"); return; }
                     busy[0] = true;
-                    toast("يُتحقق من الرقم…");
+                    toast("يُتحقق من الرقم، قد يأخذ ثواني…");
                     Updater.unlock(a, n.getText().toString(), ok -> {
                         busy[0] = false;
                         if (a.isDestroyed()) return;

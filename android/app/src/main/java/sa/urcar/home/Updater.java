@@ -38,14 +38,15 @@ final class Updater {
      * app-stable (promote.yml) once it worked there. Every other screen is on «stable», one left on «test» as well.
      */
     static boolean test(Context c) { return unlocked(c) && Prefs.of(c).getString("channel", "stable").equals("test"); }
-    static boolean unlocked(Context c) { return !Prefs.of(c).getString("test_key", "").isEmpty(); }
+    static final String KEY = "test_key2";   // the first number was changed with version 176: what it opened is asked for again
+    static boolean unlocked(Context c) { return !Prefs.of(c).getString(KEY, "").isEmpty(); }
     /** The owner's number, once on this screen: the channel opens, and is looked at. */
     static void unlock(Context c, String typed, java.util.function.Consumer<Boolean> answer) {
         final Context app = c.getApplicationContext();
         new Thread(() -> {
             String k = null;
             try { k = Sealed.key(typed); } catch (Exception ignored) { }
-            final boolean ok = k != null && Prefs.of(app).edit().putString("test_key", k).putString("channel", "test").commit();
+            final boolean ok = k != null && Prefs.of(app).edit().putString(KEY, k).putString("channel", "test").commit();
             new Handler(Looper.getMainLooper()).post(() -> answer.accept(ok));
             if (ok) check(app, true);
         }).start();
@@ -146,7 +147,7 @@ final class Updater {
 
     private static void sealed(Context c, String base, File apk) throws Exception {
         File shut = new File(apk.getPath() + ".sealed");
-        try { Net.download(base + "urcar.bin", shut); Sealed.open(shut, apk, Prefs.of(c).getString("test_key", "")); }
+        try { Net.download(base + "urcar.bin", shut); Sealed.open(shut, apk, Prefs.of(c).getString(KEY, "")); }
         finally { shut.delete(); }
     }
     /** An APK is a zip of some size: «PK» first, more than half a megabyte. */
