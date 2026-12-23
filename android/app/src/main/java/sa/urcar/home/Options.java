@@ -319,8 +319,25 @@ final class Options {
                 s.press("ابحث عن تحديث الآن", true, () -> new Thread(() -> Updater.check(a, true)).start());
                 s.say("الإصدار " + ver + "." + (last.isEmpty() ? "" : "\nآخر محاولة: " + last));
             });
-            String ch = p().getString("channel", "stable");
-            one("channel", Ui.Icon.PULSE, "قناة التحديث").is(ch.equals("test") ? "كل تعديل فور بنائه" : "ما جُرِّب واعتُمد").picks(new Object[][]{{"stable", "المستقرة"}, {"test", "التجريبية"}}, ch, x -> put("channel", x));
+            if (Updater.unlocked(a)) {
+                String ch = Updater.test(a) ? "test" : "stable";
+                one("channel", Ui.Icon.PULSE, "قناة التحديث").is(ch.equals("test") ? "كل تعديل فور بنائه" : "ما جُرِّب واعتُمد").picks(new Object[][]{{"stable", "المستقرة"}, {"test", "التجريبية"}}, ch, x -> put("channel", x));
+            } else one("channel", Ui.Icon.LOCK, "النسخة التجريبية").is("خاصة برقم سري").sheet(s -> {
+                EditText n = s.field("الرقم السري");
+                boolean[] busy = {false};
+                s.press("افتح", true, () -> {
+                    if (busy[0]) return;
+                    if (Sealed.digits(n.getText().toString()).length() != Sealed.DIGITS) { toast("الرقم ١٦ خانة"); return; }
+                    busy[0] = true;
+                    toast("يُتحقق من الرقم…");
+                    Updater.unlock(a, n.getText().toString(), ok -> {
+                        busy[0] = false;
+                        if (a.isDestroyed()) return;
+                        if (ok) a.changed(); else toast("الرقم غير صحيح");
+                    });
+                });
+                s.say("نسخة تصل قبل اعتمادها، ولا تُفتح إلا برقم صاحب التطبيق. يُكتب مرة واحدة على هذه الشاشة.");
+            });
         }
         group("الدعم");
         String crash = guest ? "" : Crash.last(a);

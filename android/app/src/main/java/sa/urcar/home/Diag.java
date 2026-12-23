@@ -36,7 +36,7 @@ final class Diag {
     static void netTry(Context c, Runnable done) {
         final Context app = c.getApplicationContext();
         new Thread(() -> {
-            try { netTried = Net.get(Updater.RAW + "version.json").contains("versionCode") ? 1 : 2; } catch (Exception e) { netTried = 2; }
+            try { netTried = Net.get(Updater.RAW + "stable/version.json").contains("versionCode") ? 1 : 2; } catch (Exception e) { netTried = 2; }
             new android.os.Handler(android.os.Looper.getMainLooper()).post(done);
         }).start();
     }
@@ -125,7 +125,7 @@ final class Diag {
         out.add(new Row("size", "دقة الشاشة").is(OK, Ui.ar(dm.widthPixels) + " × " + Ui.ar(dm.heightPixels)));
         String v;
         try { v = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName; } catch (Exception e) { v = "؟"; }
-        boolean test = Prefs.of(c).getString("channel", "stable").equals("test");
+        boolean test = Updater.test(c);
         out.add(new Row("app", "إصدار سيارتك").is(OK, Ui.ar(v) + (test ? "، القناة التجريبية" : "، القناة المستقرة")));
         out.add(r = new Row("upd", "التحديث"));
         String last = Prefs.of(c).getString("upd_last", "");

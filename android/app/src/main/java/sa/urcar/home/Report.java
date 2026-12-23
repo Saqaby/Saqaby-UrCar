@@ -16,7 +16,7 @@ final class Report {
         String v;
         try { v = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName; } catch (Exception e) { v = "?"; }
         android.util.DisplayMetrics m = c.getResources().getDisplayMetrics();
-        b.append("UrCar ").append(v).append(" (").append(Prefs.of(c).getString("channel", "stable")).append(")\n");
+        b.append("UrCar ").append(v).append(" (").append(Updater.test(c) ? "test" : "stable").append(")\n");
         b.append(Build.MODEL).append(", Android ").append(Build.VERSION.RELEASE).append(", ").append(m.widthPixels).append('x').append(m.heightPixels).append('\n');
         b.append(Ui.style).append(", ").append(Ui.palette).append(", ").append(Prefs.theme(c)).append(", ").append(Prefs.side(c)).append('\n');
         b.append("nav ").append(Prefs.nav(c)).append(", radio ").append(Prefs.radioSource(c)).append('\n');

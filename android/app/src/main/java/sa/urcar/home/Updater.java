@@ -17,7 +17,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 
 /**
- * The app updates itself from this repository: app-apk.yml publishes the release «app-latest» with urcar.apk and
+ * The app updates itself from this repository: app-apk.yml publishes each build in the release «app-test», with
  * version.json ({"versionCode": n}), and promote.yml copies a tried one to «app-stable» (see base()). A newer one is downloaded and handed to Android's installer, which asks the
  * owner once («تثبيت»). Every 6 hours while online, or «تحديث الآن» in the settings.
  */
@@ -33,14 +33,28 @@ final class Updater {
     private static void said(Context c, String s) { Prefs.put(c, "upd_last", new java.text.SimpleDateFormat("d/M HH:mm", java.util.Locale.US).format(new java.util.Date()) + " " + s); }
     static final String REPO = "https://github.com/Saqaby/Saqaby-UrCar/releases/download/";
     /**
-     * Two channels: «test» follows every build (app-latest: the owner's screen, where a change is tried first),
-     * «stable» only what was promoted to app-stable (promote.yml) once it worked there. New screens are on «stable».
+     * Two channels: «test» follows every build (app-test: the owner's screen, where a change is tried first), sealed to
+     * the owner's number (Sealed.java) and followed only where that number was given; «stable» what was promoted to
+     * app-stable (promote.yml) once it worked there. Every other screen is on «stable», one left on «test» as well.
      */
-    static String base(Context c) { return REPO + (Prefs.of(c).getString("channel", "stable").equals("test") ? "app-latest/" : "app-stable/"); }
+    static boolean test(Context c) { return unlocked(c) && Prefs.of(c).getString("channel", "stable").equals("test"); }
+    static boolean unlocked(Context c) { return !Prefs.of(c).getString("test_key", "").isEmpty(); }
+    /** The owner's number, once on this screen: the channel opens, and is looked at. */
+    static void unlock(Context c, String typed, java.util.function.Consumer<Boolean> answer) {
+        final Context app = c.getApplicationContext();
+        new Thread(() -> {
+            String k = null;
+            try { k = Sealed.key(typed); } catch (Exception ignored) { }
+            final boolean ok = k != null && Prefs.of(app).edit().putString("test_key", k).putString("channel", "test").commit();
+            new Handler(Looper.getMainLooper()).post(() -> answer.accept(ok));
+            if (ok) check(app, true);
+        }).start();
+    }
+    static String base(Context c) { return REPO + (test(c) ? "app-test/" : "app-stable/"); }
 
     /** The same files kept in the repository, served by raw.githubusercontent.com without a redirect to another host. */
     static final String RAW = "https://raw.githubusercontent.com/Saqaby/Saqaby-UrCar/claude/urcar-arabic-head-unit-2e7knc/apk/";
-    static String mirror(Context c) { return RAW + (Prefs.of(c).getString("channel", "stable").equals("test") ? "" : "stable/"); }
+    static String mirror(Context c) { return RAW + (test(c) ? "test/" : "stable/"); }
 
     /**
      * The release first, then its copy in the repository; each tried twice. The owner's screen got 404s and 504s from
@@ -53,6 +67,7 @@ final class Updater {
         try { run(c, manual); } finally { busy.set(false); }
     }
     private static void run(Context c, boolean manual) {
+        final boolean test = test(c);
         String[] bases = {base(c), mirror(c)};
         Exception last = null;
         try {
@@ -80,7 +95,7 @@ final class Updater {
                 for (int i = 0; i < 2 && !got; i++) {
                     try {
                         apk.delete();
-                        try { Net.download(b + "urcar.apk", apk); }
+                        try { if (test) sealed(c, b, apk); else Net.download(b + "urcar.apk", apk); }
                         catch (java.io.IOException e) { throw new java.io.IOException("التنزيل: " + e.getMessage(), e); }
                         got = isApk(apk);
                         if (!got) last = new Exception("الملف المنزَّل ليس تطبيقًا");
@@ -129,6 +144,11 @@ final class Updater {
         }).start();
     }
 
+    private static void sealed(Context c, String base, File apk) throws Exception {
+        File shut = new File(apk.getPath() + ".sealed");
+        try { Net.download(base + "urcar.bin", shut); Sealed.open(shut, apk, Prefs.of(c).getString("test_key", "")); }
+        finally { shut.delete(); }
+    }
     /** An APK is a zip of some size: «PK» first, more than half a megabyte. */
     private static boolean isApk(File f) {
         if (f.length() < 500_000) return false;

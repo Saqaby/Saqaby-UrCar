@@ -1,6 +1,8 @@
 name: app-apk
-# Builds the UrCar home screen (android/app) and publishes the release «app-latest» (the owner's choice: every push reaches the screen):
-#   urcar.apk     the app, signed with the key in the secret URCAR_KEYSTORE_B64 (never in the repository)
+# Builds the UrCar home screen (android/app) and publishes the release «app-test» (the owner's choice: every push reaches the screen):
+#   urcar.bin     the app, signed with the key in the secret URCAR_KEYSTORE_B64 (never in the repository), and sealed:
+#                 only the owner's number opens it (Sealed.java, tools/Sealer.java). The apk itself is published nowhere
+#                 before promote.yml: no artifact, no release, no commit
 #   version.json  {"versionCode": run number}; the app's updater compares it with its own
 on:
   push:
@@ -44,13 +46,27 @@ jobs:
         run: |
           cp android/app/build/outputs/apk/release/app-release.apk urcar.apk
           echo '{"versionCode": ${{ github.run_number }}}' > version.json
+          mkdir -p "$RUNNER_TEMP/sealer"
+          javac -d "$RUNNER_TEMP/sealer" android/app/src/main/java/sa/urcar/home/Sealed.java tools/Sealer.java
+          java -cp "$RUNNER_TEMP/sealer" sa.urcar.home.Sealer seal "$RUNNER_TEMP/urcar.keystore" urcar.apk urcar.bin
+          java -cp "$RUNNER_TEMP/sealer" sa.urcar.home.Sealer open "$RUNNER_TEMP/urcar.keystore" urcar.bin "$RUNNER_TEMP/back.apk"
+          cmp urcar.apk "$RUNNER_TEMP/back.apk"
           rm -f "$RUNNER_TEMP/urcar.keystore"
       - if: env.SIGNED == '1'
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: app-test
+          name: "سيارتك: التجريبية الخاصة"
+          body: "نسخة مقفلة لا تُفتح إلا برقم صاحب التطبيق. التطبيق للجميع في الإصدار app-stable."
+          files: |
+            urcar.bin
+            version.json
+          prerelease: true
+      # once: the build that knows the number reaches the owner's screen the old way
+      - if: env.SIGNED == '1'
+        uses: softprops/action-gh-release@v2
+        with:
           tag_name: app-latest
-          name: سيارتك
-          body: "واجهة سيارتك. نزّل urcar.apk على الشاشة وركّبه؛ بعدها يحدّث نفسه."
           files: |
             urcar.apk
             version.json
@@ -59,13 +75,14 @@ jobs:
       # another host and have failed on the owner's screen, 404/504)
       - if: env.SIGNED == '1'
         run: |
-          cp urcar.apk version.json /tmp/
+          cp urcar.apk urcar.bin version.json /tmp/
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           for i in 1 2 3; do
             git fetch -q origin "$GITHUB_REF_NAME" && git reset -q --hard "origin/$GITHUB_REF_NAME"
+            mkdir -p apk/test && cp /tmp/urcar.bin /tmp/version.json apk/test/
             cp /tmp/urcar.apk /tmp/version.json apk/
-            git add apk/urcar.apk apk/version.json
-            git commit -q -m "apk/: version ${{ github.run_number }} (the updater's second copy)" || break
+            git add apk/test apk/urcar.apk apk/version.json
+            git commit -q -m "apk/test/: version ${{ github.run_number }} (the updater's second copy)" || break
             git push -q && break
           done

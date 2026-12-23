@@ -5,11 +5,11 @@
 
 ## التطبيق على الشاشة (android/app)
 
-- يُبنى في GitHub Actions (`app-apk.yml`) وينشر الإصدار `app-latest`:
-  https://github.com/Saqaby/Saqaby-UrCar/releases/download/app-latest/urcar.apk
+- التطبيق للجميع (المستقر): https://github.com/Saqaby/Saqaby-UrCar/releases/download/app-stable/urcar.apk
+- كل دفع يُبنى في GitHub Actions (`app-apk.yml`) ويُنشر مقفلًا في `app-test`: لا يفتحه إلا رقم صاحب التطبيق (`Sealed.java`). `promote.yml` يفتحه وينشره للجميع عند الاعتماد.
 - يحتاج سرّين في المستودع (Settings ← Secrets and variables ← Actions): `URCAR_KEYSTORE_B64` و`URCAR_KEYSTORE_PASSWORD`.
   مفتاح التوقيع لا يدخل المستودع أبدًا.
-- يحدّث نفسه من الإصدار نفسه كل ٦ ساعات أو من «تحديث الآن».
+- يحدّث نفسه كل ٦ ساعات أو من «تحديث الآن».
 - «خدماتي» من زر السيارة في الرئيسية، أو من قائمة التطبيقات: رحلاتي، وجواز السفر، والصيانة، وسجل الوقود، والتذكيرات، وورد الطريق (الختمة على قدر الرحلة)، وجوال الراكب، ووضع الضيف، والتشخيص، و«لماذا حدث هذا؟»، والعرض التجريبي. بياناتها على الشاشة وحدها.
 - خطة التطوير وحال كل مرحلة في [`URCAR-ROADMAP.md`](URCAR-ROADMAP.md).
 - تطبيق الفحص في `android/probe` (`probe-apk.yml`).

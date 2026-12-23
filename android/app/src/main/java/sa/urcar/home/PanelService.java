@@ -76,12 +76,11 @@ public class PanelService extends Service implements Panel.Actions {
         live = this;
         Crash.install(this);
         Safe.install(this);
-        // a screen that used the app before the channels and the first-run setup (version 41) keeps the test channel
-        // and skips the setup; a new one gets the stable channel and the setup
+        // a screen that used the app before the first-run setup (version 41) skips it; a new one gets it
         android.content.SharedPreferences pr = Prefs.of(this);
         if (!pr.contains("channel")) {
             boolean before = pr.contains("lat") || pr.contains("trip_start") || pr.contains("k_surah");
-            pr.edit().putString("channel", before ? "test" : "stable").putBoolean("setup_done", before).apply();
+            pr.edit().putString("channel", "stable").putBoolean("setup_done", before).apply();
         }
         // as a location service (the manifest's type): the GPS keeps coming while the navigation app is in front
         if (android.os.Build.VERSION.SDK_INT >= 29) startForeground(1, notification(), android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
