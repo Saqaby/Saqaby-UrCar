@@ -35,6 +35,35 @@ final class Khatma {
     /** Rewound on a pause, so the words cut by the interruption are heard again. */
     private static final int BACK_MS = 3000;
     boolean on;
+    final Timings times;
+    Wird wird;                       // where this trip's passage ends (null: none asks)
+    private int aimS, aimMs;         // 0: no end was set; ms < 0: the surah's own end
+    /** To stop at that place of that surah. */
+    void aim(int s, int ms) { aimS = s; aimMs = ms; h.removeCallbacks(near); if (s > 0 && ms > 0) h.post(near); }
+    /** Asked again only when the end is due, or half a minute later when it is far. */
+    private final Runnable near = new Runnable() {
+        @Override public void run() {
+            if (!on || aimS == 0 || aimMs <= 0) return;
+            if (surah() != aimS || !playing()) { h.postDelayed(this, 5000); return; }
+            int rem = aimMs - now();
+            if (rem > 60) { h.postDelayed(this, Math.min(rem, 30_000)); return; }
+            int at = aimMs;
+            aimS = 0;
+            if (wird == null || !wird.reached(System.currentTimeMillis())) return;
+            stop();
+            p().edit().putInt("k_pos", at).apply();
+            ended();
+        }
+    };
+    /** The passage is done: said once, and the rest is for the next trip. */
+    private void ended() {
+        android.widget.Toast.makeText(c, "تم ورد الطريق، وتكمل الختمة من موضعها", android.widget.Toast.LENGTH_LONG).show();
+        Why.note(c, "khatma", "توقفت الختمة", "انتهى ورد الطريق عند موضع وقف");
+        notifyChanged();
+    }
+    int now() { try { return mp != null ? mp.getCurrentPosition() : kept(); } catch (Exception e) { return kept(); } }
+    int kept() { return p().getInt("k_pos", 0); }
+    String name(int s) { JSONObject o = surahs.optJSONObject(s - 1); return o == null ? "" : o.optString("name"); }
     Runnable changed = () -> { };
     private void notifyChanged() { session(); changed.run(); }
 
@@ -100,6 +129,7 @@ final class Khatma {
             total = 0;
             for (int i = 0; i < surahs.length(); i++) total += surahs.getJSONObject(i).getInt("ayahs");
         } catch (Exception ignored) { }
+        times = new Timings(this.c, surahs);
     }
 
     private SharedPreferences p() { return Prefs.of(c); }
@@ -185,7 +215,8 @@ final class Khatma {
     private void play(String src, boolean stream, final int s) {
         if (!on || surah() != s) return;
         if (mp != null) { try { mp.release(); } catch (Exception ignored) { } mp = null; }
-        final int pos = p().getInt("k_pos", 0);
+        final int was = p().getInt("k_pos", 0);
+        final int pos = begin(s, was);
         try {
             mp = new MediaPlayer();
             mp.setAudioAttributes(aa);
@@ -196,7 +227,10 @@ final class Khatma {
             } else mp.setDataSource(src);
             mp.setOnPreparedListener(m -> {
                 p().edit().putInt("k_dur", m.getDuration()).apply();
-                if (pos > 0 && pos < m.getDuration() - 3000) m.seekTo(pos);
+                boolean same = same(s, m.getDuration());
+                times.heard(reciterId(), s, m.getDuration());
+                int to = same ? pos : was;   // another recording than the one timed: the second it stopped at
+                if (to > 0 && to < m.getDuration() - 3000) m.seekTo(to);
                 if (held == null) m.start();   // a call that came while it loaded: it waits for resume()
             });
             mp.setOnCompletionListener(m -> next());
@@ -212,6 +246,10 @@ final class Khatma {
             if (stream) downloadThenPlay(s); else fail(e.getClass().getSimpleName());
         }
     }
+
+    /** Gone on from the start of the ayah it stopped in, unless that is over a minute back. */
+    private int begin(int s, int ms) { int a = times.startOf(reciterId(), s, ms); return ms - a > 60_000 ? ms : a; }
+    private boolean same(int s, int len) { return Math.abs(len - times.length(reciterId(), s)) <= 3000; }
 
     /** The surah downloaded by the app itself (as the adhan), then played from the screen. */
     private void downloadThenPlay(final int s) {
@@ -246,9 +284,15 @@ final class Khatma {
     /** The next surah; after An-Nas a khatma is complete and it begins again from Al-Fatiha. */
     private void next() {
         int s = surah();
+        h.removeCallbacks(saver);
+        if (mp != null) { try { mp.release(); } catch (Exception ignored) { } mp = null; }   // the ended one: its second is not the next surah's
         SharedPreferences.Editor e = p().edit().putInt("k_pos", 0).putInt("k_dur", 0);
         if (s >= 114) e.putInt("k_surah", 1).putInt("k_done", done() + 1); else e.putInt("k_surah", s + 1);
         e.apply();
+        if (aimS == s && aimMs < 0) {
+            aimS = 0;
+            if (wird != null && wird.reached(System.currentTimeMillis())) { stop(); p().edit().putInt("k_pos", 0).apply(); ended(); return; }
+        }
         start();
     }
 

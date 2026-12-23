@@ -93,6 +93,7 @@ final class Listen {
     void play(String reciterId, String reciterName, String server, int s, String surahName) { play(reciterId, reciterName, server, s, surahName, 0); }
     void play(String reciterId, String reciterName, String server, int s, String surahName, int fromMs) {
         stop();
+        passing = lent; lent = false;
         reciter = reciterName; surah = surahName; rid = reciterId; this.server = server; num = s; startAt = fromMs;
         AudioAttributes aa = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build();
         focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN).setAudioAttributes(aa).setOnAudioFocusChangeListener(fc -> {
@@ -136,7 +137,7 @@ final class Listen {
                 h.postDelayed(saver, 5000);
                 notifyChanged();
             });
-            mp.setOnCompletionListener(m -> { if (episode() && !Guest.hidesSound(c)) Prefs.of(c).edit().remove("ep_" + rid.substring(4)).apply(); forget(); release(); });   // heard to its end: nothing to go on from
+            mp.setOnCompletionListener(m -> { if (episode() && !Guest.hidesSound(c) && !passing) Prefs.of(c).edit().remove("ep_" + rid.substring(4)).apply(); forget(); release(); ended.run(); });   // heard to its end: nothing to go on from
             mp.setOnErrorListener((m, w, e) -> { if (stream) download(aa, url, f); else fail("الخطأ " + w + "/" + e); return true; });
             mp.prepareAsync();
         } catch (Exception e) { if (stream) download(aa, url, f); else fail(e.getClass().getSimpleName()); }
@@ -162,12 +163,17 @@ final class Listen {
         Toast.makeText(c, "لم تعمل التلاوة: " + why + ". تأكد من الإنترنت ثم أعد المحاولة", Toast.LENGTH_LONG).show();
     }
 
+    /** Played for the passenger's phone: the owner's own place («تابع», each episode's) is neither read nor written. */
+    private boolean passing, lent;
+    void lend() { lent = true; }
+    boolean passing() { return passing; }
+    Runnable ended = () -> { };
     private int startAt;
     private final Runnable saver = new Runnable() { @Override public void run() { if (mp != null) { save(); h.postDelayed(this, 5000); } } };
 
     /** Where it stopped: the reciter, the surah and the second (3 seconds back, so the cut words are heard again). */
     void save() {
-        if (Guest.hidesSound(c)) return;   // the owner's place stays the owner's
+        if (Guest.hidesSound(c) || passing) return;   // the owner's place stays the owner's
         try {
             if (mp == null || mp.getCurrentPosition() <= 0) return;
             Prefs.of(c).edit().putString("lib_rid", rid).putString("lib_rname", reciter).putString("lib_server", server)
@@ -176,7 +182,7 @@ final class Listen {
             if (episode()) Prefs.of(c).edit().putInt("ep_" + rid.substring(4), Math.max(0, mp.getCurrentPosition() - 3000)).apply();
         } catch (Exception ignored) { }
     }
-    private void forget() { if (Guest.hidesSound(c)) return; Prefs.of(c).edit().remove("lib_s").remove("lib_pos").apply(); }
+    private void forget() { if (Guest.hidesSound(c) || passing) return; Prefs.of(c).edit().remove("lib_s").remove("lib_pos").apply(); }
     /** {surah name, reciter name, position text} of the last stop, or null. */
     String[] last() {
         android.content.SharedPreferences p = Prefs.of(c);
@@ -211,7 +217,7 @@ final class Listen {
 
     /** A podcast's episode (PodcastActivity): played and remembered like a surah, its link in place of the reciter's folder. */
     void playEpisode(String id, String show, String url, String title, int fromMs) {
-        play("pod:" + id, show, url, -1, title, fromMs > 0 ? fromMs : episodeAt(id));
+        play("pod:" + id, show, url, -1, title, fromMs > 0 ? fromMs : lent ? 0 : episodeAt(id));
     }
     /** Where an episode was left, in ms (0: not begun, or heard to its end). */
     int episodeAt(String id) { return Guest.hidesSound(c) ? 0 : Prefs.of(c).getInt("ep_" + id, 0); }

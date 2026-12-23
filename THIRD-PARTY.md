@@ -16,6 +16,7 @@
 | دعاء الخروج من المنزل | `android/app/src/main/assets/duas.json` | سنن أبي داود ٥٠٩٥ (ت محيي الدين عبد الحميد) و٥٠٩٤ (ط دهلي)، عبر turath.io | نص حديث |
 | عدد آيات السور | `android/app/src/main/assets/khatma.json` | fawazahmed0/quran-api | بيانات عامة |
 | فهرس القرّاء وأسماء السور | `android/app/src/main/assets/khatma.json` (`src/khatma_for_app.py`) | واجهة mp3quran.net البرمجية | بيانات عامة من مصدر التلاوات |
+| مدد السور وتوقيت الآيات | `assets/timings.json` و`ayahs.bin` (`src/timings_for_app.py`) | قياس ملفات mp3quran.net، وواجهة التوقيت `ayat_timing` فيها | بيانات عامة من مصدر التلاوات؛ شروطها لم نقرأها بعد |
 | التلاوات | تُبَث من cdn.mp3quran.net ولا تُحفظ في المستودع | mp3quran.net وأصحابها | بشروط mp3quran.net؛ لم نقرأها بعد (الموقع محجوب في بيئة العمل) |
 | إذاعة القرآن الكريم السعودية | تُبَث من stream.radiojar.com | هيئة الإذاعة والتلفزيون | بث مباشر؛ لا نعيد نشره |
 | الأذان (عبدالملك الملا) | يُنزَّل من archive.org | مجموعة «Azaan of World Mosques» | Public Domain Mark 1.0 |

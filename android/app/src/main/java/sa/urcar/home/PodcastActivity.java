@@ -44,6 +44,8 @@ public class PodcastActivity extends Activity {
     private int show, part = -1;
 
     private static java.util.List<JSONObject> mine(Context c) { return Guest.hidesSound(c) ? new java.util.ArrayList<>() : MyPodcasts.shows(c); }
+    /** The app's own shows, without those added on this screen. */
+    static JSONArray own(Context c) { JSONArray a = load(c), out = new JSONArray(); for (int i = 0; i < a.length(); i++) if (!a.optJSONObject(i).optBoolean("mine")) out.put(a.optJSONObject(i)); return out; }
     static JSONArray load(Context c) {
         try (java.io.InputStream in = c.getAssets().open("podcasts.json")) {
             java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();

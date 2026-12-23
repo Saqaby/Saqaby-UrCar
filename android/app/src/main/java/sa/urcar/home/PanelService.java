@@ -58,6 +58,8 @@ public class PanelService extends Service implements Panel.Actions {
     private final Day day = new Day();
     private Sound sound;
     private Khatma khatma;
+    TripTime way;            // how long is left of it, when it is known
+    Wird wird;               // the khatma's passage for it
     private Listen library;
     private long stillSince, restUntil;
     private int restFor;
@@ -101,8 +103,11 @@ public class PanelService extends Service implements Panel.Actions {
         khatma = new Khatma(this);
         new java.io.File(getFilesDir(), "soundlog.txt").delete();   // the v27 test log, no longer kept
         khatma.changed = () -> h.post(this::drawRadio);
+        way = new TripTime(this);
+        wird = new Wird(this, khatma, way);
         library = new Listen(this);
         library.changed = () -> h.post(this::drawRadio);
+        library.ended = () -> h.post(() -> { if (Remote.live != null) Remote.live.ended(); });
         library.step = d -> h.post(() -> libraryStep(d));   // the wheel's next and previous
         PrayerMath.method = Prefs.of(this).getString("calc", "isna");
         Ui.palette(this);
@@ -117,6 +122,7 @@ public class PanelService extends Service implements Panel.Actions {
 
     @Override public void onDestroy() {
         h.removeCallbacksAndMessages(null);
+        Remote.end();
         Odo.keep(this);
         sound.release();
         if (strip != null) strip.show(false);
@@ -195,6 +201,7 @@ public class PanelService extends Service implements Panel.Actions {
             restAndStop(now);
             guardKhatma();
             oneSound();
+            wird.tick(now);
             askLimit(now);
             homeTick(now);
             glare(now);
@@ -398,7 +405,7 @@ public class PanelService extends Service implements Panel.Actions {
         else if (khatma.on && khatma.held() != null)   // waiting for a call or another sound to end
             panel.showKhatma("الختمة تنتظر", (heldWhy.isEmpty() ? "صوت آخر" : heldWhy) + "، اضغط لتكمل", true);
         else panel.showKhatma(khatma.on ? "إيقاف الختمة" : "ختمة السيارة", Ui.ar(khatma.percent()) + "٪، " + khatma.surahName()
-                + (khatma.done() > 0 ? "، الختمة " + Ui.ar(khatma.done() + 1) : ""), khatma.on);
+                + (wird.end() != null ? " إلى " + Wird.place(khatma, wird.end()) : khatma.done() > 0 ? "، الختمة " + Ui.ar(khatma.done() + 1) : ""), khatma.on);
         Object[] fm = Prefs.radioSource(this).equals("fm") ? Net.fmHere(this, day.lat, day.lon) : null;
         panel.showRadio(sound.radioOn ? "إيقاف الإذاعة" : "إذاعة القرآن",
                 fm != null ? "FM " + Ui.ar(String.format(java.util.Locale.US, "%.1f", ((Number) fm[1]).doubleValue())) : (sound.radioOn ? "" : "عبر الإنترنت"), sound.radioOn);
@@ -491,6 +498,8 @@ public class PanelService extends Service implements Panel.Actions {
                 if (mine) { Smart.tripStarts(this, l.getLatitude(), l.getLongitude(), now); journal.begin(now, l.getLatitude(), l.getLongitude(), Guest.on(this)); }
                 suggest = Smart.on(this, "predict", true) && !Guest.on(this) ? Smart.predict(this, l.getLatitude(), l.getLongitude(), now) : null;
                 suggestUntil = suggest == null ? 0 : now + 45_000;
+                way.began(l.getLatitude(), l.getLongitude(), now);
+                if (suggest != null) way.toward((Double) suggest[1], (Double) suggest[2], now);
                 if (suggest != null) Why.note(this, "guess", "اقتُرحت وجهة", "رحلاتك السابقة من هذا المكان في مثل هذا الوقت");
                 else if (Smart.on(this, "predict", true)) Why.note(this, "guess", "لم تُقترح وجهة", "لا نمط واضح في الرحلات من هذا المكان");
                 if (Prefs.of(this).getBoolean("khatma_auto", true) && !Guest.hidesSound(this) && !khatma.on && !sound.radioOn) {
@@ -698,7 +707,20 @@ public class PanelService extends Service implements Panel.Actions {
         goTo(at[0], at[1], label);
     }
     /** A point, in the chosen navigation app: the home, the work, a place of the owner's, the guessed destination. */
+    /** Searched by its name in the navigation app (the passenger's words, once the driver agreed). */
+    void goToName(String name) {
+        Intent i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(Prefs.nav(this).equals("com.waze") ? "https://waze.com/ul?q=" + android.net.Uri.encode(name) + "&navigate=yes" : "geo:0,0?q=" + android.net.Uri.encode(name)));
+        front = Prefs.nav(this);
+        if (!front.isEmpty()) { i.setPackage(front); if (i.resolveActivity(getPackageManager()) == null) i.setPackage(null); }
+        launch(i);
+    }
+    /** The call to prayer, a du'a or a call is not cut by a phone: why not now, or null. */
+    String busyVoice() {
+        if (sound.praying()) return "الأذان أو الدعاء يُسمع الآن";
+        return ((android.media.AudioManager) getSystemService(AUDIO_SERVICE)).getMode() != android.media.AudioManager.MODE_NORMAL ? "مكالمة جارية" : null;
+    }
     void goTo(double la, double lo, String label) {
+        way.toward(la, lo, System.currentTimeMillis());
         String nav = Prefs.nav(this);
         front = nav;
         Intent i;
@@ -897,6 +919,13 @@ public class PanelService extends Service implements Panel.Actions {
         quietForLibrary();
         library.play(id, name, server, s, surah);
     }
+    /** The khatma for a time chosen, or for the way (0). */
+    void khatmaFor(long room) {
+        if (Guest.hidesSound(this)) return;
+        if (!khatma.on) khatma();
+        else if (khatma.held() != null) khatmaGoOn();
+        wird.begin(room);
+    }
     /** The library's «تابع»: the last surah from the second it stopped. */
     void listenOn() { quietForLibrary(); library.resumeLast(); }
     /** A podcast's episode, now (the khatma keeps its place, the radio stops). */
@@ -907,6 +936,7 @@ public class PanelService extends Service implements Panel.Actions {
      */
     void libraryStep(int dir) {
         Listen l = library;
+        if (l.passing()) l.lend();
         if (l.episode()) {
             String id = l.rid.substring(4);
             org.json.JSONArray shows = PodcastActivity.load(this);
@@ -947,7 +977,7 @@ public class PanelService extends Service implements Panel.Actions {
     @Override public void khatma() {
         if (Guest.hidesSound(this)) return;   // its place is the owner's: neither shown nor moved
         if (khatma.on && khatma.held() != null) { khatmaGoOn(); return; }
-        if (khatma.on) { khatma.stop(); khatmaPausedByStop = false; return; }
+        if (khatma.on) { wird.off(); khatma.stop(); khatmaPausedByStop = false; return; }
         sound.stopRadio();
         library.stop();
         khatmaMoved = false;
@@ -1125,6 +1155,8 @@ public class PanelService extends Service implements Panel.Actions {
             logTrip();
             if (Prefs.of(this).contains("leg_t")) Smart.tripStarts(this, day.lat, day.lon, System.currentTimeMillis());
         }
+        Remote.end();
+        wird.off(); way.over();
         journal.drop();
         Prefs.of(this).edit().remove("leg_lat").remove("leg_lon").remove("leg_t").remove("last_move").remove("trip_start").remove("trip_km").apply();
         tripStart = lastMoveAt = savedMoveAt = duaUntil = suggestUntil = 0;

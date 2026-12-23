@@ -20,7 +20,7 @@ final class Why {
     static final long KEEP_MS = 14 * 24 * 3600_000L;
     /** key, name, the minutes before the same line may be written again. */
     static final String[][] FEATURES = {{"dua", "الأذكار", "10"}, {"travel", "دعاء السفر", "1440"}, {"khatma", "الختمة", "5"}, {"adhan", "الأذان", "10"}, {"mosque", "المسجد", "60"},
-            {"gps", "الموقع", "5"}, {"limit", "حد السرعة", "60"}, {"weather", "الطقس", "60"}, {"alert", "التنبيهات", "15"}, {"guess", "توقع الوجهة", "10"}, {"city", "المدن", "10"}, {"remind", "التذكيرات", "1"}, {"short", "الاختصار", "30"}};
+            {"gps", "الموقع", "5"}, {"limit", "حد السرعة", "60"}, {"weather", "الطقس", "60"}, {"alert", "التنبيهات", "15"}, {"guess", "توقع الوجهة", "10"}, {"city", "المدن", "10"}, {"remind", "التذكيرات", "1"}, {"short", "الاختصار", "30"}, {"rider", "جوال الراكب", "1"}};
     static String name(String key) { for (String[] f : FEATURES) if (f[0].equals(key)) return f[1]; return key; }
     private static long gap(String key) { for (String[] f : FEATURES) if (f[0].equals(key)) return Integer.parseInt(f[2]) * 60_000L; return 600_000L; }
 

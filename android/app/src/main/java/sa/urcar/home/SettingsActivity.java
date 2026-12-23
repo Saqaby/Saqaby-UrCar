@@ -279,6 +279,7 @@ public class SettingsActivity extends Activity {
         kr.addView(chip("بالزر فقط", !ka, () -> { Prefs.of(this).edit().putBoolean("khatma_auto", false).apply(); build(); }));
         list.addView(kr);
         LinearLayout kr2 = grid();
+        if (!Guest.on(this)) kr2.addView(chip("على قدر الطريق", Wird.auto(this), () -> startActivity(new Intent(this, KhatmaActivity.class))));
         kr2.addView(chip("ابدأ من الفاتحة", false, () -> { k.restart(); build(); }));
         list.addView(kr2, new LinearLayout.LayoutParams(-2, -2) {{ topMargin = 12; }});
         String kerr = Prefs.of(this).getString("k_err", "");

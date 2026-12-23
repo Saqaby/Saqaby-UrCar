@@ -45,6 +45,8 @@
         <activity android:name=".FuelActivity" android:exported="false" android:excludeFromRecents="true" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".CareActivity" android:exported="false" android:excludeFromRecents="true" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".PinActivity" android:exported="false" android:excludeFromRecents="true" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".KhatmaActivity" android:exported="false" android:excludeFromRecents="true" />
+        <activity android:name=".RemoteActivity" android:exported="false" android:excludeFromRecents="true" />
         <activity android:name=".HubActivity" android:exported="false" android:excludeFromRecents="true" />
         <activity android:name=".GuestActivity" android:exported="false" android:excludeFromRecents="true" />
         <activity android:name=".DiagActivity" android:exported="false" android:excludeFromRecents="true" />

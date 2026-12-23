@@ -110,6 +110,8 @@ final class Sound {
     static File duaFile(Context c, String which) { return new File(c.getFilesDir(), "dua_" + which + ".mp3"); }
 
     private MediaPlayer dua;
+    /** The adhan, or a du'a, is heard. */
+    boolean praying() { return adhan != null || dua != null; }
     private AudioFocusRequest duaFocus;
     /** Which du'a is heard now; null: it ended. */
     java.util.function.Consumer<String> duaHeard = w -> { };

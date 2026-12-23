@@ -20,19 +20,21 @@ public class HubActivity extends PageActivity {
         frame("خدماتي", guest ? "وضع الضيف يعمل" : "رحلاتك وخصوصيتك وصحة الشاشة");
         int waiting = guest ? 0 : Care.waiting(this, System.currentTimeMillis());
         Object[][] groups = {
-                {"رحلاتي", new One(Ui.Icon.ROAD, "رحلاتي", "كل رحلة من أولها لآخرها", TripsActivity.class, false),
+                {"رحلاتي", new One(Ui.Icon.ROAD, "رحلاتي", "كل رحلة بتفصيلها", TripsActivity.class, false),
                         new One(Ui.Icon.MAP, "جواز السفر", "المدن التي زرتها", PassportActivity.class, false),
                         new One(Ui.Icon.STAR, "أماكني", "ما تقف عنده كثيرًا", PlacesActivity.class, false),
-                        new One(Ui.Icon.PIN, "أين أوقفت سيارتي؟", "مكانها ورمز لجوالك", ParkedActivity.class, false)},
+                        new One(Ui.Icon.PIN, "موقف السيارة", "مكانها ورمز لجوالك", ParkedActivity.class, false)},
+                {"الخصوصية", new One(Ui.Icon.LOCK, "وضع الضيف", guest ? "يعمل، اضغط لإنهائه" : "للورشة والمواقف", GuestActivity.class, true)},
                 {"سيارتي", new One(Ui.Icon.CAR, "الصيانة", waiting > 0 ? Ui.qty(waiting, "بند ينتظر", "بندان ينتظران", "بنود تنتظر") : "ما تحتاجه ومتى", CareActivity.class, false),
-                        new One(Ui.Icon.FUEL, "سجل الوقود", "الاستهلاك والتكلفة", FuelActivity.class, false),
-                        new One(Ui.Icon.CLOCK, "تذكيراتي", "عند التشغيل أو في مكان", RemindActivity.class, false)},
-                {"الخصوصية", new One(Ui.Icon.LOCK, "وضع الضيف", guest ? "يعمل، اضغط لإنهائه" : "للورشة وصف السيارات", GuestActivity.class, true)},
-                {"النظام والدعم", new One(Ui.Icon.PULSE, "التشخيص", "ما يعمل وما لا يعمل", DiagActivity.class, true),
-                        new One(Ui.Icon.WHY, "لماذا حدث هذا؟", "قرارات التطبيق وأسبابها", WhyActivity.class, false),
-                        new One(Ui.Icon.SCREEN, "ضبط الشاشة", "الحدود والشكل والأذونات", SetupActivity.class, false),
-                        new One(Ui.Icon.SHOW, "العرض التجريبي", "جرّب المزايا وأنت واقف", DemoActivity.class, false)}};
-        // the groups side by side, four tiles across: the whole of it in one look
+                        new One(Ui.Icon.FUEL, "سجل الوقود", "الاستهلاك والتكلفة", FuelActivity.class, false)},
+                {"أدوات ذكية", new One(Ui.Icon.BOOK, "ورد الطريق", "ختمة بقدر رحلتك", KhatmaActivity.class, false),
+                        new One(Ui.Icon.PHONES, "جوال الراكب", "للصوت والوجهة", RemoteActivity.class, false),
+                        new One(Ui.Icon.CLOCK, "تذكيراتي", "بوقت أو مكان", RemindActivity.class, false)},
+                {"النظام والدعم", new One(Ui.Icon.PULSE, "التشخيص", "ما يعمل وما تعطل", DiagActivity.class, true),
+                        new One(Ui.Icon.WHY, "لماذا حدث؟", "القرارات وأسبابها", WhyActivity.class, false),
+                        new One(Ui.Icon.SCREEN, "ضبط الشاشة", "الشكل والأذونات", SetupActivity.class, false),
+                        new One(Ui.Icon.SHOW, "جرّب المزايا", "عرض تجريبي", DemoActivity.class, false)}};
+        // the groups side by side, five tiles across: the whole of it in one look
         LinearLayout list = column(), line = null;
         int n = 0, room = 0;
         for (Object[] g : groups) {
@@ -41,8 +43,8 @@ public class HubActivity extends PageActivity {
             if (in.isEmpty()) continue;
             if (line == null || in.size() > room) {
                 fill(line, room);
-                list.addView(line = new LinearLayout(this), new LinearLayout.LayoutParams(-1, -2) {{ bottomMargin = px(2.6f); }});
-                room = 4;
+                list.addView(line = new LinearLayout(this), new LinearLayout.LayoutParams(-1, -2) {{ bottomMargin = px(1.4f); }});
+                room = 5;
             }
             room -= in.size();
             LinearLayout box = new LinearLayout(this), row = new LinearLayout(this);

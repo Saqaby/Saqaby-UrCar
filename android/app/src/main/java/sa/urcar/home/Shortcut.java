@@ -13,7 +13,7 @@ import java.util.List;
 final class Shortcut {
     static final long STAY_MS = 20_000, SAY_MS = 12_000, PARK_MS = 90_000;
     /** key, name: what the owner may pin in its place. */
-    static final String[][] PINS = {{"remind", "تذكيراتي"}, {"parked", "أين أوقفت سيارتي؟"}, {"fuel", "سجل الوقود"}, {"care", "الصيانة"}, {"trips", "رحلاتي"}, {"library", "المكتبة الصوتية"}, {"hub", "خدماتي"}, {"diag", "التشخيص"}};
+    static final String[][] PINS = {{"remind", "تذكيراتي"}, {"parked", "أين أوقفت سيارتي؟"}, {"fuel", "سجل الوقود"}, {"care", "الصيانة"}, {"trips", "رحلاتي"}, {"library", "المكتبة الصوتية"}, {"khatma", "ورد الطريق"}, {"rider", "جوال الراكب"}, {"hub", "خدماتي"}, {"diag", "التشخيص"}};
 
     static final class One {
         final String key, text, why; final int icon; final Runnable go;
@@ -39,7 +39,7 @@ final class Shortcut {
         boolean same = n != null && now != null && n.key.equals(now.key);
         if (same) { now = n; return n; }
         // what was shown stays its twenty seconds, unless a reminder or the way takes the line, or the car moves
-        if (now != null && t - since < STAY_MS && !s.m.driving(t) && (n == null || !(n.key.equals("guess") || n.key.equals("remind"))) && !now.key.equals("guess") && !now.key.equals("remind")) return now;
+        if (now != null && t - since < STAY_MS && !s.m.driving(t) && (n == null || !(n.key.equals("guess") || n.key.equals("remind") || n.key.equals("wish"))) && !now.key.equals("wish") && !now.key.equals("guess") && !now.key.equals("remind")) return now;
         now = n; since = t;
         if (n != null && !n.key.equals("guess") && !n.key.equals("pin")) Why.note(s, "short", "تبدّل الاختصار", n.why);
         return n;
@@ -60,8 +60,11 @@ final class Shortcut {
             if (r.shown == 0) { s.remind.said(r, 1); saidAt = t; }
             if (saidAt > 0 && t - saidAt < SAY_MS) return new One("remind", "تذكير: " + r.text, Ui.Icon.CLOCK, "حان تذكير", null);
         }
+        Remote ride = Remote.live;   // what the passenger offers waits for one touch, at any speed; the rest for a stop
+        if (ride != null && ride.wish != null) return new One("wish", "الراكب يقترح: " + ride.wish[0], Ui.Icon.NAVI, "اقترح الراكب وجهة", drive ? () -> ride.wish(true) : () -> open(RemoteActivity.class));
         if (drive) return null;
         if (auto) {
+            if (ride != null && ride.on() && stood >= Scene.STILL_MS && stood < 60_000) return new One("rider", "جوال الراكب متصل", Ui.Icon.PHONES, "جوال الراكب متصل بالشاشة", () -> open(RemoteActivity.class));
             // the net gone a minute, and surahs kept on the screen
             boolean online = Net.online(s);
             if (online) offAt = 0; else if (offAt == 0) offAt = t;
@@ -98,6 +101,8 @@ final class Shortcut {
             case "care": return pin("الصيانة", Ui.Icon.CAR, CareActivity.class);
             case "trips": return pin("رحلاتي", Ui.Icon.ROAD, TripsActivity.class);
             case "library": return pin("المكتبة الصوتية", Ui.Icon.PHONES, LibraryActivity.class);
+            case "khatma": return pin("ورد الطريق", Ui.Icon.BOOK, KhatmaActivity.class);
+            case "rider": return pin("جوال الراكب", Ui.Icon.PHONES, RemoteActivity.class);
             case "hub": return pin("خدماتي", Ui.Icon.GRID, HubActivity.class);
             case "diag": return pin("التشخيص", Ui.Icon.PULSE, DiagActivity.class);
             default: return null;
