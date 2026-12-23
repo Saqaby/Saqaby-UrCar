@@ -10,7 +10,6 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 /**
  * «العرض التجريبي»: the home screen itself, smaller, driven by Demo; beside it the scenarios, under it the speed, the
@@ -24,6 +23,7 @@ public class DemoActivity extends Activity {
     private Ui.Theme th;
     private float u;
     private Demo demo;
+    private boolean advised;
     private Preview show;
     private FrameLayout root;
     private TextView note;
@@ -31,12 +31,7 @@ public class DemoActivity extends Activity {
     private final Handler h = new Handler(Looper.getMainLooper());
     private final Runnable tick = new Runnable() {
         @Override public void run() {
-            PanelService s = PanelService.live;
-            if (s != null && s.m.driving(System.currentTimeMillis())) {
-                Toast.makeText(DemoActivity.this, "تحركت السيارة، فأُغلق العرض التجريبي", Toast.LENGTH_LONG).show();
-                finish();
-                return;
-            }
+            if (!advised && Advice.due()) { advised = true; Advice.show(DemoActivity.this, th, u, px(19)); }
             demo.tick();
             show.paint();
             h.postDelayed(this, 1000);
@@ -46,8 +41,7 @@ public class DemoActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         PanelService s = PanelService.live;
-        if (b != null || Guest.on(this) || (s != null && s.m.driving(System.currentTimeMillis()))) {   // Android opening it again after a restart: not wanted
-            if (b == null && !Guest.on(this)) Toast.makeText(this, "العرض التجريبي عند الوقوف", Toast.LENGTH_LONG).show();
+        if (b != null || Guest.on(this)) {   // Android opening it again after a restart: not wanted
             finish();
             return;
         }

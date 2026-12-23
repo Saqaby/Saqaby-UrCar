@@ -99,8 +99,6 @@ final class Options {
     private Runnable to(Class<?> page) { return () -> a.startActivity(new Intent(a, page)); }
     private void toast(String s) { Toast.makeText(a, s, Toast.LENGTH_LONG).show(); }
     private void sure(String what, String yes, Runnable r) { new android.app.AlertDialog.Builder(a).setMessage(what).setPositiveButton(yes, (d, w) -> r.run()).setNegativeButton("لا", null).show(); }
-    /** Android's own pages take reading: only once the car stands. */
-    private Runnable standing(Runnable r) { return () -> { if (PanelService.live != null && PanelService.live.m.driving(System.currentTimeMillis())) toast("يُفتح حين تقف"); else r.run(); }; }
     private static String named(String[][] of, String id) { for (String[] o : of) if (o[0].equals(id)) return o[1]; return ""; }
     private void overlays() {
         try { a.startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + a.getPackageName()))); }
@@ -156,14 +154,14 @@ final class Options {
         String seen;
         synchronized (NotiListener.navSeen) { seen = String.join("\n", NotiListener.navSeen); }
         One al = one("alerts", Ui.Icon.INFO, "إشعارات الملاحة").is(!hears ? "ينقصها إذن، اضغط لفتحه" : seen.isEmpty() ? "الإذن ممنوح، لم يصل شيء بعد" : "الإذن ممنوح، وتصل").alert(!hears);
-        if (!hears) al.go(standing(() -> { try { a.startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")); } catch (Exception e) { toast("فعّل وصول «سيارتك» إلى الإشعارات من إعدادات أندرويد"); } }));
+        if (!hears) al.go((() -> { try { a.startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")); } catch (Exception e) { toast("فعّل وصول «سيارتك» إلى الإشعارات من إعدادات أندرويد"); } }));
         else al.sheet(s -> s.say("المنعطف والكاميرا والمطب وغيرها تظهر إن كتبها تطبيق الملاحة في إشعاراته.\n" + (seen.isEmpty() ? "لم يصل شيء بعد: شغّل الملاحة إلى وجهة ثم ارجع هنا." : "آخر ما وصل:\n" + seen)));
         smart(one("predict", Ui.Icon.WHY, "توقّع الوجهة"), "predict", true, null).sheet(s -> s.say("عند بدء الرحلة يظهر تحت السرعة: «إلى العمل؟»، وضغطة واحدة تبدأ المسار. يختفي بعد ٤٥ ثانية.\nيتعلم من رحلتين متشابهتين أو أكثر. وقبل ذلك: صباح أيام العمل إلى العمل، وبعد الظهر إلى البيت."));
         boolean may = Settings.canDrawOverlays(a), strip = Smart.on(a, "strip", false);
-        One st = smart(one("strip", Ui.Icon.SCREEN, "الشريط فوق الملاحة"), "strip", false, () -> { if (PanelService.live != null) PanelService.live.stripReset(); if (Smart.on(a, "strip", false) && !Settings.canDrawOverlays(a)) standing(this::overlays).run(); });
+        One st = smart(one("strip", Ui.Icon.SCREEN, "الشريط فوق الملاحة"), "strip", false, () -> { if (PanelService.live != null) PanelService.live.stripReset(); if (Smart.on(a, "strip", false) && !Settings.canDrawOverlays(a)) overlays(); });
         if (strip && !may) st.is("ينقصه إذن").alert(true);
         st.sheet(s -> {
-            if (strip && !may) s.press("امنح إذن العرض فوق التطبيقات", true, standing(this::overlays));
+            if (strip && !may) s.press("امنح إذن العرض فوق التطبيقات", true, this::overlays);
             s.press("أعده إلى مكانه الأول", false, () -> { Strip.resetPlace(a); if (PanelService.live != null) PanelService.live.stripReset(); toast("أُعيد"); });
             s.say("شريط صغير فوق تطبيق الملاحة: السرعة وحدّها، والصلاة، وزر الصوت. لمسه يرجع إلى الشاشة الرئيسية، وسحبه ينقله.");
         });
@@ -275,7 +273,7 @@ final class Options {
         group("الأذكار");
         boolean snd = p().getBoolean("dua_sound", true);
         bool(one("dua_sound", Ui.Icon.PHONES, "صوت الأذكار"), "dua_sound", true).is(snd ? "صوت ونص" : "النص فقط").sheet(s -> {
-            if (!Settings.canDrawOverlays(a)) s.press("أظهر البطاقة فوق التطبيقات أيضًا", false, standing(this::overlays));
+            if (!Settings.canDrawOverlays(a)) s.press("أظهر البطاقة فوق التطبيقات أيضًا", false, this::overlays);
             s.say("يظهر النص في بطاقة كبيرة تذهب بانتهاء الصوت أو بلمسة. وأثناء إرشاد الملاحة تبقى ٨ ثوانٍ فقط. الصوت بمستوى صوت الأذان.");
         });
         String[] when = {"عند بدء الرحلة.", "مرة واحدة حين تبتعد ٤٠ كم عن البيت، ولا يعاد حتى ترجع ثم تبتعد من جديد.", "عند الوصول إلى البيت.", "حين تغادر البيت بعد ٥ دقائق أو أكثر فيه. بطاقة بلا صوت، ما لم تضف صوتك."};
@@ -303,7 +301,7 @@ final class Options {
         }
         group("النظام");
         boolean may = Settings.canDrawOverlays(a);
-        one("overlay", Ui.Icon.SHOW, "العرض فوق التطبيقات").is(may ? "ممنوح" : "ينقصه إذن").alert(!may).go(standing(this::overlays));
+        one("overlay", Ui.Icon.SHOW, "العرض فوق التطبيقات").is(may ? "ممنوح" : "ينقصه إذن").alert(!may).go(this::overlays);
         one("android", Ui.Icon.GEAR, "إعدادات أندرويد").is("الشبكة والصوت").go(() -> a.startActivity(new Intent(Settings.ACTION_SETTINGS)));
         one("launcher", Ui.Icon.APPS, "الواجهة الأصلية").is("تغيير شاشة البداية").go(() -> { try { a.startActivity(new Intent(Settings.ACTION_HOME_SETTINGS)); } catch (Exception e) { a.startActivity(new Intent(Settings.ACTION_SETTINGS)); } });
         one("guest", Ui.Icon.LOCK, "وضع الضيف").is("للورشة والمواقف").go(to(GuestActivity.class));

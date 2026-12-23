@@ -24,10 +24,10 @@ abstract class PageActivity extends Activity {
     Round.Page page;   // «العصري» only
     private LinearLayout bar;
     private TextView[] say;
-    private View cover;
+    private boolean advised;
     private final Handler h = new Handler(Looper.getMainLooper());
 
-    /** false: may stay open while driving. */
+    /** Opened while driving it says, once, that it is better used standing; false: it has nothing to say. */
     boolean asksReading() { return true; }
     /** Everything on the page, again. */
     abstract void build();
@@ -49,7 +49,6 @@ abstract class PageActivity extends Activity {
     void back() { finish(); }
     /** The page's frame, empty: its name and a line under it. */
     void frame(String title, String sub) {
-        cover = null;
         if (Ui.youth()) {
             page = new Round.Page(this, th, this::back);
             stage = page.stage;
@@ -127,20 +126,11 @@ abstract class PageActivity extends Activity {
     // ---------------------------------------------------------------- driving
     private final Runnable guard = new Runnable() {
         @Override public void run() {
-            PanelService s = PanelService.live;
-            boolean drive = asksReading() && s != null && s.m.driving(System.currentTimeMillis());
-            if (drive && cover == null) {
-                TextView t = words("هذه الصفحة عند الوقوف", 5, th.fg, true);
-                t.setGravity(Gravity.CENTER);
-                t.setBackgroundColor(th.bg);
-                t.setClickable(true);   // what is under it takes no touch
-                android.view.ViewGroup in = findViewById(android.R.id.content);
-                FrameLayout.LayoutParams l = new FrameLayout.LayoutParams(-1, -1);
-                l.bottomMargin = Ui.youth() ? px(17.4f) : 0; l.topMargin = Ui.youth() ? 0 : px(12);   // the way back stays
-                in.addView(cover = t, l);
-            } else if (!drive && cover != null) { ((android.view.ViewGroup) cover.getParent()).removeView(cover); cover = null; }
+            if (asksReading() && !advised && Advice.due()) {
+                advised = true;   // once for a page opened
+                Advice.show(PageActivity.this, th, u, page != null ? Math.round(17.4f * page.u) : 0);
+            }
             h.postDelayed(this, 1500);
         }
     };
-    boolean covered() { return cover != null; }
 }
