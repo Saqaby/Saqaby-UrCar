@@ -698,6 +698,7 @@ public class PanelService extends Service implements Panel.Actions {
     }
     @Override public void settings() { launch(new Intent(this, SettingsActivity.class)); }
     @Override public void clock() { if (HomeActivity.live != null) HomeActivity.live.showClock(); }
+    @Override public void hub() { launch(new Intent(this, HubActivity.class)); }
     @Override public void apps() { launch(new Intent(this, AppsActivity.class)); }
     /** «البيت» / «العمل»: the place saved in the settings, in the chosen navigation app. */
     void goPlace(String key, String label) {

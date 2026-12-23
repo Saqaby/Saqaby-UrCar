@@ -13,7 +13,7 @@ final class Preview extends FrameLayout {
     Preview(Context c, int w, int h) {
         super(c);
         Panel.Actions none = new Panel.Actions() {
-            @Override public void youtube() { } @Override public void bluetooth() { } @Override public void settings() { } @Override public void apps() { } @Override public void radio() { }
+            @Override public void youtube() { } @Override public void bluetooth() { } @Override public void settings() { } @Override public void apps() { } @Override public void hub() { } @Override public void radio() { }
             @Override public void khatma() { } @Override public void openMusic() { } @Override public void library() { } @Override public void clock() { }
         };
         Runnable no = () -> { };

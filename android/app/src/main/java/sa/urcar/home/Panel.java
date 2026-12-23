@@ -16,7 +16,7 @@ import android.widget.TextView;
  * the screen is 1280×720 at density 1.0, so sizes are pixels of a 720-high panel (H = 1% of it, the preview's cqh).
  */
 final class Panel extends LinearLayout {
-    interface Actions { void youtube(); void bluetooth(); void settings(); void apps(); void radio(); void khatma(); void openMusic(); void library(); void clock(); }
+    interface Actions { void youtube(); void bluetooth(); void settings(); void apps(); void hub(); void radio(); void khatma(); void openMusic(); void library(); void clock(); }
 
     private final Actions act;
     private final float H, tight, round;
@@ -42,9 +42,9 @@ final class Panel extends LinearLayout {
     private boolean kOn, libOn;
     LinearLayout libBtn;
     Ui.Icon libIcon;
-    final LinearLayout[] keys = new LinearLayout[4];
-    private final Ui.Icon[] keyIcons = new Ui.Icon[4];
-    private final TextView[] keyLabels = new TextView[4];
+    final LinearLayout[] keys = new LinearLayout[5];
+    private final Ui.Icon[] keyIcons = new Ui.Icon[5];
+    private final TextView[] keyLabels = new TextView[5];
     private View playBtn, prevBtn, nextBtn;
     private String page;
     MediaController media;
@@ -228,12 +228,12 @@ final class Panel extends LinearLayout {
 
         addView(quran, new LayoutParams(LayoutParams.MATCH_PARENT, px(10)) {{ topMargin = px(1.6f); }});
 
-        // ---- the four buttons
+        // ---- the five buttons
         keysRow = row();
-        int[] icons = {Ui.Icon.YOUTUBE, Ui.Icon.BT, Ui.Icon.GEAR, Ui.Icon.APPS};
-        String[] labels = {"يوتيوب", "بلوتوث", "الإعدادات", "التطبيقات"};
-        Runnable[] runs = {act::youtube, act::bluetooth, act::settings, act::apps};
-        for (int i = 0; i < 4; i++) {
+        int[] icons = {Ui.Icon.YOUTUBE, Ui.Icon.BT, Ui.Icon.GEAR, Ui.Icon.APPS, Ui.Icon.CAR};
+        String[] labels = {"يوتيوب", "بلوتوث", "الإعدادات", "التطبيقات", "خدماتي"};
+        Runnable[] runs = {act::youtube, act::bluetooth, act::settings, act::apps, act::hub};
+        for (int i = 0; i < keys.length; i++) {
             LinearLayout k = new LinearLayout(c);
             k.setOrientation(VERTICAL);
             k.setGravity(Gravity.CENTER);
@@ -311,12 +311,12 @@ final class Panel extends LinearLayout {
         prevBtn.setBackground(Ui.box(tp.bg, tp.line, px(5))); nextBtn.setBackground(Ui.box(tp.bg, tp.line, px(5)));
         playBtn.setBackground(Ui.box(tp.sand, 0, px(5)));
         prevIcon.set(Ui.Icon.PREV, tp.fg); nextIcon.set(Ui.Icon.NEXT, tp.fg); playIcon.set(playIcon.kind, tp.sandInk);
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < keys.length; i++) {
             keys[i].setBackground(Ui.youth() ? Ui.box(th.panel2, 0, round) : Ui.box(th.panel, th.line, round));
             if (Ui.youth()) {   // «العصري» (the owner): the sign alone in its app's colour, its circle left plain
                 keyIcons[i].solid = i == 0;
-                keyIcons[i].four = i < 3 ? null : th.day ? new int[]{0xffe5484d, 0xff1f74e0, 0xffe08a00, 0xff1f9d63} : new int[]{0xffff6b6b, 0xff57a8ff, 0xffffb13d, 0xff45d08c};
-                keyIcons[i].set(keyIcons[i].kind, (th.day ? new int[]{0xffe62117, 0xff1f74e0, 0xff6d7682, 0xff1f74e0} : new int[]{0xffff3b30, 0xff57a8ff, 0xffaeb6c0, 0xff57a8ff})[i]);
+                keyIcons[i].four = i != 3 ? null : th.day ? new int[]{0xffe5484d, 0xff1f74e0, 0xffe08a00, 0xff1f9d63} : new int[]{0xffff6b6b, 0xff57a8ff, 0xffffb13d, 0xff45d08c};
+                keyIcons[i].set(keyIcons[i].kind, (th.day ? new int[]{0xffe62117, 0xff1f74e0, 0xff6d7682, 0xff1f74e0, 0xff0f8f7d} : new int[]{0xffff3b30, 0xff57a8ff, 0xffaeb6c0, 0xff57a8ff, 0xff3fd0b8})[i]);
             } else keyIcons[i].set(keyIcons[i].kind, th.fg);   // the gold is for what is now or on: not for every sign
             keyLabels[i].setTextColor(th.fg);
         }
