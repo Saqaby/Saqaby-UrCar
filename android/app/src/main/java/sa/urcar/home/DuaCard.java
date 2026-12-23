@@ -53,7 +53,7 @@ final class DuaCard {
         card.addView(new CityCard.Rule(c, th.sand), new LinearLayout.LayoutParams(Math.round(300 * u), Math.round(24 * u)));
         // the largest letter whose lines all fit
         Typeface letter = Ui.quran(c);
-        String words = d[1].replace("بِسْمِ ", "بِسْمِ\u00a0").replace("فِي ", "فِي\u00a0");   // not parted from what follows by a line's end
+        String words = d[1].replace("، لَا حَوْلَ", "،\nلَا حَوْلَ").replace("بِسْمِ ", "بِسْمِ\u00a0").replace("فِي ", "فِي\u00a0");   // not parted from what follows by a line's end
         int room = w - 2 * side, tall = Math.round(m.heightPixels * .86f - 2 * top - 150 * u);
         float size = 76 * u;
         while (size > 24 * u && lines(words, letter, size, room) > tall) size -= 2 * u;

@@ -288,7 +288,7 @@ public class SettingsActivity extends Activity {
         list.addView(vol, new LinearLayout.LayoutParams(-2, -2) {{ topMargin = 12; }});
 
         head("أصوات الأذكار");
-        list.addView(note("ذكر الركوب عند بدء الرحلة، ودعاء السفر مرة واحدة حين تبتعد ٤٠ كم عن البيت (ولا يُعاد حتى ترجع دون ٤٠ كم ثم تبتعد من جديد)، ودعاء دخول المنزل عند الوصول إليه. ومع الصوت يظهر النص في بطاقة كبيرة تذهب بانتهائه أو بلمسة. وأثناء إرشاد الملاحة تبقى ٨ ثوانٍ فقط."));
+        list.addView(note("ذكر الركوب عند بدء الرحلة، ودعاء السفر مرة واحدة حين تبتعد ٤٠ كم عن البيت (ولا يُعاد حتى ترجع دون ٤٠ كم ثم تبتعد من جديد)، ودعاء دخول المنزل عند الوصول إليه، ودعاء الخروج منه حين تغادره بعد ٥ دقائق أو أكثر (بطاقة بلا صوت ٧ ثوانٍ، ما لم تضف صوتك). ومع الصوت يظهر النص في بطاقة كبيرة تذهب بانتهائه أو بلمسة. وأثناء إرشاد الملاحة تبقى ٨ ثوانٍ فقط."));
         if (!Settings.canDrawOverlays(this)) {
             LinearLayout ov = grid();
             ov.addView(chip("أظهر البطاقة فوق التطبيقات الأخرى أيضًا (إذن)", false, () -> {
@@ -298,9 +298,9 @@ public class SettingsActivity extends Activity {
             list.addView(ov);
         }
         LinearLayout du = grid();
-        for (String[] d : new String[][]{{"riding", "ذكر الركوب"}, {"travel", "دعاء السفر"}, {"home", "دعاء دخول المنزل"}}) {
+        for (String[] d : new String[][]{{"riding", "ذكر الركوب"}, {"travel", "دعاء السفر"}, {"home", "دعاء دخول المنزل"}, {"leave", "دعاء الخروج من المنزل"}}) {
             boolean have = Sound.duaFile(this, d[0]).exists();
-            du.addView(chip(have ? d[1] + ": صوتك (استبدله)" : d[1] + ": الصوت الأساسي (استبدله بصوتك)", have, () -> {
+            du.addView(chip(have ? d[1] + ": صوتك (استبدله)" : d[1] + (d[0].equals("leave") ? ": بلا صوت (أضف صوتك)" : ": الصوت الأساسي (استبدله بصوتك)"), have, () -> {
                 pending = d[0];
                 Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*");
                 try { startActivityForResult(i, 7); } catch (Exception e) { Toast.makeText(this, "لا يوجد مدير ملفات لاختيار الصوت", Toast.LENGTH_LONG).show(); }
@@ -311,13 +311,13 @@ public class SettingsActivity extends Activity {
         boolean on = Prefs.of(this).getBoolean("dua_sound", true);
         du2.addView(chip("الصوت يعمل", on, () -> { Prefs.of(this).edit().putBoolean("dua_sound", true).apply(); build(); }));
         du2.addView(chip("بلا صوت (النص فقط)", !on, () -> { Prefs.of(this).edit().putBoolean("dua_sound", false).apply(); build(); }));
-        for (String[] d : new String[][]{{"riding", "ذكر الركوب"}, {"travel", "دعاء السفر"}, {"home", "دعاء دخول المنزل"}})
+        for (String[] d : new String[][]{{"riding", "ذكر الركوب"}, {"travel", "دعاء السفر"}, {"home", "دعاء دخول المنزل"}, {"leave", "دعاء الخروج من المنزل"}})
             du2.addView(chip("جرّب " + d[1], false, () -> { if (PanelService.live != null) PanelService.live.testDua(d[0]); }));
         list.addView(du2, new LinearLayout.LayoutParams(-2, -2) {{ topMargin = 12; }});
         LinearLayout du3 = grid();
-        for (String[] d : new String[][]{{"riding", "ذكر الركوب"}, {"travel", "دعاء السفر"}, {"home", "دعاء دخول المنزل"}})
+        for (String[] d : new String[][]{{"riding", "ذكر الركوب"}, {"travel", "دعاء السفر"}, {"home", "دعاء دخول المنزل"}, {"leave", "دعاء الخروج من المنزل"}})
             if (Sound.duaFile(this, d[0]).exists())
-                du3.addView(chip("أرجع " + d[1] + " إلى الصوت الأساسي", false, () -> { Sound.duaFile(this, d[0]).delete(); build(); }));
+                du3.addView(chip(d[0].equals("leave") ? "احذف صوت " + d[1] : "أرجع " + d[1] + " إلى الصوت الأساسي", false, () -> { Sound.duaFile(this, d[0]).delete(); build(); }));
         if (du3.getChildCount() > 0) list.addView(du3, new LinearLayout.LayoutParams(-2, -2) {{ topMargin = 12; }});
         list.addView(note("في التطبيق ثلاثة أصوات أساسية. ولك أن تستبدل أيًّا منها بتسجيل على الشاشة، فيُحفظ داخل التطبيق ولا يُرفع إلى أي مكان. الصوت بمستوى صوت الأذان."));
 

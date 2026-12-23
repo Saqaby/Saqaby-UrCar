@@ -94,7 +94,7 @@ public class PanelService extends Service implements Panel.Actions {
             for (int n; (n = in.read(buf)) > 0; ) b.write(buf, 0, n);
             in.close();
             org.json.JSONObject j = new org.json.JSONObject(b.toString("UTF-8"));
-            for (String k : new String[]{"riding", "travel", "home"}) {
+            for (String k : new String[]{"riding", "travel", "home", "leave"}) {
                 org.json.JSONObject d = j.optJSONObject(k);
                 if (d != null) duas.put(k, new String[]{d.getString("title"), d.getString("text"), d.getString("src")});
             }
@@ -492,6 +492,7 @@ public class PanelService extends Service implements Panel.Actions {
                     if (tripStart == 0) tripStart = now;   // a trip from before this version: counted from now
                 }
             }
+            boolean leaving = now - lastMoveAt >= LEAVE_MS && fromHome(l);
             if (now - lastMoveAt >= STOP_MS) {
                 logTrip();
                 tripStart = now; tripKm = 0; prevLat = 999; restFor = 0;
@@ -501,13 +502,17 @@ public class PanelService extends Service implements Panel.Actions {
                 if (Prefs.of(this).getBoolean("khatma_auto", true) && !khatma.on && !sound.radioOn) {
                     h.postDelayed(() -> {   // after the dhikr, and only if nothing else is playing
                         if (!khatma.on && !sound.radioOn && !library.on() && !othersPlay()) khatma.start();   // YouTube loading counts as playing
-                    }, 20_000);
+                    }, leaving ? 32_000 : 20_000);
                 }
                 duaUntil = now + 60_000;
                 duaKind = "riding";   // the travel du'a has its own moment: travelTick
-                final String kind = duaKind;
-                if (Prefs.of(this).getBoolean("dua_sound", true))
-                    h.postDelayed(() -> sound.playDua(kind, Prefs.of(this).getFloat("adhan_vol", 1f)), 1500);
+                if (!leaving) h.postDelayed(this::ride, 1500);
+            }
+            if (leaving) {   // first the du'a for leaving the home, then the riding dhikr if a trip starts
+                final boolean trip = tripStart == now;
+                duaUntil = now + 60_000;
+                duaKind = "leave";
+                h.postDelayed(() -> leave(trip), 1500);
             }
             lastMoveAt = now;
         }
@@ -519,6 +524,32 @@ public class PanelService extends Service implements Panel.Actions {
         if (tripStart > 0 && now - savedMoveAt > 30_000) {
             savedMoveAt = now;
             Prefs.of(this).edit().putLong("last_move", lastMoveAt).putLong("trip_start", tripStart).putFloat("trip_km", (float) tripKm).apply();
+        }
+    }
+
+    /** Leaving the home: moving again after 5 minutes or more at it, so a short stay counts too (a trip needs 25). */
+    private static final long LEAVE_MS = 5 * 60_000L;
+    /** Is the car at the saved home (200 m), or was it when last heard of: the first fix can come when it is already on its way? */
+    private boolean fromHome(Location l) {
+        android.content.SharedPreferences p = Prefs.of(this);
+        float hl = p.getFloat("home_lat", 999), ho = p.getFloat("home_lon", 999);
+        return hl <= 90 && (Day.km(hl, ho, l.getLatitude(), l.getLongitude()) <= 0.2
+                || Day.km(hl, ho, p.getFloat("lat", 999), p.getFloat("lon", 999)) <= 0.2);   // «lat» is still the fix before this one
+    }
+    private void ride() {
+        duaKind = "riding";
+        if (Prefs.of(this).getBoolean("dua_sound", true)) sound.playDua("riding", Prefs.of(this).getFloat("adhan_vol", 1f));
+    }
+    /** The app has no voice of its own for this one: a silent card for 7 seconds, or as long as the owner's recording. */
+    private boolean rideNext;
+    private void leave(boolean trip) {
+        if (Prefs.of(this).getBoolean("dua_sound", true) && Sound.duaFile(this, "leave").exists()) {
+            sound.stopDua();
+            rideNext = trip;
+            sound.playDua("leave", Prefs.of(this).getFloat("adhan_vol", 1f));
+        } else {
+            boolean seen = duaCard("leave", 7000);
+            if (trip) h.postDelayed(this::ride, seen ? 7800 : 0);
         }
     }
 
@@ -571,15 +602,22 @@ public class PanelService extends Service implements Panel.Actions {
     /** The words on a large card while they are heard. A guidance running: eight seconds only, the way must not stay covered. */
     private String duaUp = "";
     private void duaCard(String which) {
-        if (which == null) { DuaCard.end(); return; }
+        if (which != null) { duaCard(which, NotiListener.navigating() ? 8000 : 0); return; }
+        DuaCard.end();
+        if (rideNext) { rideNext = false; h.postDelayed(this::ride, 3300); }
+    }
+    private boolean duaCard(String which, long most) {
         String[] d = duas.get(which);
-        if (d == null) return;
+        if (d == null) return false;
         duaUp = which;
         android.view.ViewGroup host = HomeActivity.live != null && HomeActivity.resumed ? HomeActivity.live.page() : SettingsActivity.front;
-        if (host == null && Updater.installing()) return;
-        DuaCard.show(this, d, themeDay(System.currentTimeMillis()), host, NotiListener.navigating() ? 8000 : 0);
+        if (host == null && Updater.installing()) return false;
+        return DuaCard.show(this, d, themeDay(System.currentTimeMillis()), host, most);
     }
-    void testDua(String which) { sound.playDua(which, Prefs.of(this).getFloat("adhan_vol", 1f)); }
+    void testDua(String which) {
+        if (which.equals("leave")) leave(false);
+        else sound.playDua(which, Prefs.of(this).getFloat("adhan_vol", 1f));
+    }
 
     /**
      * The travel du'a, once a journey: when the car, moving, gets 40 km from the saved home. It is not said again (the
