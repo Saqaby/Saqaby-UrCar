@@ -13,7 +13,7 @@
 | أقوال السلف | `quotes.json` (`src/quotes/salaf.json`) | الكتب المذكورة مع كل قول (بالجزء والصفحة)، وُجدت في turath.io | نصوص تراثية؛ المصدر مذكور مع كل قول |
 | آيتا ذكر الركوب (الزخرف ١٣–١٤) | `android/app/src/main/assets/duas.json` | نص Tanzil البسيط، عبر fawazahmed0/quran-api وsemarketir/quranjson | شروط Tanzil: النقل حرفيًا مع ذكر المصدر tanzil.net |
 | دعاء السفر | `android/app/src/main/assets/duas.json` | سنن أبي داود ٢٥٩٨ عبر fawazahmed0/hadith-api | ملكية عامة (Unlicense) |
-| دعاء الخروج من المنزل | `android/app/src/main/assets/duas.json` | سنن أبي داود ٥٠٩٥، ت محيي الدين عبد الحميد، عبر turath.io | نص حديث |
+| دعاء الخروج من المنزل | `android/app/src/main/assets/duas.json` | سنن أبي داود ٥٠٩٥ (ت محيي الدين عبد الحميد) و٥٠٩٤ (ط دهلي)، عبر turath.io | نص حديث |
 | عدد آيات السور | `android/app/src/main/assets/khatma.json` | fawazahmed0/quran-api | بيانات عامة |
 | فهرس القرّاء وأسماء السور | `android/app/src/main/assets/khatma.json` (`src/khatma_for_app.py`) | واجهة mp3quran.net البرمجية | بيانات عامة من مصدر التلاوات |
 | التلاوات | تُبَث من cdn.mp3quran.net ولا تُحفظ في المستودع | mp3quran.net وأصحابها | بشروط mp3quran.net؛ لم نقرأها بعد (الموقع محجوب في بيئة العمل) |

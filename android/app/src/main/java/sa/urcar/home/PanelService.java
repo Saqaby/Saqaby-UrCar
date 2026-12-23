@@ -502,7 +502,7 @@ public class PanelService extends Service implements Panel.Actions {
                 if (Prefs.of(this).getBoolean("khatma_auto", true) && !khatma.on && !sound.radioOn) {
                     h.postDelayed(() -> {   // after the dhikr, and only if nothing else is playing
                         if (!khatma.on && !sound.radioOn && !library.on() && !othersPlay()) khatma.start();   // YouTube loading counts as playing
-                    }, leaving ? 32_000 : 20_000);
+                    }, leaving ? 36_000 : 20_000);
                 }
                 duaUntil = now + 60_000;
                 duaKind = "riding";   // the travel du'a has its own moment: travelTick
@@ -540,7 +540,7 @@ public class PanelService extends Service implements Panel.Actions {
         duaKind = "riding";
         if (Prefs.of(this).getBoolean("dua_sound", true)) sound.playDua("riding", Prefs.of(this).getFloat("adhan_vol", 1f));
     }
-    /** The app has no voice of its own for this one: a silent card for 7 seconds, or as long as the owner's recording. */
+    /** The app has no voice of its own for this one: a silent card for 13 seconds (8 while guiding), or as long as the owner's recording. */
     private boolean rideNext;
     private void leave(boolean trip) {
         if (Prefs.of(this).getBoolean("dua_sound", true) && Sound.duaFile(this, "leave").exists()) {
@@ -548,8 +548,9 @@ public class PanelService extends Service implements Panel.Actions {
             rideNext = trip;
             sound.playDua("leave", Prefs.of(this).getFloat("adhan_vol", 1f));
         } else {
-            boolean seen = duaCard("leave", 7000);
-            if (trip) h.postDelayed(this::ride, seen ? 7800 : 0);
+            int most = NotiListener.navigating() ? 8000 : 13_000;
+            boolean seen = duaCard("leave", most);
+            if (trip) h.postDelayed(this::ride, seen ? most + 800 : 0);
         }
     }
 

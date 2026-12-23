@@ -1,5 +1,5 @@
 {
- "note": "No text here is typed from memory. riding: Az-Zukhruf 43:13-14, the words «وتقولوا …», Tanzil simple text as served by fawazahmed0/quran-api and semarketir/quranjson (both agree). travel: the Prophet's words in Sunan Abi Dawud 2598 as fawazahmed0/hadith-api (ara-abudawud) has them, word for word (Al-Albani: Hasan Sahih, in the same dataset). home: Sunan Abi Dawud 5096 as the Muhyiddin Abd al-Hamid edition has it (turath.io book 1726, page 6960), the words the owner's recording says (Whisper large-v3, check-home-speed.yml) (the owner chose to show the source without the dispute over its grading). leave: the words said on leaving the house in Sunan Abi Dawud 5095, the same edition (turath.io book 1726, page 6958, where Al-Albani: sahih).",
+ "note": "No text here is typed from memory. riding: Az-Zukhruf 43:13-14, the words «وتقولوا …», Tanzil simple text as served by fawazahmed0/quran-api and semarketir/quranjson (both agree). travel: the Prophet's words in Sunan Abi Dawud 2598 as fawazahmed0/hadith-api (ara-abudawud) has them, word for word (Al-Albani: Hasan Sahih, in the same dataset). home: Sunan Abi Dawud 5096 as the Muhyiddin Abd al-Hamid edition has it (turath.io book 1726, page 6960), the words the owner's recording says (Whisper large-v3, check-home-speed.yml) (the owner chose to show the source without the dispute over its grading). leave: the words said on leaving the house in Sunan Abi Dawud 5095, the same edition (turath.io book 1726, page 6958), then those of 5094 as the Delhi edition has them (book 654, page 6895: «إني أعوذ», as Ibn Raslan too; Abd al-Hamid prints «أعوذ»); Al-Albani: both sahih (book 1726, pages 6957-6958).",
  "riding": {
   "title": "ذكر الركوب",
   "text": "﴿سُبْحَانَ الَّذِي سَخَّرَ لَنَا هَٰذَا وَمَا كُنَّا لَهُ مُقْرِنِينَ ۝ وَإِنَّا إِلَىٰ رَبِّنَا لَمُنْقَلِبُونَ﴾",
@@ -17,7 +17,7 @@
  },
  "leave": {
   "title": "دعاء الخروج من المنزل",
-  "text": "بِسْمِ اللَّهِ، تَوَكَّلْتُ عَلَى اللَّهِ، لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ",
-  "src": "سنن أبي داود ٥٠٩٥، صحيح عند الألباني"
+  "text": "بِسْمِ اللَّهِ، تَوَكَّلْتُ عَلَى اللَّهِ، لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ، اللَّهُمَّ إِنِّي أَعُوذُ بِكَ أَنْ أَضِلَّ أَوْ أُضَلَّ، أَوْ أَزِلَّ أَوْ أُزَلَّ، أَوْ أَظْلِمَ أَوْ أُظْلَمَ، أَوْ أَجْهَلَ أَوْ يُجْهَلَ عَلَيَّ",
+  "src": "سنن أبي داود ٥٠٩٥ و٥٠٩٤، صححهما الألباني"
  }
 }
