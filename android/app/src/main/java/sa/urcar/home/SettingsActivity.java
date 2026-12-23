@@ -350,6 +350,15 @@ public class SettingsActivity extends Activity {
         toggle("predict", true, null);
         list.addView(note("عند بدء الرحلة يظهر سطر ذهبي تحت السرعة: «إلى العمل؟»، وضغطة واحدة تبدأ المسار في تطبيق الملاحة. التوقع من رحلاتك السابقة من المكان نفسه في مثل هذا اليوم والساعة، ويحتاج رحلتين متشابهتين على الأقل. قبل ذلك: من البيت صباح أيام العمل إلى العمل، ومن العمل بعد الظهر إلى البيت. يختفي السطر بعد ٤٥ ثانية."));
 
+        head("الاختصار المتغير");
+        LinearLayout sh = grid();
+        String mode = Shortcut.mode(this);
+        sh.addView(chip("يتغير بحسب اللحظة", mode.equals("auto"), () -> { Prefs.put(this, "short", "auto"); build(); }));
+        for (String[] p : Shortcut.PINS) sh.addView(chip(p[1], mode.equals(p[0]), () -> { Prefs.put(this, "short", p[0]); build(); }));
+        sh.addView(chip("لا يظهر", mode.equals("off"), () -> { Prefs.put(this, "short", "off"); build(); }));
+        list.addView(sh);
+        list.addView(note("السطر الذهبي نفسه: يعرض اختصارًا واحدًا يناسب وقوفك، مثل حفظ مكان السيارة بعد رحلة، أو المحفوظ من التلاوات عند انقطاع الإنترنت. أو ثبّت مكانه ما تختاره، فيظهر وأنت واقف. توقّع الوجهة والتذكيرات يظهران فيه في كل حال."));
+
         head("أماكني المتكررة");
         toggle("places", true, null);
         java.util.List<Object[]> ps = Smart.places(this);
@@ -456,6 +465,7 @@ public class SettingsActivity extends Activity {
         LinearLayout hub = grid();
         hub.addView(chip("التشخيص", false, () -> startActivity(new Intent(this, DiagActivity.class))));
         if (!Guest.on(this)) hub.addView(chip("لماذا حدث هذا؟", false, () -> startActivity(new Intent(this, WhyActivity.class))));
+        if (!Guest.on(this)) hub.addView(chip("أعد إعداد الشاشة", false, () -> { Prefs.of(this).edit().putInt("setup_step", 1).apply(); startActivity(new Intent(this, SetupActivity.class)); }));
         hub.addView(chip("كل الخدمات", false, () -> startActivity(new Intent(this, HubActivity.class))));
         list.addView(hub);
 

@@ -37,6 +37,9 @@
         <activity android:name=".LibraryActivity" android:exported="false" android:excludeFromRecents="true" />
         <activity android:name=".PodcastActivity" android:exported="false" android:excludeFromRecents="true" />
         <activity android:name=".PlacesActivity" android:exported="false" android:excludeFromRecents="true" />
+        <activity android:name=".RemindActivity" android:exported="false" android:excludeFromRecents="true" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".ParkedActivity" android:exported="false" android:excludeFromRecents="true" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".SetupActivity" android:exported="false" android:excludeFromRecents="true" />
         <activity android:name=".HubActivity" android:exported="false" android:excludeFromRecents="true" />
         <activity android:name=".GuestActivity" android:exported="false" android:excludeFromRecents="true" />
         <activity android:name=".DiagActivity" android:exported="false" android:excludeFromRecents="true" />

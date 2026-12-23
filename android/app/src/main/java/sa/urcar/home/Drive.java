@@ -43,6 +43,7 @@ final class Drive extends LinearLayout {
     private Ui.Icon placesIcon, suggestIcon;
     private Runnable suggestRun;
     private boolean suggestOn;
+    private int suggestKind = Ui.Icon.NAVI;
     private Ui.Icon navIcon;
 
     /** openGauge / openQuote: the speed card and the quote card open to the whole screen (Full). */
@@ -140,7 +141,7 @@ final class Drive extends LinearLayout {
         stl.setMarginStart(px(1.6f));
         suggestBox.addView(suggestText, stl);
         suggestBox.setVisibility(GONE);
-        suggestBox.setOnClickListener(v -> { Runnable r = suggestRun; showSuggest(null, null); if (r != null) r.run(); });
+        suggestBox.setOnClickListener(v -> { Runnable r = suggestRun; showSuggest(null, null, Ui.Icon.NAVI); if (r != null) r.run(); });
         addView(suggestBox, new LayoutParams(LayoutParams.MATCH_PARENT, px(9)) {{ topMargin = px(1.6f); }});
 
         // ---- Radarbot
@@ -282,7 +283,7 @@ final class Drive extends LinearLayout {
         placesIcon.set(Ui.Icon.STAR, Ui.blocks() ? Ui.tileInk(4, th) : th.sand);
         suggestBox.setBackground(Ui.box(th.sand, 0, px(1.6f)));
         suggestText.setTextColor(th.sandInk);
-        suggestIcon.set(Ui.Icon.NAVI, th.sandInk);
+        suggestIcon.set(suggestKind, th.sandInk);
     }
     /**
      * While a navigation runs: the speed, a smaller compass (no words under it) and the next step: the turn's arrow,
@@ -339,7 +340,9 @@ final class Drive extends LinearLayout {
         qibla.setVisibility(navOn || bars >= 1 ? GONE : VISIBLE);
     }
     /** The gold line: a text and what its tap does; null: gone. */
-    void showSuggest(String text, Runnable r) {
+    void showSuggest(String text, Runnable r, int icon) {
+        if (suggestBox.isPressed()) return;   // not under a finger
+        if (icon != suggestKind) { suggestKind = icon; suggestIcon.set(icon, th.sandInk); }
         suggestRun = r;
         boolean was = suggestBox.getVisibility() == VISIBLE;
         suggestOn = text != null;

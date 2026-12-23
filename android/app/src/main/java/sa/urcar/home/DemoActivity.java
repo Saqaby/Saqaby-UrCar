@@ -24,8 +24,7 @@ public class DemoActivity extends Activity {
     private Ui.Theme th;
     private float u;
     private Demo demo;
-    private Panel panel;
-    private Drive drive;
+    private Preview show;
     private FrameLayout root;
     private TextView note;
     private final java.util.Map<String, TextView> names = new java.util.HashMap<>();
@@ -39,7 +38,7 @@ public class DemoActivity extends Activity {
                 return;
             }
             demo.tick();
-            demo.s.paint(panel, drive);
+            show.paint();
             h.postDelayed(this, 1000);
         }
     };
@@ -69,21 +68,11 @@ public class DemoActivity extends Activity {
         u = Math.min(H / 100f, W / 170f);
         int foot = px(19), edge = px(1.4f), sh = H - foot - 2 * edge, sw = Math.min(W - px(34) - 2 * edge, Math.round(sh * (W / (float) H)));
         sh = Math.min(sh, Math.round(sw * (H / (float) W)));
-        demo = new Demo(this);
-        Panel.Actions none = new Panel.Actions() {
-            @Override public void youtube() { } @Override public void bluetooth() { } @Override public void settings() { } @Override public void apps() { } @Override public void radio() { }
-            @Override public void khatma() { } @Override public void openMusic() { } @Override public void library() { } @Override public void clock() { }
-        };
-        Runnable no = () -> { };
-        panel = new Panel(this, none, sh);
-        drive = new Drive(this, sh, no, no, no, no, no, no, no, no);
         FrameLayout stage = new FrameLayout(this);
         stage.setPadding(px(.5f), px(.5f), px(.5f), px(.5f));
         stage.setBackgroundColor(MARK);
-        stage.addView(HomeActivity.halves(this, panel, drive, sw, sh, none, no, no), new FrameLayout.LayoutParams(-1, -1));
-        View glass = new View(this);
-        glass.setClickable(true);   // every touch ends here
-        stage.addView(glass, new FrameLayout.LayoutParams(-1, -1));
+        stage.addView(show = new Preview(this, sw, sh), new FrameLayout.LayoutParams(-1, -1));
+        demo = show.demo;
         FrameLayout.LayoutParams sl = new FrameLayout.LayoutParams(sw + px(1), sh + px(1), Gravity.LEFT | Gravity.TOP);
         sl.leftMargin = edge; sl.topMargin = edge;
         root.addView(stage, sl);
@@ -132,7 +121,7 @@ public class DemoActivity extends Activity {
                 {"يسارًا", (Runnable) () -> demo.turn(-30)}, {"يمينًا", (Runnable) () -> demo.turn(30)}, {"الوقت −", (Runnable) () -> demo.later(-30)}, {"الوقت +", (Runnable) () -> demo.later(30)}, {"نهار/ليل", (Runnable) () -> demo.dayNight()}};
         for (int i = 0; i < by.length; i++) {
             Runnable r = (Runnable) by[i][1];
-            TextView t = button((String) by[i][0], () -> { r.run(); demo.tick(); demo.s.paint(panel, drive); });
+            TextView t = button((String) by[i][0], () -> { r.run(); demo.tick(); show.paint(); });
             LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(0, px(8.6f), 1);
             if (i > 0) l.setMarginStart(px(1));
             hands.addView(t, l);
@@ -142,10 +131,6 @@ public class DemoActivity extends Activity {
         ll.leftMargin = edge; ll.bottomMargin = edge;
         root.addView(low, ll);
 
-        panel.setDay(demo.s.light); drive.setDay(demo.s.light);
-        panel.showLibrary(false);
-        panel.showKhatma("ختمة السيارة", "٣٧٪، سورة الكهف", false);
-        panel.showRadio("إذاعة القرآن", "FM ١٠٠", false);
         play("80");
         h.removeCallbacks(tick);
         h.postDelayed(tick, 1000);
@@ -166,7 +151,7 @@ public class DemoActivity extends Activity {
             t.setBackground(Ui.box(t == is ? th.sand : th.panel, Ui.youth() || t == is ? 0 : th.line, px(2.4f)));
         }
         note.setText(demo.note);
-        demo.s.paint(panel, drive);
+        show.paint();
         DuaCard.drop();
         if (city != null) { root.removeView(city); city = null; }
         if (demo.card.startsWith("dua:")) {

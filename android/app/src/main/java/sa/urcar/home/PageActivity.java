@@ -36,8 +36,10 @@ abstract class PageActivity extends Activity {
         super.onCreate(b);
         Ui.palette(this);
         th = new Ui.Theme(PanelService.live != null && PanelService.live.dayNow());
-        u = Round.u(this);
+        u = unit(this);
     }
+    /** The pages' measure, a little larger when the owner asked for it. */
+    static float unit(android.content.Context c) { return Round.u(c) * Math.max(1, Math.min(1.1f, Prefs.of(c).getFloat("page_scale", 1))); }
     @Override protected void onResume() { super.onResume(); build(); h.post(guard); }
     @Override protected void onPause() { h.removeCallbacksAndMessages(null); super.onPause(); }
 

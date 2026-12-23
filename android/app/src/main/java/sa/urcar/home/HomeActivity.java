@@ -32,6 +32,9 @@ public class HomeActivity extends Activity {
         root = new FrameLayout(this);
         root.setBackgroundColor(new Ui.Theme(false).bg);
         setContentView(root);
+        Safe.install(this);
+        Safe.apply(this);
+        root.addOnLayoutChangeListener((v, l, t, r, bo, ol, ot, or, ob) -> { if (homePanel != null && (r - l != or - ol || bo - t != ob - ot)) root.post(this::build); });   // the room changed under what is built
     }
 
     @Override protected void onResume() {
@@ -92,7 +95,9 @@ public class HomeActivity extends Activity {
     private void attach() { PanelService.live.attach(homePanel, homeDrive); }
 
     /** Only the location is required; the rest is shown with what it is for. */
+    private static boolean sent;   // once a run: the steps open by themselves, and left, they leave this list
     private void setup() {
+        if (!sent && !Prefs.of(this).getBoolean("setup_done", true)) { sent = true; startActivity(new Intent(this, SetupActivity.class)); }
         homePanel = null; homeDrive = null;
         root.removeAllViews();
         Ui.Theme th = new Ui.Theme(false);
@@ -106,6 +111,7 @@ public class HomeActivity extends Activity {
         TextView t = Ui.text(this, 34, Ui.medium(this), th.fg);
         t.setText("أهلًا بك في سيارتك");
         list.addView(t);
+        if (!Prefs.of(this).getBoolean("setup_done", true)) item(list, th, false, "الإعداد خطوة بخطوة", "جهتك وشكل الشاشة وما يلزمها.", () -> startActivity(new Intent(this, SetupActivity.class)));
         item(list, th, located(), "الموقع", "للمواقيت والسرعة والاتجاه والحرارة. مطلوب.",
                 () -> requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, 1));
         item(list, th, NotiListener.allowed(this), "الوصول إلى الإشعارات", "لصفحة الموسيقى وتنبيهات Radarbot.",

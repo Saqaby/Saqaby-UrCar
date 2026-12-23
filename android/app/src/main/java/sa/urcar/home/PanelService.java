@@ -72,6 +72,7 @@ public class PanelService extends Service implements Panel.Actions {
         super.onCreate();
         live = this;
         Crash.install(this);
+        Safe.install(this);
         // a screen that used the app before the channels and the first-run setup (version 41) keeps the test channel
         // and skips the setup; a new one gets the stable channel and the setup
         android.content.SharedPreferences pr = Prefs.of(this);
@@ -89,6 +90,9 @@ public class PanelService extends Service implements Panel.Actions {
         sound = new Sound(this);
         sound.changed = () -> h.post(this::drawRadio);
         sound.duaHeard = this::duaCard;
+        remind = new Remind(this);
+        shortcut = new Shortcut(this);
+        bootSeen();
         khatma = new Khatma(this);
         new java.io.File(getFilesDir(), "soundlog.txt").delete();   // the v27 test log, no longer kept
         khatma.changed = () -> h.post(this::drawRadio);
@@ -135,12 +139,51 @@ public class PanelService extends Service implements Panel.Actions {
      * by the home screen, now or when it next comes to the front.
      */
     static volatile boolean greetDue = true;
-    private long lastTickAt;
+    private long lastTickAt, lastUpAt;
+    Remind remind;
+    private Shortcut shortcut;
+    /** A boot not seen before is the car's start; the service coming back in the same boot is not. */
+    private void bootSeen() {
+        int boot = Settings.Global.getInt(getContentResolver(), Settings.Global.BOOT_COUNT, -1);
+        if (boot == Prefs.of(this).getInt("boot", -2)) return;
+        Prefs.of(this).edit().putInt("boot", boot).apply();
+        remind.started(System.currentTimeMillis());
+    }
+    /** A reminder that came due, in a card, once the car has stood a while; while moving only its few words in the gold line. */
+    private void remindCard(long now) {
+        Remind.One o = remind.due();
+        if (o == null || o.shown == 2 || m.driving(now) || m.lost(now) || m.stoodAt == 0 || now - m.stoodAt < Scene.STILL_MS || DuaCard.up() || CityCard.up() || DemoActivity.on || Updater.installing()) return;
+        android.view.ViewGroup host = HomeActivity.live != null && HomeActivity.resumed ? HomeActivity.live.page() : null;
+        if (host == null && (NotiListener.navigating() || RemindActivity.open || !Settings.canDrawOverlays(this))) return;   // a red light on the way: the map stays
+        android.view.View card = RemindCard.view(host != null ? host.getContext() : this, o, themeDay(now),
+                () -> { DuaCard.drop(); remind.done(o, System.currentTimeMillis()); }, () -> { DuaCard.drop(); remind.later(o, System.currentTimeMillis() + 30 * 60_000L); });
+        duaUp = "";
+        if (DuaCard.place(this, card, host, 60_000, UpdateCard.width(this), true)) remind.said(o, 2);
+    }
+    // where the car last was, with its worth: any provider's fix, by its own age
+    private long placeAt;
+    private float placeAcc = -1;
+    /** Here, as it is known now; null: nothing heard since the screen came on. */
+    Parked placeHere() {
+        if (placeAt == 0) return null;
+        Parked p = new Parked();
+        p.at = System.currentTimeMillis(); p.fixAt = Math.min(p.at, placeAt); p.lat = day.lat; p.lon = day.lon; p.acc = placeAcc;
+        return p;
+    }
+    /** Worth offering to keep the car's place: the end of a real way, not at the home or the work. */
+    boolean parkHere() {
+        if (tripStart == 0 || tripKm < 1 || placeAt == 0) return false;
+        for (String k : new String[]{"home", "work"}) { float[] at = Prefs.spot(this, k); if (at != null && Day.km(at[0], at[1], day.lat, day.lon) < 0.3) return false; }
+        return true;
+    }
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             long now = System.currentTimeMillis();
             if (lastTickAt > 0 && now - lastTickAt > 10 * 60_000L) greetDue = true;
             lastTickAt = now;
+            long up = android.os.SystemClock.elapsedRealtime();   // counts the sleep, and no change of the clock
+            if (lastUpAt > 0 && up - lastUpAt > 10 * 60_000L) remind.started(now);
+            lastUpAt = up;
             if (greetDue && HomeActivity.live != null && HomeActivity.resumed) HomeActivity.live.greet();
             adhan(now);
             restAndStop(now);
@@ -156,6 +199,8 @@ public class PanelService extends Service implements Panel.Actions {
             background(now);
             offerUpdate(now);
             watch.tick(now);
+            remind.tick(now);
+            remindCard(now);
             h.postDelayed(this, 1000);
         }
     };
@@ -396,10 +441,13 @@ public class PanelService extends Service implements Panel.Actions {
     private final LocationListener gps = new LocationListener() {
         @Override public void onLocationChanged(Location l) {
             day.lat = l.getLatitude(); day.lon = l.getLongitude();
+            placeAt = System.currentTimeMillis() - Math.max(0, android.os.SystemClock.elapsedRealtime() - l.getElapsedRealtimeNanos() / 1_000_000L);
+            placeAcc = l.hasAccuracy() ? l.getAccuracy() : -1;
             if (LocationManager.GPS_PROVIDER.equals(l.getProvider()) || l.hasSpeed()) {
                 if (!m.heard(l, System.currentTimeMillis())) { keepPlace(false); return; }   // a fix without a speed says nothing of a car that was moving
                 trip(l, System.currentTimeMillis());
                 m.took(l, System.currentTimeMillis());
+                if (placeAcc >= 0 && placeAcc <= 100) remind.at(day.lat, day.lon, m.kmh, System.currentTimeMillis());
             }
             keepPlace(false);
         }
@@ -436,6 +484,7 @@ public class PanelService extends Service implements Panel.Actions {
                         else Why.note(this, "khatma", "لم تبدأ الختمة", "صوت آخر يعمل");
                     }, leaving ? 36_000 : 20_000);
                 }
+                remind.trip(now);
                 duaUntil = now + 60_000;
                 duaKind = "riding";   // the travel du'a has its own moment: travelTick
                 if (!leaving) h.postDelayed(this::ride, 1500);
@@ -907,12 +956,12 @@ public class PanelService extends Service implements Panel.Actions {
     private long suggestUntil, nameAskedAt;
     private int nameIndex = -1;
     /** The gold line under the speed: «إلى العمل؟» when a trip starts, or, standing at a place of the owner's with no name, an offer to name it. */
-    private void suggest(String text, Runnable go) { scene.suggest = text; scene.suggestGo = go; }
+    private void suggest(Shortcut.One o) { scene.suggest = o == null ? null : o.text; scene.suggestGo = o == null || o.go == null ? null : () -> { shortcut.taken(); o.go.run(); }; if (o != null) scene.suggestIcon = o.icon; }
     private void suggestLine(long now) {
-        if (NotiListener.navigating()) { suggest(null, null); return; }   // a way is being followed: its room is the turn's
+        if (NotiListener.navigating()) { suggest(null); return; }   // a way is being followed: its room is the turn's
         if (suggest != null && now < suggestUntil) {
             final Object[] g = suggest;
-            suggest("إلى " + g[0] + "؟ اضغط لبدء المسار", () -> { suggestUntil = 0; goTo((Double) g[1], (Double) g[2], (String) g[0]); });
+            suggest(shortcut.pick(now, new Shortcut.One("guess", "إلى " + g[0] + "؟ اضغط لبدء المسار", Ui.Icon.NAVI, "", () -> { suggestUntil = 0; goTo((Double) g[1], (Double) g[2], (String) g[0]); }), null));
             return;
         }
         boolean still = m.standing(now);
@@ -920,10 +969,8 @@ public class PanelService extends Service implements Panel.Actions {
             nameAskedAt = now;
             nameIndex = still && !Guest.on(this) && Smart.on(this, "places", true) ? Smart.toName(this, day.lat, day.lon) : -1;
         }
-        if (nameIndex >= 0 && still) {
-            final int i = nameIndex;
-            suggest("تقف هنا كثيرًا: اضغط لتسميته وجهة", () -> { nameIndex = -1; if (HomeActivity.live != null) HomeActivity.live.namePlace(i); });
-        } else suggest(null, null);
+        final int i = nameIndex;
+        suggest(shortcut.pick(now, null, i < 0 || !still ? null : new Shortcut.One("name", "تقف هنا كثيرًا: اضغط لتسميته وجهة", Ui.Icon.STAR, "مكان تتكرر زيارته بلا اسم", () -> { nameIndex = -1; if (HomeActivity.live != null) HomeActivity.live.namePlace(i); })));
     }
 
     /**

@@ -43,6 +43,8 @@ final class LibStore {
         }
     }
     private static void changed(String id) { synchronized (index) { index.remove(id); } }
+    /** Is any surah kept on the screen? */
+    static boolean any(Context c) { String[] ids = new File(c.getFilesDir(), "library").list(); if (ids != null) for (String id : ids) if (count(c, id) > 0) return true; return false; }
     static int count(Context c, String id) { return index(c, id)[0]; }
     static boolean has(Context c, String id, int s) { return index(c, id)[s] == 1; }
     static long bytes(Context c, String id) {
