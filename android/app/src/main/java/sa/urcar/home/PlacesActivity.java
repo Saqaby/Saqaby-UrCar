@@ -5,7 +5,6 @@ import android.app.AlertDialog;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
-import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -16,7 +15,7 @@ import java.util.List;
 /**
  * «أماكني» (the star beside the destinations): the places the car keeps stopping at, a card each, the most visited
  * first: its name, the city and how far, the visits and the last one. A tap on the card starts the way to it; under it
- * «تسمية», «عرض الموقع» (on the map, to know what it is, no way started) and «حذف». The city is from the app's own
+ * «تعديل» (its name and its exact point), «عرض الموقع» (on the map, to know what it is, no way started) and «حذف». The city is from the app's own
  * list (Cities): nothing about the places leaves the screen until the owner opens one in a map.
  */
 public class PlacesActivity extends Activity {
@@ -60,6 +59,15 @@ public class PlacesActivity extends Activity {
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, 0, 1);
         sl.topMargin = 16;
         root.addView(sv, sl);
+        TextView add = Ui.text(this, 24, Ui.medium(this), th.sandInk);
+        add.setText(ADD);
+        add.setGravity(Gravity.CENTER);
+        add.setPadding(20, 18, 20, 18);
+        add.setBackground(Ui.box(th.sand, 0, 18));
+        add.setOnClickListener(v -> add());
+        LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(-1, -2);
+        al.topMargin = 14;
+        root.addView(add, al);
         setContentView(root);
     }
     @Override protected void onResume() { super.onResume(); if (Guest.on(this)) finish(); else build(); }
@@ -71,7 +79,7 @@ public class PlacesActivity extends Activity {
         if (ps.isEmpty()) {
             TextView n = Ui.text(this, 22, Ui.regular(this), th.muted);
             n.setSingleLine(false);
-            n.setText("لا أماكن بعد. المكان الذي تقف عنده ٣ مرات أو أكثر يظهر هنا.");
+            n.setText("لا أماكن بعد. يظهر هنا ما تقف عنده ٥ مرات أو أكثر، وما تضيفه بنفسك.");
             list.addView(n);
             return;
         }
@@ -136,7 +144,7 @@ public class PlacesActivity extends Activity {
         card.addView(v, vl);
 
         LinearLayout acts = new LinearLayout(this);
-        acts.addView(action(Ui.Icon.EDIT, "تسمية", () -> rename(index, name)), third(0));
+        acts.addView(action(Ui.Icon.EDIT, "تعديل", () -> startActivity(PinActivity.of(this, index))), third(0));
         acts.addView(action(Ui.Icon.PIN, "عرض الموقع", () -> { if (PanelService.live != null) PanelService.live.showOnMap(la, lo); }), third(8));
         acts.addView(action(Ui.Icon.TRASH, "حذف", () -> remove(index, Smart.placeLabel(p))), third(8));
         LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(-1, -2);
@@ -203,18 +211,19 @@ public class PlacesActivity extends Activity {
         TextView[] say = page.say(th);
         if (sel == null) {
             say[0].setText("لا أماكن بعد");
-            say[1].setText("المكان الذي تقف عنده ٣ مرات أو أكثر يظهر هنا.");
+            say[1].setText("يظهر هنا ما تقف عنده ٥ مرات أو أكثر، وما تضيفه بنفسك.");
         } else {
             final Object[] p = sel;
             String last = ago((Long) p[5]);
             say[0].setText(Smart.placeLabel(p));
             say[1].setText(where((Double) p[3], (Double) p[4]) + " · " + count((Integer) p[2], "زيارات", "زيارة") + (last.isEmpty() ? "" : "، آخرها " + last));
             if (sheets > 1) page.word(Ui.Icon.NEXTUP, Ui.ar(sheet + 1) + "/" + Ui.ar(sheets), th, false, () -> { sheet++; picked = -1; round(); });
-            page.ball(Ui.Icon.EDIT, th, "تسمية", () -> rename((Integer) p[0], (String) p[1]));
+            page.ball(Ui.Icon.EDIT, th, "تعديل", () -> startActivity(PinActivity.of(this, (Integer) p[0])));
             page.ball(Ui.Icon.MAP, th, "عرض الموقع", () -> { if (PanelService.live != null) PanelService.live.showOnMap((Double) p[3], (Double) p[4]); });
             page.ball(Ui.Icon.TRASH, th, "حذف", () -> remove((Integer) p[0], Smart.placeLabel(p)));
             page.word(Ui.Icon.NAVI, "انطلق", th, true, () -> go(p));
         }
+        page.word(Ui.Icon.PIN, ADD, th, sel == null, this::add);
         setContentView(page);
     }
     /** The first tap chooses it, a second starts the way. */
@@ -285,17 +294,23 @@ public class PlacesActivity extends Activity {
         }
     }
 
-    private void rename(int index, String name) {
-        EditText in = new EditText(this);
-        in.setText(name);
-        in.setSelection(name.length());
-        in.setHint("مثل: النادي، بيت الوالد");
-        in.setTextSize(26);
-        in.setSingleLine(true);
-        new AlertDialog.Builder(this).setTitle("اسم المكان").setView(in)
-                .setPositiveButton("حفظ", (d, w) -> { Smart.edit(this, index, in.getText().toString(), false, true); build(); })
-                .setNegativeButton("إلغاء", null).show();
+    private static final String ADD = "أضف موقعي الحالي";
+    /** Where the car is, kept at once; then its name and its exact point, unless the car is being driven. */
+    private void add() {
+        PanelService s = PanelService.live;
+        Parked p = s == null || Guest.on(this) ? null : s.placeHere();
+        if (p == null) { toast("لا إشارة GPS بعد، فلا يُعرف الموقع"); return; }
+        int i = Smart.add(this, p.lat, p.lon, p.at);
+        if (i < 0) return;
+        picked = i;
+        List<Object[]> all = Smart.places(this);   // the ten it is among
+        for (int k = 0; k < all.size(); k++) if ((Integer) all.get(k)[0] == i) sheet = k / ON_RADAR;
+        toast(p.old() || p.wide() ? "حُفظ على آخر موقع معروف، راجع الدبوس" : "حُفظ في أماكني");
+        build();
+        if (!s.m.driving(System.currentTimeMillis())) startActivity(PinActivity.of(this, i));
     }
+    private void toast(String t) { android.widget.Toast.makeText(this, t, android.widget.Toast.LENGTH_LONG).show(); }
+
     private void remove(int index, String label) {
         new AlertDialog.Builder(this).setTitle("حذف «" + label + "»")
                 .setMessage("لن يظهر هذا المكان في القائمة مرة أخرى، حتى لو تكررت زيارته.")
@@ -313,7 +328,7 @@ public class PlacesActivity extends Activity {
         }
         return city.isEmpty() ? far : far.isEmpty() ? city : city + " · " + far;
     }
-    static String count(int n, String few, String many) { return Ui.ar(n) + " " + (n % 100 >= 3 && n % 100 <= 10 ? few : many); }
+    static String count(int n, String few, String many) { if (many.equals("زيارة") && n < 3) return n == 2 ? "زيارتان" : "زيارة واحدة"; return Ui.ar(n) + " " + (n % 100 >= 3 && n % 100 <= 10 ? few : many); }
     /** «اليوم», «أمس», «قبل يومين», «قبل ٥ أيام», «قبل ٢٠ يومًا», or "" when not known. */
     static String ago(long t) {
         if (t <= 0) return "";

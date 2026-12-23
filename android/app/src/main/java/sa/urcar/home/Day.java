@@ -98,6 +98,14 @@ final class Day {
         return Ui.ar(h.get(IslamicCalendar.DAY_OF_MONTH)) + " " + HIJRI_MONTHS[h.get(IslamicCalendar.MONTH)] + " " + Ui.ar(h.get(IslamicCalendar.YEAR)) + " هـ";
     }
     /** «الخميس، ٥ نوفمبر ٢٠٢٦م» */
+    /** «٢٣ ديسمبر», with its year when it is not this one. */
+    static String date(long at) {
+        Calendar c = Calendar.getInstance();
+        int y = c.get(Calendar.YEAR);
+        c.setTimeInMillis(at);
+        return Ui.ar(c.get(Calendar.DAY_OF_MONTH)) + " " + GREG_MONTHS[c.get(Calendar.MONTH)] + (c.get(Calendar.YEAR) == y ? "" : " " + Ui.ar(c.get(Calendar.YEAR)));
+    }
+    static String month(int m) { return GREG_MONTHS[m]; }
     static String gregText(long at) {
         Calendar c = Calendar.getInstance();
         c.setTimeInMillis(at);

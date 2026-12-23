@@ -18,10 +18,15 @@ public class HubActivity extends PageActivity {
     @Override void build() {
         boolean guest = Guest.on(this);
         frame("خدماتي", guest ? "وضع الضيف يعمل" : "رحلاتك وخصوصيتك وصحة الشاشة");
+        int waiting = guest ? 0 : Care.waiting(this, System.currentTimeMillis());
         Object[][] groups = {
-                {"رحلاتي", new One(Ui.Icon.STAR, "أماكني", "ما تقف عنده كثيرًا", PlacesActivity.class, false),
+                {"رحلاتي", new One(Ui.Icon.ROAD, "رحلاتي", "كل رحلة من أولها لآخرها", TripsActivity.class, false),
+                        new One(Ui.Icon.MAP, "جواز السفر", "المدن التي زرتها", PassportActivity.class, false),
+                        new One(Ui.Icon.STAR, "أماكني", "ما تقف عنده كثيرًا", PlacesActivity.class, false),
                         new One(Ui.Icon.PIN, "أين أوقفت سيارتي؟", "مكانها ورمز لجوالك", ParkedActivity.class, false)},
-                {"سيارتي", new One(Ui.Icon.CLOCK, "تذكيراتي", "عند التشغيل أو في مكان", RemindActivity.class, false)},
+                {"سيارتي", new One(Ui.Icon.CAR, "الصيانة", waiting > 0 ? Ui.qty(waiting, "بند ينتظر", "بندان ينتظران", "بنود تنتظر") : "ما تحتاجه ومتى", CareActivity.class, false),
+                        new One(Ui.Icon.FUEL, "سجل الوقود", "الاستهلاك والتكلفة", FuelActivity.class, false),
+                        new One(Ui.Icon.CLOCK, "تذكيراتي", "عند التشغيل أو في مكان", RemindActivity.class, false)},
                 {"الخصوصية", new One(Ui.Icon.LOCK, "وضع الضيف", guest ? "يعمل، اضغط لإنهائه" : "للورشة وصف السيارات", GuestActivity.class, true)},
                 {"النظام والدعم", new One(Ui.Icon.PULSE, "التشخيص", "ما يعمل وما لا يعمل", DiagActivity.class, true),
                         new One(Ui.Icon.WHY, "لماذا حدث هذا؟", "قرارات التطبيق وأسبابها", WhyActivity.class, false),

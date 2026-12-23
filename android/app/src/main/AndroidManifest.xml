@@ -40,6 +40,11 @@
         <activity android:name=".RemindActivity" android:exported="false" android:excludeFromRecents="true" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".ParkedActivity" android:exported="false" android:excludeFromRecents="true" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".SetupActivity" android:exported="false" android:excludeFromRecents="true" />
+        <activity android:name=".TripsActivity" android:exported="false" android:excludeFromRecents="true" />
+        <activity android:name=".PassportActivity" android:exported="false" android:excludeFromRecents="true" />
+        <activity android:name=".FuelActivity" android:exported="false" android:excludeFromRecents="true" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".CareActivity" android:exported="false" android:excludeFromRecents="true" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".PinActivity" android:exported="false" android:excludeFromRecents="true" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".HubActivity" android:exported="false" android:excludeFromRecents="true" />
         <activity android:name=".GuestActivity" android:exported="false" android:excludeFromRecents="true" />
         <activity android:name=".DiagActivity" android:exported="false" android:excludeFromRecents="true" />

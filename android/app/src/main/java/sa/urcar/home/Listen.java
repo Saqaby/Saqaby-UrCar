@@ -86,6 +86,8 @@ final class Listen {
     boolean on() { return mp != null || fetching; }
     volatile boolean fetching;
     boolean playing() { try { return mp != null && mp.isPlaying(); } catch (Exception e) { return false; } }
+    /** What plays, for the trip's telling. */
+    String title() { return episode() ? surah : "سورة " + surah + "، " + reciter; }
     boolean paused() { return mp != null && paused; }
 
     void play(String reciterId, String reciterName, String server, int s, String surahName) { play(reciterId, reciterName, server, s, surahName, 0); }

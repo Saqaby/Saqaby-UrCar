@@ -13,7 +13,7 @@ final class Demo {
     /** key, name. */
     static final String[][] ALL = {{"60", "سرعة ٦٠"}, {"80", "سرعة ٨٠"}, {"120", "سرعة ١٢٠"}, {"over", "تجاوز السرعة"}, {"stand", "وقوف ٢٠ ثانية"},
             {"prayer", "قرب الصلاة"}, {"iqama", "انتظار الإقامة"}, {"mosque", "مسجد أمامك"}, {"start", "بداية رحلة"}, {"travel", "السفر"}, {"city", "دخول مدينة"}, {"home", "الوصول إلى البيت"},
-            {"nav", "منعطف الملاحة"}, {"turn", "تغيّر الاتجاه"}, {"guess", "اقتراح وجهة"}, {"remind", "تذكير حان"}, {"park", "حفظ مكان السيارة"}, {"lost", "انقطاع GPS"}, {"back", "عودة GPS"}, {"offline", "انقطاع الإنترنت"},
+            {"nav", "منعطف الملاحة"}, {"turn", "تغيّر الاتجاه"}, {"guess", "اقتراح وجهة"}, {"remind", "تذكير حان"}, {"park", "حفظ مكان السيارة"}, {"care", "صيانة حان موعدها"}, {"fuel", "عند محطة الوقود"}, {"lost", "انقطاع GPS"}, {"back", "عودة GPS"}, {"offline", "انقطاع الإنترنت"},
             {"day", "النهار"}, {"night", "الليل"}, {"clear", "صحو"}, {"cloud", "غائم"}, {"rain", "مطر"}, {"dust", "غبار"}, {"glare", "شمس أمامك"}, {"rest", "تنبيه الراحة"}};
 
     final Scene s;
@@ -72,6 +72,8 @@ final class Demo {
             case "guess": target = 25; s.limit = 40; s.suggest = "إلى العمل؟ اضغط لبدء المسار"; note = "توقع الوجهة من رحلاتك السابقة، ٤٥ ثانية في أول الرحلة."; break;
             case "remind": target = 60; s.suggestIcon = Ui.Icon.CLOCK; s.suggest = "تذكير: خذ الملف من المكتب"; note = "وأنت تسير: سطر قصير فقط. وحين تقف تظهر بطاقته بزري «تم» و«بعد نصف ساعة»."; break;
             case "park": target = s.speed = 0; s.stoodAt = s.now - 90_000; s.suggestIcon = Ui.Icon.PIN; s.suggest = "احفظ مكان السيارة"; note = "بعد دقيقة ونصف من الوقوف في آخر رحلة، بعيدًا عن البيت والعمل."; break;
+            case "care": target = s.speed = 0; s.stoodAt = s.now - 30_000; s.suggestIcon = Ui.Icon.CAR; s.suggest = "زيت المحرك: بقي نحو ٣٠٠ كم"; note = "مرة في اليوم لكل بند، وأنت واقف. الموعد ما تكتبه أنت في «الصيانة»."; break;
+            case "fuel": target = s.speed = 0; s.stoodAt = s.now - 90_000; s.suggestIcon = Ui.Icon.FUEL; s.suggest = "هل عبّأت الوقود؟"; note = "عند محطة سجّلت منها تعبئة من قبل، بعد دقيقة من الوقوف. ولا يُكتب شيء وحده."; break;
             case "lost": lost = true; s.limit = 0; note = "انقطاع GPS ليس وقوفًا: تظهر «—» ولا تتوقف الختمة، كما في الأنفاق."; break;
             case "back": s.speed = -1; note = "عادت الإشارة فعادت السرعة والاتجاه."; break;
             case "offline": s.wxAt = s.now - 4 * 3600_000L; note = "بلا إنترنت: يبهت الطقس القديم، ويعمل ما عداه: السرعة وحدها والمواقيت والقبلة والمساجد."; break;

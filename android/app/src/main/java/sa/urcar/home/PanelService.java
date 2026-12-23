@@ -49,6 +49,7 @@ public class PanelService extends Service implements Panel.Actions {
     // the trip: starts when the car moves after an hour without moving (or when the screen starts)
     private long tripStart, lastMoveAt, duaUntil, savedMoveAt;
     private double tripKm, prevLat = 999, prevLon;
+    private final Journal journal = new Journal(this);
     private String duaKind = "riding";   // what the quote card shows for its minute: riding, travel or home
     /** A stop this long, the car on or off, makes the next move a new trip (the riding dhikr). */
     static final long STOP_MS = 25 * 60_000L;
@@ -90,6 +91,10 @@ public class PanelService extends Service implements Panel.Actions {
         sound = new Sound(this);
         sound.changed = () -> h.post(this::drawRadio);
         sound.duaHeard = this::duaCard;
+        Journal.bring(this);
+        Journal.trim(this);
+        Fuel.load(this);
+        Care.load(this);
         remind = new Remind(this);
         shortcut = new Shortcut(this);
         bootSeen();
@@ -112,6 +117,7 @@ public class PanelService extends Service implements Panel.Actions {
 
     @Override public void onDestroy() {
         h.removeCallbacksAndMessages(null);
+        Odo.keep(this);
         sound.release();
         if (strip != null) strip.show(false);
         khatma.stop();
@@ -194,6 +200,7 @@ public class PanelService extends Service implements Panel.Actions {
             glare(now);
             askCity(now);
             m.tick(now);
+            journal(now);
             if (panel != null && HomeActivity.resumed) draw(now);
             strip(now);
             background(now);
@@ -205,6 +212,13 @@ public class PanelService extends Service implements Panel.Actions {
         }
     };
 
+    /** For the road's book: what is heard now. */
+    private void journal(long now) {
+        boolean kh = khatma.on && khatma.held() == null, lib = !kh && library.playing();
+        journal.tick(now, m, kh ? "khatma" : lib ? "library" : sound.radioOn ? "radio" : "", kh ? khatma.surahName() : lib ? library.title() : "");
+    }
+    /** The running trip, for its summary: {start, km, ms}; null: none, or a guest has the car. */
+    double[] tripSoFar() { return tripStart == 0 || Guest.on(this) ? null : new double[]{tripStart, tripKm, lastMoveAt - tripStart}; }
     // ---------------------------------------------------------------- what the panel shows
     private Scene scene;
     private final Watch watch = new Watch(this);
@@ -398,6 +412,7 @@ public class PanelService extends Service implements Panel.Actions {
         String key = cur + "@" + day.at(cur);
         if (now - day.at(cur) < 60_000L && !key.equals(playedFor)) {
             playedFor = key;
+            if (journal.on(now)) journal.event("prayer", day.name(cur, now), day.at(cur), day.at(cur));
             String how = Prefs.of(this).getString("adhan", "full");
             sound.playAdhan(how, Prefs.of(this).getFloat("adhan_vol", 1f));
             if (how.equals("silent")) Why.note(this, "adhan", "لم يُسمع الأذان", "اخترت «بلا صوت» في الإعدادات"); else Why.note(this, "adhan", "أُذّن في السيارة", "دخل وقت " + day.name(cur, now));
@@ -465,6 +480,7 @@ public class PanelService extends Service implements Panel.Actions {
                     tripStart = Prefs.of(this).getLong("trip_start", 0);
                     tripKm = Prefs.of(this).getFloat("trip_km", 0);
                     if (tripStart == 0) tripStart = now;   // a trip from before this version: counted from now
+                    if (!Guest.skipsTrips(this)) journal.resume(tripStart, lastMoveAt, now, l.getLatitude(), l.getLongitude(), Guest.on(this));
                 }
             }
             boolean leaving = now - lastMoveAt >= LEAVE_MS && fromHome(l);
@@ -472,7 +488,7 @@ public class PanelService extends Service implements Panel.Actions {
                 boolean mine = !Guest.skipsTrips(this);
                 if (mine) logTrip();
                 tripStart = now; tripKm = 0; prevLat = 999; restFor = 0;
-                if (mine) Smart.tripStarts(this, l.getLatitude(), l.getLongitude(), now);
+                if (mine) { Smart.tripStarts(this, l.getLatitude(), l.getLongitude(), now); journal.begin(now, l.getLatitude(), l.getLongitude(), Guest.on(this)); }
                 suggest = Smart.on(this, "predict", true) && !Guest.on(this) ? Smart.predict(this, l.getLatitude(), l.getLongitude(), now) : null;
                 suggestUntil = suggest == null ? 0 : now + 45_000;
                 if (suggest != null) Why.note(this, "guess", "اقتُرحت وجهة", "رحلاتك السابقة من هذا المكان في مثل هذا الوقت");
@@ -496,8 +512,10 @@ public class PanelService extends Service implements Panel.Actions {
                 h.postDelayed(() -> leave(trip), 1500);
             }
             lastMoveAt = now;
+            journal.moved(now);
         }
-        if (m.kmh >= 3 && prevLat < 90) tripKm += Day.km(prevLat, prevLon, l.getLatitude(), l.getLongitude());
+        if (m.kmh >= 3 && prevLat < 90) { double d = Day.km(prevLat, prevLon, l.getLatitude(), l.getLongitude()); tripKm += d; Odo.add(d); }
+        journal.fix(l, tripKm);
         arrivedHome(l, now);
         travelTick(l, now);
         prevLat = l.getLatitude(); prevLon = l.getLongitude();
@@ -505,6 +523,8 @@ public class PanelService extends Service implements Panel.Actions {
         if (tripStart > 0 && now - savedMoveAt > 30_000) {
             savedMoveAt = now;
             Prefs.of(this).edit().putLong("last_move", lastMoveAt).putLong("trip_start", tripStart).putFloat("trip_km", (float) tripKm).apply();
+            journal.save(lastMoveAt, tripKm);
+            Odo.keep(this);
         }
     }
 
@@ -542,16 +562,8 @@ public class PanelService extends Service implements Panel.Actions {
         }
     }
 
-    /** «دفتر الطريق»: the trip that ended, kept on the screen: {start, end, km}. The last 600. */
-    private void logTrip() {
-        if (tripStart == 0 || tripKm < 0.3) return;
-        try {
-            org.json.JSONArray a = new org.json.JSONArray(Prefs.of(this).getString("trips", "[]"));
-            a.put(new org.json.JSONArray().put(tripStart).put(lastMoveAt).put(Math.round(tripKm * 10) / 10.0));
-            while (a.length() > 600) a.remove(0);
-            Prefs.put(this, "trips", a.toString());
-        } catch (Exception ignored) { }
-    }
+    /** «رحلاتي»: the trip that ended is closed in the book (Journal), or dropped there under 300 m. */
+    private void logTrip() { journal.end(lastMoveAt, tripKm); }
 
     /** «جرّب» in the settings. */
     /**
@@ -834,7 +846,9 @@ public class PanelService extends Service implements Panel.Actions {
         if (!m.moving(now) || now - cityAskedAt < 30_000) return;
         cityAskedAt = now;
         if (cities == null) cities = new Cities(this);
-        heardCity(cities.at(day.lat, day.lon));
+        String at = cities.at(day.lat, day.lon);
+        heardCity(at);
+        if (at.isEmpty() || at.equals(Prefs.of(this).getString("city", ""))) journal.city(at, now);   // not yet sure of a new one: the last goes on
     }
     private void heardCity(String c) {
         String cur = Prefs.of(this).getString("city", "");
@@ -1111,6 +1125,7 @@ public class PanelService extends Service implements Panel.Actions {
             logTrip();
             if (Prefs.of(this).contains("leg_t")) Smart.tripStarts(this, day.lat, day.lon, System.currentTimeMillis());
         }
+        journal.drop();
         Prefs.of(this).edit().remove("leg_lat").remove("leg_lon").remove("leg_t").remove("last_move").remove("trip_start").remove("trip_km").apply();
         tripStart = lastMoveAt = savedMoveAt = duaUntil = suggestUntil = 0;
         tripKm = 0; prevLat = 999; restFor = 0; homeNear = false; suggest = null; nameIndex = -1;

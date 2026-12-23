@@ -206,6 +206,7 @@ public class SettingsActivity extends Activity {
                 Toast.makeText(this, "حُفظ " + d[1] + " على موقع السيارة الآن", Toast.LENGTH_SHORT).show();
                 build();
             }));
+            if (saved && !Guest.on(this)) dest.addView(chip("عدّل نقطة " + d[1], false, () -> startActivity(PinActivity.of(this, d[0]))));
         }
         list.addView(dest);
         list.addView(note("قف عند البيت أو العمل واضغط الزر، فيُحفظ موقع السيارة من GPS."));
@@ -218,8 +219,16 @@ public class SettingsActivity extends Activity {
         list.addView(lr);
         list.addView(note("لوحة بجانب السرعة، وتحمرّ السرعة إذا تجاوزتها. من خرائط OpenStreetMap للطرق الرئيسية في الخليج، محفوظة في التطبيق وتعمل بلا إنترنت، وتُحدَّث شهريًا. ليست كل الطرق فيها حدودها، وقد لا تطابق اللوحات: المرجع لوحات الطريق."));
 
-        head("دفتر الطريق");
-        list.addView(note(tripLog()));
+        head("رحلاتي");
+        TextView log = note("…");
+        list.addView(log);
+        tripLog(log);
+        if (!Guest.on(this)) {
+            LinearLayout lg = grid();
+            lg.addView(chip("رحلاتي", false, () -> startActivity(new Intent(this, TripsActivity.class))));
+            lg.addView(chip("جواز السفر", false, () -> startActivity(new Intent(this, PassportActivity.class))));
+            list.addView(lg, new LinearLayout.LayoutParams(-2, -2) {{ topMargin = 8; }});
+        }
 
     }
 
@@ -378,7 +387,14 @@ public class SettingsActivity extends Activity {
             }
             list.addView(g, new LinearLayout.LayoutParams(-1, -2) {{ topMargin = 12; }});
         }
-        list.addView(note("المكان الذي تقف عنده ٣ مرات أو أكثر (غير البيت والعمل) يصير وجهة: تظهر نجمة بجانب الوجهات تفتح قائمتها، وتسألك الشاشة عن اسمه مرة واحدة وأنت واقف عنده. اضغط مكانًا هنا لتسميته أو حذفه. الأماكن والرحلات تبقى على الشاشة فقط."
+        if (Prefs.of(this).getFloat("home_lat", 999) < 90 && !Guest.on(this)) {
+            LinearLayout ring = grid();
+            for (int km : new int[]{0, 1, 2, 3, 4, 5})
+                ring.addView(chip(km == 0 ? "احفظ الكل" : Ui.ar(km) + " كم", Smart.ring(this) == km, () -> { Prefs.of(this).edit().putInt("places_ring", km).apply(); build(); }));
+            list.addView(note("ما حول البيت لا يُحفظ ولا يُقترح، ضمن:"));
+            list.addView(ring);
+        }
+        list.addView(note("المكان الذي تقف عنده ٥ مرات أو أكثر (غير البيت والعمل) يصير وجهة: تظهر نجمة بجانب الوجهات تفتح قائمتها، وتسألك الشاشة عن اسمه مرة واحدة وأنت واقف عنده. اضغط مكانًا هنا لتسميته أو حذفه. المكان الذي سمّيته يبقى ولو كان قرب البيت. الأماكن والرحلات تبقى على الشاشة فقط."
                 + (ps.isEmpty() ? " لا أماكن بعد." : "")));
 
         head("اللحاق بالصلاة");
@@ -488,35 +504,23 @@ public class SettingsActivity extends Activity {
         try { v = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { v = "?"; }
         list.addView(note("الإصدار " + v + ". التحديثات من github.com/Saqaby/Saqaby-UrCar"));
         list.addView(note("© ٢٠٢٦ سلمان الصقعبي. جميع الحقوق محفوظة."));
-        list.addView(note("الطقس Open-Meteo.com، حدود السرعة © OpenStreetMap، المدن GeoNames.org، الخط IBM Plex Sans Arabic، التلاوات mp3quran.net."));
+        list.addView(note("الطقس Open-Meteo.com، حدود السرعة والخريطة © OpenStreetMap، المدن GeoNames.org، الخط IBM Plex Sans Arabic، التلاوات mp3quran.net."));
     }
 
     /** «هذا الشهر: ٤٢ رحلة، ١٢٣٠ كم، ٣١ ساعة» and the month before, from the trips kept on the screen. */
-    private String tripLog() {
-        org.json.JSONArray a;
-        try { a = new org.json.JSONArray(Prefs.of(this).getString("trips", "[]")); } catch (Exception e) { a = new org.json.JSONArray(); }
-        java.util.Calendar c = java.util.Calendar.getInstance();
-        int ym = c.get(java.util.Calendar.YEAR) * 12 + c.get(java.util.Calendar.MONTH);
-        int[] n = new int[2]; double[] km = new double[2]; long[] ms = new long[2];
-        for (int i = 0; i < a.length(); i++) {
-            org.json.JSONArray t = a.optJSONArray(i);
-            if (t == null) continue;
-            c.setTimeInMillis(t.optLong(0));
-            int k = ym - (c.get(java.util.Calendar.YEAR) * 12 + c.get(java.util.Calendar.MONTH));
-            if (k < 0 || k > 1) continue;
-            n[k]++; km[k] += t.optDouble(2); ms[k] += Math.max(0, t.optLong(1) - t.optLong(0));
-        }
-        String[] lbl = {"هذا الشهر", "الشهر الماضي"};
-        StringBuilder b = new StringBuilder();
-        for (int k = 0; k < 2; k++) {
-            if (k > 0) b.append("\n");
-            b.append(lbl[k]).append(": ");
-            if (n[k] == 0) { b.append("لا رحلات بعد"); continue; }
-            b.append(Ui.ar(n[k])).append(n[k] >= 3 && n[k] <= 10 ? " رحلات" : " رحلة").append("، ").append(Ui.ar(Math.round(km[k]))).append(" كم، ")
-             .append(Ui.remaining(ms[k] / 1000));
-        }
-        b.append("\nتُسجَّل الرحلة حين تنتهي (وقوف ٢٥ دقيقة أو أكثر)، وتبقى على الشاشة فقط.");
-        return b.toString();
+    private void tripLog(TextView into) {
+        if (Guest.on(this)) { into.setText("لا تظهر في وضع الضيف."); return; }
+        Store.read(this, d -> new double[][]{Journal.month(d, 0), Journal.month(d, 1)}, r -> {
+            String[] lbl = {"هذا الشهر", "الشهر الماضي"};
+            StringBuilder b = new StringBuilder();
+            for (int k = 0; k < 2; k++) {
+                if (k > 0) b.append("\n");
+                b.append(lbl[k]).append(": ");
+                if (r == null || r[k][0] == 0) b.append("لا رحلات بعد");
+                else b.append(TripsActivity.trips((int) r[k][0])).append("، ").append(Odo.text(this, r[k][1])).append("، ").append(Ui.remaining((long) r[k][2] / 1000));
+            }
+            into.setText(b.append("\nتنتهي الرحلة بوقوف ٢٥ دقيقة أو أكثر، وتبقى على الشاشة فقط."));
+        });
     }
 
     private void changed() {
