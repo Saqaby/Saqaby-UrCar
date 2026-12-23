@@ -26,6 +26,7 @@ public class PlacesActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        if (Guest.on(this)) { finish(); return; }
         th = new Ui.Theme(PanelService.live != null && PanelService.live.dayNow());
         cities = new Cities(this);
         if (Ui.youth()) { radar = new Radar(this); setContentView(new android.widget.FrameLayout(this)); return; }
@@ -61,7 +62,7 @@ public class PlacesActivity extends Activity {
         root.addView(sv, sl);
         setContentView(root);
     }
-    @Override protected void onResume() { super.onResume(); build(); }
+    @Override protected void onResume() { super.onResume(); if (Guest.on(this)) finish(); else build(); }
 
     private void build() {
         if (radar != null) { round(); return; }

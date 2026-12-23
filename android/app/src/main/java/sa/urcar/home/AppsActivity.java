@@ -44,6 +44,25 @@ public class AppsActivity extends Activity {
         PackageManager pm = getPackageManager();
         List<ResolveInfo> apps = pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0);
         Collections.sort(apps, (x, y) -> x.loadLabel(pm).toString().compareTo(y.loadLabel(pm).toString()));
+        if (pick == null) {   // the first: what is ours and not on the home screen
+            LinearLayout cell = new LinearLayout(this);
+            cell.setOrientation(LinearLayout.VERTICAL);
+            cell.setGravity(Gravity.CENTER);
+            cell.setPadding(8, 20, 8, 18);
+            cell.setBackground(Ui.box(th.panel, th.sand, 20));
+            cell.addView(new Ui.Icon(this, Ui.Icon.GRID, th.sand), new LinearLayout.LayoutParams(84, 84));
+            TextView label = Ui.text(this, 19, Ui.medium(this), th.fg);
+            label.setText("خدماتي");
+            label.setGravity(Gravity.CENTER);
+            cell.addView(label, new LinearLayout.LayoutParams(-1, -2) {{ topMargin = 10; }});
+            cell.setContentDescription("خدماتي");
+            cell.setOnClickListener(v -> { startActivity(new Intent(this, HubActivity.class)); finish(); });
+            GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
+            lp.width = 0;
+            lp.setMargins(7, 7, 7, 7);
+            lp.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f);
+            grid.addView(cell, lp);
+        }
         for (ResolveInfo ri : apps) {
             if (ri.activityInfo.packageName.equals(getPackageName())) continue;
             LinearLayout cell = new LinearLayout(this);
@@ -90,7 +109,8 @@ public class AppsActivity extends Activity {
         while (from.getChildCount() > 0) {
             LinearLayout cell = (LinearLayout) from.getChildAt(0);
             from.removeViewAt(0);
-            ImageView icon = (ImageView) cell.getChildAt(0);
+            View icon = cell.getChildAt(0);
+            if (icon instanceof Ui.Icon) ((Ui.Icon) icon).set(Ui.Icon.GRID, th.fg);   // the page is by day too
             TextView label = (TextView) cell.getChildAt(1);
             cell.removeAllViews();
             cell.setBackground(null);

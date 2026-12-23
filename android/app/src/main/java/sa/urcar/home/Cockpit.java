@@ -144,7 +144,7 @@ final class Cockpit extends FrameLayout {
         pages.addView(music, ml);
         g.addView(pages, 0, new LayoutParams(-1, -1));
         g.setOnTouchListener(p.swipe());
-        p.showPage(Prefs.page(getContext()).equals("m") ? "m" : "p");
+        p.showPage(Prefs.page(getContext()).equals("m") ? "m" : "p", false);
     }
     private void sounds(Wing g) {
         // three bars, each as long as the curve leaves it: the radio, the khatma, the library

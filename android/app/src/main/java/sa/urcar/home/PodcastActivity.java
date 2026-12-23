@@ -43,15 +43,16 @@ public class PodcastActivity extends Activity {
     private JSONArray shows;
     private int show, part = -1;
 
+    private static java.util.List<JSONObject> mine(Context c) { return Guest.hidesSound(c) ? new java.util.ArrayList<>() : MyPodcasts.shows(c); }
     static JSONArray load(Context c) {
         try (java.io.InputStream in = c.getAssets().open("podcasts.json")) {
             java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
             byte[] buf = new byte[16384];
             for (int n; (n = in.read(buf)) > 0; ) b.write(buf, 0, n);
             JSONArray a = new JSONObject(b.toString("UTF-8")).getJSONArray("shows");
-            for (JSONObject s : MyPodcasts.shows(c)) a.put(s);   // the ones added on this screen, after the app's own
+            for (JSONObject s : mine(c)) a.put(s);   // the ones added on this screen, after the app's own
             return a;
-        } catch (Exception e) { JSONArray a = new JSONArray(); for (JSONObject s : MyPodcasts.shows(c)) a.put(s); return a; }
+        } catch (Exception e) { JSONArray a = new JSONArray(); for (JSONObject s : mine(c)) a.put(s); return a; }
     }
     /** «قصة النور 3 في المدينة | 38 | الشيخ فهد الجريوي» → «الحلقة ٣٨»; one with a name of its own keeps it. */
     static String label(String title) {
@@ -101,6 +102,7 @@ public class PodcastActivity extends Activity {
     }
 
     private void removeShow(JSONObject s) {
+        if (Guest.on(this)) return;
         new android.app.AlertDialog.Builder(this).setTitle("حذف «" + s.optString("name") + "»")
                 .setMessage("تُحذف من هذه الشاشة، ولا يمكن إضافتها مرة أخرى.")
                 .setPositiveButton("احذف", (d, w) -> { MyPodcasts.remove(this, s.optString("id")); shows = load(this); show = 0; part = 0; build(); })

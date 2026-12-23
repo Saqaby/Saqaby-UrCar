@@ -251,7 +251,7 @@ final class Panel extends LinearLayout {
             keys[i] = k;
         }
         addView(keysRow, new LayoutParams(LayoutParams.MATCH_PARENT, px(15)) {{ topMargin = px(1.6f); }});
-        showPage(page);
+        showPage(page, false);
     }
 
     private LinearLayout row() { LinearLayout r = new LinearLayout(getContext()); r.setOrientation(HORIZONTAL); r.setGravity(Gravity.CENTER_VERTICAL); return r; }
@@ -268,9 +268,11 @@ final class Panel extends LinearLayout {
         return f;
     }
 
-    void showPage(String p) {
+    void showPage(String p) { showPage(p, true); }
+    /** keep: remembered for the next start (not in the demonstration). */
+    void showPage(String p, boolean keep) {
         page = p;
-        Prefs.put(getContext(), "page", p);
+        if (keep) Prefs.put(getContext(), "page", p);
         prayerPage.setVisibility(p.equals("p") ? VISIBLE : INVISIBLE);
         musicPage.setVisibility(p.equals("m") ? VISIBLE : INVISIBLE);
         paintTabs();

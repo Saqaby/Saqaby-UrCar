@@ -28,6 +28,8 @@ final class Drive extends LinearLayout {
     private boolean mosqueHot, moving;
     final Compass compass;
     LinearLayout cp, navBox;
+    /** «العصري»: the size of the turn when its wing has the room; 0 in the classic design. */
+    private int navFull;
     private Turn navArrow;
     private LinearLayout navRow;
     private TextView navDist, navStep, navEta;
@@ -76,7 +78,20 @@ final class Drive extends LinearLayout {
         top.addView(cp, new LayoutParams(0, LayoutParams.MATCH_PARENT, 1));
         this.cp = cp;
         // the navigation's next step: shown while a navigation runs, in room taken from the compass
-        navBox = new LinearLayout(c);
+        navBox = new LinearLayout(c) {   // a long road name takes two lines: the arrow gives way, so the arrival is never cut
+            @Override protected void onMeasure(int w, int h) {
+                LinearLayout.LayoutParams a = (LinearLayout.LayoutParams) navArrow.getLayoutParams();
+                if (MeasureSpec.getMode(h) == MeasureSpec.EXACTLY && navFull > 0) {
+                    int room = MeasureSpec.getSize(h);
+                    for (int s = navFull; ; s -= px(1)) {
+                        if (a.width != s) { a.width = a.height = s; navArrow.forceLayout(); navRow.forceLayout(); }
+                        super.onMeasure(w, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+                        if (getMeasuredHeight() <= room || s <= px(9)) break;
+                    }
+                }
+                super.onMeasure(w, h);
+            }
+        };
         navBox.setOrientation(VERTICAL);
         navBox.setGravity(Gravity.CENTER_VERTICAL);
         navBox.setPadding(px(1.6f), px(1), px(1.6f), px(1));
@@ -294,7 +309,8 @@ final class Drive extends LinearLayout {
     /** «العصري»: the turn as large as its wing lets it; smaller while an alert's line stands over it. */
     void navSize(boolean line) {
         int s = px(line ? 12.5f : 16);
-        if (navArrow.getLayoutParams().width != s) {
+        if (navFull != s) {
+            navFull = s;
             navArrow.getLayoutParams().width = navArrow.getLayoutParams().height = s;
             navDist.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px(line ? 7 : 8.4f));
             navStep.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px(line ? 3.6f : 4));
@@ -332,6 +348,17 @@ final class Drive extends LinearLayout {
         if (was != (text != null)) fit();
         if (Ui.youth()) suggestBox.setVisibility(suggestOn && alertBox.getVisibility() != VISIBLE ? VISIBLE : GONE);   // one line at a time over the next step: the alert first
         if (wingLook != null) wingLook.run();
+    }
+    /** The guest's screen: no home, no work; in the home's place a lock, the way out with the number (its own action knows). */
+    private boolean guest;
+    void showGuest(boolean on) {
+        if (on == guest) return;
+        guest = on;
+        destIcons[0].set(on ? Ui.Icon.LOCK : Ui.Icon.HOUSE, 0);
+        destViews[0].setContentDescription(on ? "وضع الضيف" : "البيت");
+        View work = destViews[1].getParent() == dests ? destViews[1] : (View) destViews[1].getParent();   // in «العصري» each stands in a place of its own
+        work.setVisibility(on ? GONE : VISIBLE);
+        paintDests();
     }
     void showPlaces(boolean any) {
         placesCell.setVisibility(any ? VISIBLE : GONE);

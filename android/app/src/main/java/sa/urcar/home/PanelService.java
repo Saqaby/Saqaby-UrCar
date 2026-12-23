@@ -41,8 +41,7 @@ public class PanelService extends Service implements Panel.Actions {
     private Panel panel;     // the home screen's two halves, while it is open
     private Drive drive;
     private Quotes quotes;
-    private float kmh = -1, bearing = -1, lastBearing = -1;
-    private long fixAt;
+    final Motion m = new Motion();
     // the road's speed limit (OpenStreetMap, in the app)
     private int limit;
     private long limitAt;
@@ -53,8 +52,6 @@ public class PanelService extends Service implements Panel.Actions {
     private String duaKind = "riding";   // what the quote card shows for its minute: riding, travel or home
     /** A stop this long, the car on or off, makes the next move a new trip (the riding dhikr). */
     static final long STOP_MS = 25 * 60_000L;
-    private double dust = -1;
-    private long dustAt;
     private final java.util.Map<String, String[]> duas = new java.util.HashMap<>();
     static volatile boolean prefsChanged;
     private final Day day = new Day();
@@ -64,8 +61,7 @@ public class PanelService extends Service implements Panel.Actions {
     private long stillSince, restUntil;
     private int restFor;
     private boolean khatmaPausedByStop, khatmaMoved;
-    private double[] wx;   // {°C, code}
-    private long wxAt, wxTriedAt, fmAt, updAt;
+    private long wxTriedAt, fmAt, updAt;
     private double wxLat, wxLon;
     private String lastFg = "", playedFor = "";
     private LocationManager lm;
@@ -87,18 +83,9 @@ public class PanelService extends Service implements Panel.Actions {
         if (android.os.Build.VERSION.SDK_INT >= 29) startForeground(1, notification(), android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
         else startForeground(1, notification());
         quotes = new Quotes(this);
-        try {
-            java.io.InputStream in = getAssets().open("duas.json");
-            java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
-            byte[] buf = new byte[8192];
-            for (int n; (n = in.read(buf)) > 0; ) b.write(buf, 0, n);
-            in.close();
-            org.json.JSONObject j = new org.json.JSONObject(b.toString("UTF-8"));
-            for (String k : new String[]{"riding", "travel", "home", "leave"}) {
-                org.json.JSONObject d = j.optJSONObject(k);
-                if (d != null) duas.put(k, new String[]{d.getString("title"), d.getString("text"), d.getString("src")});
-            }
-        } catch (Exception ignored) { }
+        scene = new Scene(this, day);
+        scene.restGo = this::station; scene.mosqueGo = this::mosque;
+        duas.putAll(DuaCard.texts(this));
         sound = new Sound(this);
         sound.changed = () -> h.post(this::drawRadio);
         sound.duaHeard = this::duaCard;
@@ -163,129 +150,50 @@ public class PanelService extends Service implements Panel.Actions {
             homeTick(now);
             glare(now);
             askCity(now);
-            if (kmh >= 4) stoodAt = 0; else if (stoodAt == 0) stoodAt = now;   // a tunnel keeps the last speed: not standing
+            m.tick(now);
             if (panel != null && HomeActivity.resumed) draw(now);
             strip(now);
             background(now);
             offerUpdate(now);
+            watch.tick(now);
             h.postDelayed(this, 1000);
         }
     };
 
     // ---------------------------------------------------------------- what the panel shows
+    private Scene scene;
+    private final Watch watch = new Watch(this);
+    boolean dusty(long now) { return scene.dustNow(now); }
+    boolean nearAdhan(long now) { return day.bar(now) != null; }
+    /** For the diagnosis: the weather's last answer (0: none yet), and asking for it again. */
+    long weatherAt() { return scene.wxAt; }
+    void askWeather() { wxTriedAt = 0; scene.wxAt = 0; }
     private void draw(long now) {
         day.ensure(now);
-        boolean d = themeDay(now);
-        if (d != panel.isDay()) { panel.setDay(d); if (drive != null) drive.setDay(d); }
-        Calendar c = Calendar.getInstance();
-        c.setTimeInMillis(now);
-        int hh = c.get(Calendar.HOUR_OF_DAY), h12 = hh % 12 == 0 ? 12 : hh % 12;
-        panel.showTime(Ui.ar(h12 + ":" + Ui.pad(c.get(Calendar.MINUTE))), Ui.ar(Ui.pad(c.get(Calendar.SECOND))), hh < 12 ? "ص" : "م", Day.hijriText(now), Day.gregText(now));
-        panel.showPlace(day.placeName());
-        if (wx != null) {
-            int icon = Ui.wxIcon((int) wx[1], day.night(now));
-            panel.showWeather(Ui.ar(Math.round(wx[0])) + "°", icon, now - wxAt > 3 * 3600_000L);
-        } else panel.showWeather("", Ui.Icon.SUN, false);
-        String iq = iqamaBar(now);
-        panel.showBar(iq != null ? iq : day.bar(now));
-        int cur = day.current(now);
-        if (cur >= 0) {
-            int since = (int) ((now - day.at(cur)) / 60_000L);
-            panel.showPrayer(since < 1 ? "حان الآن" : "الصلاة الحالية", day.name(cur, now), Day.clockOf(day.at(cur)),
-                    since < 1 ? "وقت الأذان" : "مضى على الأذان " + Ui.minutes(since), day.ramadan(now), day.ramadanDays(now), true);
-            panel.showWay(way = -1);
-        } else {
-            long[] n = day.next(now);
-            panel.showPrayer("الصلاة القادمة", day.name((int) n[0], now), Day.clockOf(n[1]),
-                    "باقٍ " + Ui.remaining(Math.max(60, Math.round((n[1] - now) / 1000.0))), day.ramadan(now), day.ramadanDays(now), false);
-            long before = day.at(PrayerMath.ISHA) - 24 * 3600_000L;   // before the Fajr: last night's Isha, near enough
-            for (int k : Day.FIVE) if (day.at(k) <= now) before = Math.max(before, day.at(k));
-            panel.showWay(way = n[1] > before ? (now - before) / (float) (n[1] - before) : -1);
-            // half an hour before an adhan the card turns back to the prayer, once
-            String key = n[0] + "@" + n[1];
-            if (n[1] - now <= Day.BEFORE_MIN * 60_000L && !key.equals(turnedFor)) { turnedFor = key; panel.showPage("p"); }
-        }
-        String[] dn = new String[5], dc = new String[5];
-        int hot = cur;
-        if (hot < 0) { long[] n = day.next(now); hot = n[1] == day.at((int) n[0]) ? (int) n[0] : -1; }   // tomorrow's Fajr: none of today's
-        int hotAt = -1;
-        for (int i = 0; i < 5; i++) {
-            int k = Day.FIVE[i];
-            dn[i] = day.name(k, now);
-            String t = Day.clockOf(day.at(k));
-            dc[i] = t.substring(0, t.indexOf(' '));
-            if (k == hot) hotAt = i;
-        }
-        panel.showDay(dn, dc, hotAt);
-        MediaController mc = NotiListener.session(this);
-        panel.showMusic(mc, mc == null ? "" : NotiListener.appName(this, mc.getPackageName()),
-                mc == null ? "" : NotiListener.title(mc), mc == null ? "" : NotiListener.artist(mc), mc != null && NotiListener.playing(mc));
+        Scene s = scene;
+        s.now = now; s.light = themeDay(now);
+        s.speed = m.speed(now); s.bearing = m.fresh(now) ? m.bearing : -1; s.moving = m.moving(now); s.limit = limitNow(); s.stoodAt = m.stoodAt;
+        s.radar = now - NotiListener.radarAt < 20_000 ? NotiListener.radar : null;
+        s.glare = now < glareUntil;
+        s.restHours = now < restUntil ? (int) ((now - tripStart) / 3600_000L) : 0;
+        s.mosqueKm = mosqueAhead(now);
+        s.mosqueMin = mosqueMinutes(now);
+        suggestLine(now);
+        s.guest = Guest.on(this);
+        s.places = !s.guest && Smart.on(this, "places", true) && !Smart.places(this).isEmpty();
+        s.trip = join(tripNow(), homeNow());
+        s.home = homeBearing();
+        s.nav = NotiListener.navigating(); s.navDist = NotiListener.navDist; s.navStep = NotiListener.navStep; s.navEta = NotiListener.navEta; s.navIcon = NotiListener.navIcon;
+        // the riding (or travel) dhikr for a minute when a trip starts, else the hour's quote
+        s.quote = now < duaUntil && duas.get(duaKind) != null ? duas.get(duaKind) : quotes.at(now);
+        MediaController mc = s.media = NotiListener.session(this);
+        s.mediaApp = mc == null ? "" : NotiListener.appName(this, mc.getPackageName());
+        s.mediaTitle = mc == null ? "" : NotiListener.title(mc);
+        s.mediaBy = mc == null ? "" : NotiListener.artist(mc);
+        s.mediaOn = mc != null && NotiListener.playing(mc);
+        s.paint(panel, drive);
         drawRadio();
-        if (drive != null) {
-            boolean fresh = now - fixAt < 6000, moving = fresh && kmh >= 10;
-            drive.showParked(Ui.youth() && stoodAt > 0 && now - stoodAt >= STILL_MS ? parkedNow(now, cur) : null, Math.max(0, way));
-            drive.showDim(d ? 0 : lateNow(now));
-            drive.showSpeed(Math.round(speedNow(now)), fresh ? bearing : -1, limitNow());
-            drive.showQibla(day.qibla());
-            // Radarbot first; else dust (dustNow)
-            String alert = now - NotiListener.radarAt < 20_000 ? NotiListener.radar : null;
-            if (alert == null && now < glareUntil) alert = "🕶 الشمس أمامك مباشرة";
-            boolean rest = false;
-            if (alert == null && now < restUntil) { alert = "قدت " + Ui.hours((int) ((now - tripStart) / 3600_000L)) + "، قف للراحة. اضغط لأقرب محطة"; rest = true; }
-            drive.setAlertAction(rest ? this::station : null);
-            if (alert == null && dustNow(now)) alert = wx[2] < 1000 ? "غبار كثيف في موقعك: خفّف السرعة وأشعل الأنوار" : "غبار في موقعك";
-            if (alert == null) { alert = catchPrayer(now); if (alert != null) drive.setAlertAction(this::mosque); }
-            drive.showAlert(alert);
-            suggestLine(now);
-            drive.showPlaces(Smart.on(this, "places", true) && !Smart.places(this).isEmpty());
-            drive.setMosqueHot(day.bar(now) != null);
-            drive.setMosqueAhead(mosqueAhead(now));
-            drive.showTrip(join(tripNow(), homeNow()));
-            drive.showHome(homeBearing());
-            drive.showNav(NotiListener.navigating(), NotiListener.navDist, NotiListener.navStep, NotiListener.navEta, NotiListener.navIcon);
-            drive.showRemind(day.remind(now));
-            // the quote card: the riding (or travel) dhikr for a minute when a trip starts, else the hour's quote
-            if (now < duaUntil && duas.get(duaKind) != null) drive.showQuote(duas.get(duaKind), moving);
-            else drive.showQuote(quotes.at(now), moving);   // one text the whole hour: v7 took a short one while moving, so each stop changed it
-        }
     }
-    /** Standing this long, the wheel of «العصري» turns from the speed to the prayer; not at a short stop. */
-    private static final long STILL_MS = 20_000;
-    private long stoodAt;
-    private float way = -1;
-    /** What the wheel says while the car stands: the iqama awaited, the time since the adhan, or the wait to the next one. */
-    private String[] parkedNow(long now, int cur) {
-        int[] a = awaitingIqama(now);
-        if (cur >= 0 && now - day.at(cur) < 60_000L) return new String[]{"حان الآن أذان", day.name(cur, now)};
-        if (a != null) return new String[]{"إقامة " + day.name(a[0], now) + " بعد", span(a[1])};
-        if (cur >= 0) { int m = (int) ((now - day.at(cur)) / 60_000L); return new String[]{"منذ أذان " + day.name(cur, now), span(m)}; }
-        long[] n = day.next(now);
-        long s = Math.max(60, Math.round((n[1] - now) / 1000.0));
-        return new String[]{"باقٍ على " + day.name((int) n[0], now), span((int) (s / 60))};
-    }
-    /** «٣:٥٩», and the minutes alone under an hour («٠:٠٨» is a heap of dots): no word under it (the owner). */
-    private static String span(int m) { return Ui.ar(m < 60 ? "" + m : m / 60 + ":" + Ui.pad(m % 60)); }
-    /** From Isha on, over an hour, the light wheel dims (0 to 1); whole until the sunrise. */
-    private float lateNow(long now) {
-        if (!Smart.on(this, "dimwheel", true)) return 0;
-        long isha = day.at(PrayerMath.ISHA);
-        return now >= isha ? Math.min(1, (now - isha) / 3600_000f) : now < day.at(PrayerMath.SUNRISE) ? 1 : 0;
-    }
-    private String turnedFor = "";
-
-    /**
-     * Dust only when it is seen: the modelled dust (Open-Meteo's air quality, a forecast for a wide square) at 150 µg/m³
-     * or more, and the visibility under 5 km, with no rain, drizzle or fog to explain it (weather code 0-3). The owner
-     * saw «غبار» on a clear day (the model at 200, the visibility 17 km) and «غبار كثيف» under rain clouds (the
-     * visibility 2 km from the rain). Dense: under 1 km.
-     */
-    private boolean dustNow(long now) {
-        if (dust < 150 || now - dustAt > 3 * 3600_000L || now - wxAt > 3600_000L || wx == null || wx.length < 3) return false;
-        double vis = wx[2];
-        int code = (int) wx[1];
-        return vis >= 0 && vis < 5000 && code <= 3;
-    }
-
 
     private boolean themeDay(long now) {
         String t = Prefs.theme(this);
@@ -313,7 +221,7 @@ public class PanelService extends Service implements Panel.Actions {
         if (why == null) for (String pkg : now) if (!playingBefore.contains(pkg)) { why = NotiListener.appName(this, pkg) + " يعمل"; break; }
         if (why != null) {
             quiet = 0;
-            if (khatma.held() == null) { khatma.hold("other"); Prefs.put(this, "k_err", why); }
+            if (khatma.held() == null) { khatma.hold("other"); Prefs.put(this, "k_err", why); Why.note(this, "khatma", "توقفت الختمة مؤقتًا", why.equals("مكالمة") ? "بدأت مكالمة" : "بدأ صوت من تطبيق آخر"); }
             if (!why.equals(heldWhy)) { heldWhy = why; drawRadio(); }
             return;
         }
@@ -322,6 +230,7 @@ public class PanelService extends Service implements Panel.Actions {
         if (khatma.held() != null && !"focus".equals(khatma.held()) && ++quiet >= 4) {   // 4 seconds of quiet: it goes on
             heldWhy = "";
             khatma.resume();
+            Why.note(this, "khatma", "عادت الختمة", "سكت الصوت الآخر");
         }
     }
     private int quiet;
@@ -403,27 +312,31 @@ public class PanelService extends Service implements Panel.Actions {
     }
     /** Every two hours of a trip, a minute's reminder to rest; the khatma pauses after 3 minutes still and goes on when moving. */
     private void restAndStop(long now) {
-        boolean moving = now - fixAt < 6000 && kmh >= 10;
+        boolean moving = m.moving(now);
         if (tripStart > 0) {
             int hours = (int) ((now - tripStart) / 3600_000L);
-            if (hours >= 2 && hours % 2 == 0 && hours != restFor && moving) { restFor = hours; restUntil = now + 60_000; }
+            if (hours >= 2 && hours % 2 == 0 && hours != restFor && moving) { restFor = hours; restUntil = now + 60_000; Why.note(this, "alert", "ظهر تنبيه الراحة", "مضت " + Ui.hours(hours) + " على بدء الرحلة"); }
         }
         // only a khatma that played while the car moved pauses after 3 minutes still: one started while parked plays on
         if (moving) {
             stillSince = 0;
             if (khatma.on) khatmaMoved = true;
             // moving again: on, unless something else plays now (YouTube started while parked is let be)
-            if (khatmaPausedByStop) { khatmaPausedByStop = false; if (!library.on() && !othersPlay()) khatma.start(); }
+            if (khatmaPausedByStop) { khatmaPausedByStop = false; if (!library.on() && !othersPlay()) { khatma.start(); Why.note(this, "khatma", "استؤنفت الختمة", "تحركت السيارة"); } }
+        } else if (m.lost(now)) {   // a tunnel is not a stop: the khatma goes on; a quarter of an hour of it is a covered car park
+            stillSince = 0;
+            if (khatma.on && khatmaMoved && now - m.fixAt > 15 * 60_000L) { khatma.stop(); khatmaPausedByStop = true; khatmaMoved = false; Why.note(this, "khatma", "توقفت الختمة", "انقطع الموقع ربع ساعة، كما في المواقف المغطاة"); }
         } else {
             if (stillSince == 0) stillSince = now;
-            if (khatma.on && khatmaMoved && now - stillSince > 3 * 60_000L) { khatma.stop(); khatmaPausedByStop = true; khatmaMoved = false; }
+            if (khatma.on && khatmaMoved && now - stillSince > 3 * 60_000L) { khatma.stop(); khatmaPausedByStop = true; khatmaMoved = false; Why.note(this, "khatma", "توقفت الختمة", "وقفت السيارة ٣ دقائق"); }
         }
     }
 
     private void drawRadio() {
         if (panel == null) return;
         panel.showLibrary(library.on());
-        if (khatma.on && khatma.held() != null)   // waiting for a call or another sound to end
+        if (Guest.hidesSound(this)) panel.showKhatma("ختمة السيارة", "لا تعمل للضيف", false);
+        else if (khatma.on && khatma.held() != null)   // waiting for a call or another sound to end
             panel.showKhatma("الختمة تنتظر", (heldWhy.isEmpty() ? "صوت آخر" : heldWhy) + "، اضغط لتكمل", true);
         else panel.showKhatma(khatma.on ? "إيقاف الختمة" : "ختمة السيارة", Ui.ar(khatma.percent()) + "٪، " + khatma.surahName()
                 + (khatma.done() > 0 ? "، الختمة " + Ui.ar(khatma.done() + 1) : ""), khatma.on);
@@ -438,25 +351,34 @@ public class PanelService extends Service implements Panel.Actions {
         int cur = day.current(now);
         if (cur < 0) return;
         String key = cur + "@" + day.at(cur);
-        if (now - day.at(cur) < 60_000L && !key.equals(playedFor)) { playedFor = key; sound.playAdhan(Prefs.of(this).getString("adhan", "full"), Prefs.of(this).getFloat("adhan_vol", 1f)); }
+        if (now - day.at(cur) < 60_000L && !key.equals(playedFor)) {
+            playedFor = key;
+            String how = Prefs.of(this).getString("adhan", "full");
+            sound.playAdhan(how, Prefs.of(this).getFloat("adhan_vol", 1f));
+            if (how.equals("silent")) Why.note(this, "adhan", "لم يُسمع الأذان", "اخترت «بلا صوت» في الإعدادات"); else Why.note(this, "adhan", "أُذّن في السيارة", "دخل وقت " + day.name(cur, now));
+        }
     }
 
     /** The temperature every 30 minutes or after 10 km, the FM table daily, the update check every 6 hours. */
     private void background(long now) {
-        if (!Net.online(this)) return;
+        if (!Net.online(this)) {
+            if (now - scene.wxAt > 60 * 60_000L && m.fixAt > 0) Why.note(this, "weather", "لم يُحدَّث الطقس", "لا إنترنت في الشاشة");
+            return;
+        }
         boolean moved = Day.km(wxLat, wxLon, day.lat, day.lon) > 10;
-        if ((now - wxAt > 30 * 60_000L || moved) && now - wxTriedAt > 3 * 60_000L) {   // its age counts from the last answer, not from the last question
+        if ((now - scene.wxAt > 30 * 60_000L || moved) && now - wxTriedAt > 3 * 60_000L) {   // its age counts from the last answer, not from the last question
             wxTriedAt = now;
             final double la = day.lat, lo = day.lon;
             new Thread(() -> {
                 double[] r = Net.weather(la, lo);
-                if (r != null) h.post(() -> { wx = r; wxAt = System.currentTimeMillis(); wxLat = la; wxLon = lo; });
+                if (r != null) h.post(() -> { scene.wx = r; scene.wxAt = System.currentTimeMillis(); wxLat = la; wxLon = lo; });
+                else Why.note(this, "weather", "لم يُحدَّث الطقس", "لم يصل رد من خدمة الطقس");
                 double d = Net.dust(la, lo);
-                if (d >= 0) h.post(() -> { dust = d; dustAt = System.currentTimeMillis(); });
+                if (d >= 0) h.post(() -> { scene.dust = d; scene.dustAt = System.currentTimeMillis(); });
             }).start();
         }
         if (now - fmAt > 24 * 3600_000L) { fmAt = now; new Thread(() -> Net.refreshFm(this)).start(); }
-        if (now - updAt > 6 * 3600_000L) { updAt = now; new Thread(() -> Updater.check(this, false)).start(); }
+        if (now - updAt > 6 * 3600_000L && !DemoActivity.on) { updAt = now; new Thread(() -> Updater.check(this, false)).start(); }
     }
 
     // ---------------------------------------------------------------- GPS
@@ -465,7 +387,7 @@ public class PanelService extends Service implements Panel.Actions {
     /** The place kept on the screen: every 30 seconds, and where the car slows to a stop (the power may go at once). */
     private void keepPlace(boolean must) {
         long now = System.currentTimeMillis();
-        if (!must && now - keptAt < 30_000 && !(kmh < 4 && Day.km(keptLat, keptLon, day.lat, day.lon) > 0.03)) return;
+        if (!must && now - keptAt < 30_000 && !(m.kmh < 4 && Day.km(keptLat, keptLon, day.lat, day.lon) > 0.03)) return;
         keptAt = now; keptLat = day.lat; keptLon = day.lon;
         Prefs.of(this).edit().putFloat("lat", (float) day.lat).putFloat("lon", (float) day.lon).apply();
     }
@@ -475,12 +397,9 @@ public class PanelService extends Service implements Panel.Actions {
         @Override public void onLocationChanged(Location l) {
             day.lat = l.getLatitude(); day.lon = l.getLongitude();
             if (LocationManager.GPS_PROVIDER.equals(l.getProvider()) || l.hasSpeed()) {
-                if (!l.hasSpeed() && kmh >= 4 && System.currentTimeMillis() - fixAt < 30_000) { keepPlace(false); return; }   // a fix without a speed says nothing of a car that was moving
-                kmh = l.hasSpeed() ? l.getSpeed() * 3.6f : 0;
+                if (!m.heard(l, System.currentTimeMillis())) { keepPlace(false); return; }   // a fix without a speed says nothing of a car that was moving
                 trip(l, System.currentTimeMillis());
-                // GPS gives a heading only while moving; below 5 km/h it wanders, so the last one stays
-                bearing = l.hasBearing() && kmh >= 5 ? l.getBearing() : -1;
-                fixAt = System.currentTimeMillis();
+                m.took(l, System.currentTimeMillis());
             }
             keepPlace(false);
         }
@@ -491,7 +410,7 @@ public class PanelService extends Service implements Panel.Actions {
     /** A trip starts when the car moves (10 km/h) after 25 minutes or more without moving, with the screen on or off (the
      *  last move is kept on the screen, so a restart of the screen alone does not count as a stop). */
     private void trip(Location l, long now) {
-        if (kmh >= 10) {
+        if (m.kmh >= 10) {
             if (lastMoveAt == 0) {   // the screen (re)started: a short stop goes on with the saved trip
                 lastMoveAt = Prefs.of(this).getLong("last_move", 0);
                 if (now - lastMoveAt < STOP_MS) {
@@ -502,14 +421,19 @@ public class PanelService extends Service implements Panel.Actions {
             }
             boolean leaving = now - lastMoveAt >= LEAVE_MS && fromHome(l);
             if (now - lastMoveAt >= STOP_MS) {
-                logTrip();
+                boolean mine = !Guest.skipsTrips(this);
+                if (mine) logTrip();
                 tripStart = now; tripKm = 0; prevLat = 999; restFor = 0;
-                Smart.tripStarts(this, l.getLatitude(), l.getLongitude(), now);
-                suggest = Smart.on(this, "predict", true) ? Smart.predict(this, l.getLatitude(), l.getLongitude(), now) : null;
+                if (mine) Smart.tripStarts(this, l.getLatitude(), l.getLongitude(), now);
+                suggest = Smart.on(this, "predict", true) && !Guest.on(this) ? Smart.predict(this, l.getLatitude(), l.getLongitude(), now) : null;
                 suggestUntil = suggest == null ? 0 : now + 45_000;
-                if (Prefs.of(this).getBoolean("khatma_auto", true) && !khatma.on && !sound.radioOn) {
+                if (suggest != null) Why.note(this, "guess", "اقتُرحت وجهة", "رحلاتك السابقة من هذا المكان في مثل هذا الوقت");
+                else if (Smart.on(this, "predict", true)) Why.note(this, "guess", "لم تُقترح وجهة", "لا نمط واضح في الرحلات من هذا المكان");
+                if (Prefs.of(this).getBoolean("khatma_auto", true) && !Guest.hidesSound(this) && !khatma.on && !sound.radioOn) {
                     h.postDelayed(() -> {   // after the dhikr, and only if nothing else is playing
-                        if (!khatma.on && !sound.radioOn && !library.on() && !othersPlay()) khatma.start();   // YouTube loading counts as playing
+                        if (khatma.on || Guest.hidesSound(this)) return;
+                        if (!sound.radioOn && !library.on() && !othersPlay()) { khatma.start(); Why.note(this, "khatma", "بدأت الختمة", "بدأت رحلة ولا صوت آخر يعمل"); }   // YouTube loading counts as playing
+                        else Why.note(this, "khatma", "لم تبدأ الختمة", "صوت آخر يعمل");
                     }, leaving ? 36_000 : 20_000);
                 }
                 duaUntil = now + 60_000;
@@ -524,7 +448,7 @@ public class PanelService extends Service implements Panel.Actions {
             }
             lastMoveAt = now;
         }
-        if (kmh >= 3 && prevLat < 90) tripKm += Day.km(prevLat, prevLon, l.getLatitude(), l.getLongitude());
+        if (m.kmh >= 3 && prevLat < 90) tripKm += Day.km(prevLat, prevLon, l.getLatitude(), l.getLongitude());
         arrivedHome(l, now);
         travelTick(l, now);
         prevLat = l.getLatitude(); prevLon = l.getLongitude();
@@ -540,17 +464,24 @@ public class PanelService extends Service implements Panel.Actions {
     /** Is the car at the saved home (200 m), or was it when last heard of: the first fix can come when it is already on its way? */
     private boolean fromHome(Location l) {
         android.content.SharedPreferences p = Prefs.of(this);
-        float hl = p.getFloat("home_lat", 999), ho = p.getFloat("home_lon", 999);
-        return hl <= 90 && (Day.km(hl, ho, l.getLatitude(), l.getLongitude()) <= 0.2
-                || Day.km(hl, ho, p.getFloat("lat", 999), p.getFloat("lon", 999)) <= 0.2);   // «lat» is still a fix before this one
+        float[] at = Prefs.spot(this, "home");
+        return at != null && (Day.km(at[0], at[1], l.getLatitude(), l.getLongitude()) <= 0.2
+                || Day.km(at[0], at[1], p.getFloat("lat", 999), p.getFloat("lon", 999)) <= 0.2);   // «lat» is still a fix before this one
     }
     private void ride() {
         duaKind = "riding";
+        saidDua("ذكر الركوب", "تحركت السيارة بعد وقوف ٢٥ دقيقة أو أكثر");
         if (Prefs.of(this).getBoolean("dua_sound", true)) sound.playDua("riding", Prefs.of(this).getFloat("adhan_vol", 1f));
     }
     /** The app has no voice of its own for this one: a silent card for 13 seconds (8 while guiding), or as long as the owner's recording. */
     private boolean rideNext;
+    /** For «لماذا حدث هذا؟»: a du'a began by itself, heard or only written. */
+    private void saidDua(String name, String why) {
+        boolean heard = Prefs.of(this).getBoolean("dua_sound", true);
+        Why.note(this, "dua", (heard ? "بدأ " : "كُتب ") + name + (heard ? "" : " بلا صوت"), why + (heard ? "" : "، والصوت متوقف في الإعدادات"));
+    }
     private void leave(boolean trip) {
+        saidDua("دعاء الخروج من المنزل", "تحركت السيارة من عند البيت بعد وقوف ٥ دقائق أو أكثر");
         if (Prefs.of(this).getBoolean("dua_sound", true) && Sound.duaFile(this, "leave").exists()) {
             sound.stopDua();
             rideNext = trip;
@@ -586,18 +517,19 @@ public class PanelService extends Service implements Panel.Actions {
     private boolean homeNear;
     private long homeStillSince;
     private void arrivedHome(Location l, long now) {
-        float hl = Prefs.of(this).getFloat("home_lat", 999), ho = Prefs.of(this).getFloat("home_lon", 999);
-        if (hl > 90 || tripStart == 0 || tripKm < 2 || duas.get("home") == null) { homeNear = false; return; }
+        float[] at = Prefs.spot(this, "home");
+        if (at == null || tripStart == 0 || tripKm < 2 || duas.get("home") == null) { homeNear = false; return; }
         if (Prefs.of(this).getLong("home_done", 0) == tripStart) return;
-        double k = Day.km(hl, ho, l.getLatitude(), l.getLongitude());
+        double k = Day.km(at[0], at[1], l.getLatitude(), l.getLongitude());
         if (!homeNear) { if (k <= 0.15) { homeNear = true; homeStillSince = 0; } return; }
         if (k > 0.25) homeNear = false;   // drove on past the home
     }
     /** Each second: near home, has the car stopped? */
     private void homeTick(long now) {
-        if (duaUp.equals("home") && DuaCard.up() && now - fixAt < 3000 && kmh >= 4 && now - duaUntil < 0) DuaCard.drop();   // moving again at home (into the garage): the screen is needed
+        if (duaUp.equals("home") && DuaCard.up() && now - m.fixAt < 3000 && m.kmh >= 4 && now - duaUntil < 0) DuaCard.drop();   // moving again at home (into the garage): the screen is needed
         if (!homeNear) return;
-        boolean still = now - fixAt > 5000 || kmh < 3;
+        // heard standing; or, this near the home, lost while creeping in: its own garage
+        boolean still = m.standing(now) || (m.lost(now) && m.kmh < 20 && now - m.fixAt > 15_000);
         if (!still) { homeStillSince = 0; return; }
         if (homeStillSince == 0) { homeStillSince = now; return; }
         if (now - homeStillSince < 3000) return;
@@ -605,6 +537,7 @@ public class PanelService extends Service implements Panel.Actions {
         if (Prefs.of(this).getLong("home_done", 0) == tripStart) return;
         Prefs.of(this).edit().putLong("home_done", tripStart).apply();
         duaKind = "home";
+        saidDua("دعاء دخول المنزل", "وقفت السيارة عند البيت بعد رحلة");
         duaUntil = now + 60_000;
         if (Prefs.of(this).getBoolean("dua_sound", true)) sound.playDua("home", Prefs.of(this).getFloat("adhan_vol", 1f));
     }
@@ -626,13 +559,13 @@ public class PanelService extends Service implements Panel.Actions {
     }
     /** A version waits: its card, with a big «تثبيت», for 20 seconds (12 while guiding, a minute while standing); a touch beside it takes it away. Again at the next check. */
     private void offerUpdate(long now) {
-        if (Updater.waiting == 0 || Updater.offered || DuaCard.up() || CityCard.up() || Updater.installing()) return;
+        if (DemoActivity.on || Updater.waiting == 0 || Updater.offered || DuaCard.up() || CityCard.up() || Updater.installing()) return;
         android.view.ViewGroup host = HomeActivity.live != null && HomeActivity.resumed ? HomeActivity.live.page() : SettingsActivity.front;
         if (host == null && !android.provider.Settings.canDrawOverlays(this)) return;
         android.view.View card = UpdateCard.view(host != null ? host.getContext() : this, Updater.waiting, themeDay(now), () -> { DuaCard.drop(); Updater.go(this); });
         duaUp = "";
         Updater.offered = true;
-        DuaCard.place(this, card, host, stoodAt > 0 && now - stoodAt >= STILL_MS ? 60_000 : NotiListener.navigating() ? 12_000 : 20_000, UpdateCard.width(this), true);
+        DuaCard.place(this, card, host, m.stoodAt > 0 && now - m.stoodAt >= Scene.STILL_MS ? 60_000 : NotiListener.navigating() ? 12_000 : 20_000, UpdateCard.width(this), true);
     }
     void testDua(String which) {
         if (which.equals("leave")) leave(false);
@@ -646,15 +579,19 @@ public class PanelService extends Service implements Panel.Actions {
      * already away when this version arrives is taken as travelling, without the du'a.
      */
     private void travelTick(Location l, long now) {
-        float hl = Prefs.of(this).getFloat("home_lat", 999), ho = Prefs.of(this).getFloat("home_lon", 999);
-        if (hl > 90) return;
-        boolean far = Day.km(hl, ho, l.getLatitude(), l.getLongitude()) >= 40;
+        float[] at = Prefs.spot(this, "home");
+        if (at == null) { if (m.kmh >= 10) Why.note(this, "travel", "لم يبدأ دعاء السفر", "لم تحفظ موقع البيت"); return; }
+        boolean far = Day.km(at[0], at[1], l.getLatitude(), l.getLongitude()) >= 40;
         android.content.SharedPreferences pr = Prefs.of(this);
         if (!pr.contains("travelling")) { pr.edit().putBoolean("travelling", far).apply(); return; }
-        if (far == pr.getBoolean("travelling", false)) return;
+        if (far == pr.getBoolean("travelling", false)) {
+            if (m.kmh >= 10) Why.note(this, "travel", "لم يبدأ دعاء السفر", far ? "سُمع من قبل في هذه السفرة" : "لم تبتعد السيارة ٤٠ كم عن البيت");
+            return;
+        }
         pr.edit().putBoolean("travelling", far).apply();
-        if (!far || kmh < 10 || duas.get("travel") == null) return;
+        if (!far || m.kmh < 10 || duas.get("travel") == null) return;
         duaKind = "travel";
+        saidDua("دعاء السفر", "ابتعدت السيارة ٤٠ كم عن البيت");
         duaUntil = now + 60_000;
         if (pr.getBoolean("dua_sound", true)) sound.playDua("travel", pr.getFloat("adhan_vol", 1f));
     }
@@ -696,9 +633,10 @@ public class PanelService extends Service implements Panel.Actions {
     @Override public void apps() { launch(new Intent(this, AppsActivity.class)); }
     /** «البيت» / «العمل»: the place saved in the settings, in the chosen navigation app. */
     void goPlace(String key, String label) {
-        float la = Prefs.of(this).getFloat(key + "_lat", 999), lo = Prefs.of(this).getFloat(key + "_lon", 999);
-        if (la > 90) { Toast.makeText(this, "احفظ موقع " + label + " من الإعدادات أولًا", Toast.LENGTH_LONG).show(); return; }
-        goTo(la, lo, label);
+        if (Guest.on(this) && !key.equals("ahead")) { launch(new Intent(this, GuestActivity.class)); return; }   // in the home's place stands the lock
+        float[] at = Prefs.spot(this, key);
+        if (at == null) { Toast.makeText(this, "احفظ موقع " + label + " من الإعدادات أولًا", Toast.LENGTH_LONG).show(); return; }
+        goTo(at[0], at[1], label);
     }
     /** A point, in the chosen navigation app: the home, the work, a place of the owner's, the guessed destination. */
     void goTo(double la, double lo, String label) {
@@ -726,11 +664,11 @@ public class PanelService extends Service implements Panel.Actions {
     private double[] ahead;
     private long aheadAt, aheadAskedAt;
     private String mosqueAhead(long now) {
-        if (day.bar(now) == null || now - fixAt > 6000 || kmh < 10) { ahead = null; return null; }
+        if (day.bar(now) == null || !m.moving(now)) { ahead = null; return null; }
         if (now - aheadAskedAt >= 5000) {
             aheadAskedAt = now;
             if (mosques == null) mosques = new Mosques(this);
-            double[] a = mosques.ahead(day.lat, day.lon, bearing);
+            double[] a = mosques.ahead(day.lat, day.lon, m.bearing);
             if (a != null) { ahead = a; aheadAt = now; }
         }
         if (ahead == null || now - aheadAt > 20_000) { ahead = null; return null; }
@@ -775,13 +713,10 @@ public class PanelService extends Service implements Panel.Actions {
         launchPkg(nav);   // it takes no search from another app
         Toast.makeText(this, "ابحث عن «" + what + "» في " + Prefs.navName(this, nav), Toast.LENGTH_LONG).show();
     }
-    /** The speed to show, or -1: not known. A car last heard of standing still stands at 0; one last heard of moving (a tunnel) is not at 0. */
-    private float speedNow(long now) { return now - fixAt < 6000 ? kmh : fixAt == 0 || kmh >= 4 ? -1 : 0; }
     /** For the full-screen gauge: {km/h or -1 without a recent fix, bearing or -1, qibla}. */
     float[] driveNow() {
         long now = System.currentTimeMillis();
-        boolean fresh = now - fixAt < 6000;
-        return new float[]{speedNow(now), fresh ? bearing : -1, day.qibla(), limitNow()};
+        return new float[]{m.speed(now), m.fresh(now) ? m.bearing : -1, day.qibla(), limitNow()};
     }
     /** The speed limit to show: the last one found, for 8 seconds and 150 m (a moment off the road's line keeps it); else 0. */
     int limitNow() {
@@ -792,26 +727,26 @@ public class PanelService extends Service implements Panel.Actions {
     /** Once a second while moving: the road's limit from the app's own map (LimitMap), no server asked. */
     private LimitMap limits;
     private void askLimit(long now) {
-        if (!Prefs.of(this).getBoolean("limit_on", true) || now - fixAt > 6000 || kmh < 15) return;
+        if (!Prefs.of(this).getBoolean("limit_on", true) || !m.fresh(now) || m.kmh < 15) return;
         if (limits == null) limits = new LimitMap(this);
-        int v = limits.at(day.lat, day.lon, bearing);
+        int v = limits.at(day.lat, day.lon, m.bearing);
         if (v > 0) { limit = v; limitAt = now; limitLat = day.lat; limitLon = day.lon; }
     }
     static String join(String a, String b) { return a.isEmpty() ? b : b.isEmpty() ? a : a + "  ·  " + b; }
 
     /** «🏠 ٣٤ كم» (the house sign, not the word) in a straight line, when the home is saved and the car more than 300 m from it. */
     String homeNow() {
-        float hl = Prefs.of(this).getFloat("home_lat", 999), ho = Prefs.of(this).getFloat("home_lon", 999);
-        if (hl > 90 || day.lat == 0) return "";
-        double k = Day.km(day.lat, day.lon, hl, ho);
+        float[] at = Prefs.spot(this, "home");
+        if (at == null || day.lat == 0) return "";
+        double k = Day.km(day.lat, day.lon, at[0], at[1]);
         if (k < 0.3) return "";
         return "🏠 " + Ui.ar(String.format(java.util.Locale.US, k < 10 ? "%.1f" : "%.0f", k)) + " كم";
     }
     /** The bearing to the home from north, or -1 (not saved, or at home). */
     float homeBearing() {
-        float hl = Prefs.of(this).getFloat("home_lat", 999), ho = Prefs.of(this).getFloat("home_lon", 999);
-        if (hl > 90 || day.lat == 0 || Day.km(day.lat, day.lon, hl, ho) < 0.3) return -1;
-        return Day.bearing(day.lat, day.lon, hl, ho);
+        float[] at = Prefs.spot(this, "home");
+        if (at == null || day.lat == 0 || Day.km(day.lat, day.lon, at[0], at[1]) < 0.3) return -1;
+        return Day.bearing(day.lat, day.lon, at[0], at[1]);
     }
 
     /**
@@ -822,10 +757,10 @@ public class PanelService extends Service implements Panel.Actions {
      */
     private long glareUntil, glareAt;
     private void glare(long now) {
-        if (now - fixAt > 6000 || kmh < 20 || bearing < 0 || now - glareAt < 20 * 60_000L) return;
+        if (!m.fresh(now) || m.kmh < 20 || m.bearing < 0 || now - glareAt < 20 * 60_000L) return;
         double[] sn = Day.sun(day.lat, day.lon, now);
-        double diff = Math.abs(((sn[1] - bearing) % 360 + 540) % 360 - 180);
-        if (sn[0] > 0 && sn[0] < 30 && diff < 45) { glareAt = now; glareUntil = now + 20_000; }
+        double diff = Math.abs(((sn[1] - m.bearing) % 360 + 540) % 360 - 180);
+        if (sn[0] > 0 && sn[0] < 30 && diff < 45) { glareAt = now; glareUntil = now + 20_000; Why.note(this, "alert", "ظهر تنبيه الشمس", "الشمس منخفضة في جهة السير"); }
     }
 
     /**
@@ -849,7 +784,7 @@ public class PanelService extends Service implements Panel.Actions {
     private long cityAskedAt;
     private Cities cities;
     private void askCity(long now) {
-        if (now - fixAt > 6000 || kmh < 10 || now - cityAskedAt < 30_000) return;
+        if (!m.moving(now) || now - cityAskedAt < 30_000) return;
         cityAskedAt = now;
         if (cities == null) cities = new Cities(this);
         heardCity(cities.at(day.lat, day.lon));
@@ -861,7 +796,9 @@ public class PanelService extends Service implements Panel.Actions {
         cityPending = "";
         Prefs.put(this, "city", c);
         long last = Prefs.of(this).getLong("welcomed_" + c, 0), now = System.currentTimeMillis();
-        if (cur.isEmpty() || now - last < 3 * 3600_000L) return;   // the first city ever is not «new»
+        if (cur.isEmpty()) return;   // the first city ever is not «new»
+        if (now - last < 3 * 3600_000L) { Why.note(this, "city", "لم يظهر ترحيب المدينة", "رُحّب بها في آخر ٣ ساعات"); return; }
+        Why.note(this, "city", "ظهر ترحيب المدينة", "دخلت السيارة مدينة أخرى");
         Prefs.of(this).edit().putLong("welcomed_" + c, now).apply();
         if (HomeActivity.live != null && HomeActivity.resumed) { welcomeCity = ""; HomeActivity.live.welcome(c); }
         else if (!Updater.installing() && !DuaCard.up() && CityCard.show(this, c, themeDay(now))) welcomeCity = "";   // over the app in front
@@ -870,7 +807,7 @@ public class PanelService extends Service implements Panel.Actions {
 
     /** The trip line: «📄 ١٢٫٤ كم، ٣٥ دقيقة» (a report sheet, not the word), or empty before the first trip. */
     String tripNow() {
-        if (tripStart == 0) return "";
+        if (tripStart == 0 || Guest.on(this)) return "";
         return "📄 " + Ui.ar(String.format(java.util.Locale.US, tripKm < 10 ? "%.1f" : "%.0f", tripKm))
                 + " كم، " + Ui.remaining((System.currentTimeMillis() - tripStart) / 1000);
     }
@@ -947,6 +884,7 @@ public class PanelService extends Service implements Panel.Actions {
     }
 
     @Override public void khatma() {
+        if (Guest.hidesSound(this)) return;   // its place is the owner's: neither shown nor moved
         if (khatma.on && khatma.held() != null) { khatmaGoOn(); return; }
         if (khatma.on) { khatma.stop(); khatmaPausedByStop = false; return; }
         sound.stopRadio();
@@ -969,49 +907,33 @@ public class PanelService extends Service implements Panel.Actions {
     private long suggestUntil, nameAskedAt;
     private int nameIndex = -1;
     /** The gold line under the speed: «إلى العمل؟» when a trip starts, or, standing at a place of the owner's with no name, an offer to name it. */
+    private void suggest(String text, Runnable go) { scene.suggest = text; scene.suggestGo = go; }
     private void suggestLine(long now) {
-        if (NotiListener.navigating()) { drive.showSuggest(null, null); return; }   // a way is being followed: its room is the turn's
+        if (NotiListener.navigating()) { suggest(null, null); return; }   // a way is being followed: its room is the turn's
         if (suggest != null && now < suggestUntil) {
             final Object[] g = suggest;
-            drive.showSuggest("إلى " + g[0] + "؟ اضغط لبدء المسار", () -> { suggestUntil = 0; goTo((Double) g[1], (Double) g[2], (String) g[0]); });
+            suggest("إلى " + g[0] + "؟ اضغط لبدء المسار", () -> { suggestUntil = 0; goTo((Double) g[1], (Double) g[2], (String) g[0]); });
             return;
         }
-        boolean still = now - fixAt > 6000 || kmh < 3;
+        boolean still = m.standing(now);
         if (now - nameAskedAt > 10_000) {
             nameAskedAt = now;
-            nameIndex = still && Smart.on(this, "places", true) ? Smart.toName(this, day.lat, day.lon) : -1;
+            nameIndex = still && !Guest.on(this) && Smart.on(this, "places", true) ? Smart.toName(this, day.lat, day.lon) : -1;
         }
         if (nameIndex >= 0 && still) {
             final int i = nameIndex;
-            drive.showSuggest("تقف هنا كثيرًا: اضغط لتسميته وجهة", () -> { nameIndex = -1; if (HomeActivity.live != null) HomeActivity.live.namePlace(i); });
-        } else drive.showSuggest(null, null);
+            suggest("تقف هنا كثيرًا: اضغط لتسميته وجهة", () -> { nameIndex = -1; if (HomeActivity.live != null) HomeActivity.live.namePlace(i); });
+        } else suggest(null, null);
     }
 
-    /** The prayer whose adhan has been called and whose iqama has not: {prayer, minutes left}, or null. Not Friday's. */
-    private int[] awaitingIqama(long now) {
-        if (!Smart.on(this, "iqama", true)) return null;
-        for (int k : Day.FIVE) {
-            long t = day.at(k), iq = t + Smart.iqama(this, k) * 60_000L;
-            if (now >= t && now < iq && !day.name(k, now).equals("الجمعة")) return new int[]{k, (int) Math.ceil((iq - now) / 60_000.0)};
-        }
-        return null;
-    }
-    /** The adhan bar while the iqama is awaited: «العصر: الإقامة بعد ٨ دقائق». */
-    private String iqamaBar(long now) {
-        int[] a = awaitingIqama(now);
-        return a == null || now - day.at(a[0]) < 60_000 ? null : day.name(a[0], now) + ": الإقامة بعد " + Ui.minutes(a[1]);
-    }
     /**
-     * «هل ألحق الصلاة؟»: while moving with a mosque ahead (the one beside the mosque's symbol), the minutes to it against
-     * the minutes to the iqama. The road is taken as a third longer than the straight line, at the car's speed (30 km/h at
-     * least). The two times only: the car knows neither the road nor its traffic, so it does not say «تلحق».
+     * «هل ألحق الصلاة؟»: the minutes to the mosque ahead (the one beside the mosque's symbol) while moving: the road is
+     * taken as a third longer than the straight line, at the car's speed (30 km/h at least). -1: none ahead.
      */
-    private String catchPrayer(long now) {
-        int[] a = awaitingIqama(now);
-        if (a == null || ahead == null || mosques == null || now - fixAt > 6000 || kmh < 10) return null;
+    private int mosqueMinutes(long now) {
+        if (ahead == null || mosques == null || !m.moving(now)) return -1;
         double k = Day.km(day.lat, day.lon, mosques.lat((int) ahead[0]), mosques.lon((int) ahead[0]));
-        int eta = (int) Math.ceil(k * 1.3 / Math.max(kmh, 30) * 60);
-        return "الإقامة بعد " + Ui.minutes(a[1]) + "، والمسجد على نحو " + Ui.minutes(Math.max(1, eta));
+        return (int) Math.ceil(k * 1.3 / Math.max(m.kmh, 30) * 60);
     }
 
     /** Two fingers on the home screen: what plays stops, and what was stopped this way plays again. */
@@ -1029,7 +951,7 @@ public class PanelService extends Service implements Panel.Actions {
         else if (mc != null && NotiListener.playing(mc)) { mc.getTransportControls().pause(); pausedByTap = "mc"; tapPkg = mc.getPackageName(); NotiListener.lastPlayer = tapPkg; say = "أُوقف الصوت"; }
         else if (pausedByTap.equals("khatma")) { khatma(); say = "الختمة"; }
         else if (pausedByTap.equals("radio")) { radio(); say = "الإذاعة"; }
-        else if (pausedByTap.equals("library")) { listenOn(); say = "التلاوة"; }
+        else if (pausedByTap.equals("library") && !Guest.hidesSound(this)) { listenOn(); say = "التلاوة"; }
         else if (pausedByTap.equals("mc") && NotiListener.of(this, tapPkg) != null) { NotiListener.resume(this, NotiListener.of(this, tapPkg)); say = "تشغيل"; }
         else if (mc != null) { NotiListener.resume(this, mc); say = "تشغيل"; }
         else if (pausedByTap.equals("mc")) { NotiListener.mediaKey(this, android.view.KeyEvent.KEYCODE_MEDIA_PLAY); say = "تشغيل"; }   // YouTube left Android's list when paused: the media key finds it
@@ -1066,7 +988,7 @@ public class PanelService extends Service implements Panel.Actions {
         }
         day.ensure(now);
         long[] n = day.next(now);
-        int[] a = awaitingIqama(now);
+        int[] a = scene.awaitingIqama(now);
         long m = a != null ? a[1] : Math.max(1, (n[1] - now + 59_999) / 60_000L);
         String left = m >= 60 ? Ui.ar(m / 60) + " س" + (m % 60 == 0 ? "" : " " + Ui.ar(m % 60) + " د") : Ui.ar(m) + " د";
         strip.update(themeDay(now), a != null ? "إقامة " + day.name(a[0], now) : day.name((int) n[0], now), left, soundPlaying());
@@ -1084,7 +1006,7 @@ public class PanelService extends Service implements Panel.Actions {
     /** The settings: the strip's switch or its place changed. */
     void stripReset() { if (strip != null) { strip.show(false); strip = null; } }
     /** «أماكني»: the owner's places as cards. */
-    void places() { launch(new Intent(this, PlacesActivity.class)); }
+    void places() { if (!Guest.on(this)) launch(new Intent(this, PlacesActivity.class)); }
     /** Where the car is (the last fix): {lat, lon}. */
     /** The day for the clock's page: the five prayers' names and times, and where the moment stands among them (0 at Fajr, 4 at Isha). */
     Object[] dayPath() {
@@ -1133,6 +1055,23 @@ public class PanelService extends Service implements Panel.Actions {
         khatma.stop();
         library.stop();
         sound.startRadio();
+    }
+
+    /**
+     * The guest's mode went on or off: the trip before it ends there (kept, if it is the owner's or a guest's that is to be
+     * kept), and nothing of one is carried into the other's.
+     */
+    void guestChanged(boolean on) {
+        if (on || Prefs.of(this).getBoolean("guest_trips", false)) {
+            logTrip();
+            if (Prefs.of(this).contains("leg_t")) Smart.tripStarts(this, day.lat, day.lon, System.currentTimeMillis());
+        }
+        Prefs.of(this).edit().remove("leg_lat").remove("leg_lon").remove("leg_t").remove("last_move").remove("trip_start").remove("trip_km").apply();
+        tripStart = lastMoveAt = savedMoveAt = duaUntil = suggestUntil = 0;
+        tripKm = 0; prevLat = 999; restFor = 0; homeNear = false; suggest = null; nameIndex = -1;
+        khatmaPausedByStop = khatmaMoved = false; pausedByTap = "";
+        if (Guest.hidesSound(this)) { khatma.stop(); library.stop(); }
+        prefsChanged = true;
     }
 
     static void start(Context c) { c.startForegroundService(new Intent(c, PanelService.class)); }

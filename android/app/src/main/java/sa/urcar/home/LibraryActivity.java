@@ -286,15 +286,16 @@ public class LibraryActivity extends Activity {
     }
 
     // ---------------------------------------------------------------- the favourites: «,id,id,» in the order they were chosen, first in the list
-    private boolean fav(String id) { return Prefs.of(this).getString("lib_fav", "").contains("," + id + ","); }
+    private boolean fav(String id) { return !Guest.hidesSound(this) && Prefs.of(this).getString("lib_fav", "").contains("," + id + ","); }
     private JSONArray favourites(JSONArray all) {
         JSONArray out = new JSONArray();
-        for (String id : Prefs.of(this).getString("lib_fav", "").split(","))
+        for (String id : (Guest.hidesSound(this) ? "" : Prefs.of(this).getString("lib_fav", "")).split(","))
             for (int i = 0; i < all.length(); i++) if (!id.isEmpty() && all.optJSONObject(i).optString("id").equals(id)) out.put(all.optJSONObject(i));
         for (int i = 0; i < all.length(); i++) if (!fav(all.optJSONObject(i).optString("id"))) out.put(all.optJSONObject(i));
         return out;
     }
     private void favour(String id) {
+        if (Guest.hidesSound(this)) return;
         String s = Prefs.of(this).getString("lib_fav", "");
         boolean was = fav(id);
         s = was ? s.replace("," + id + ",", ",") : (s.isEmpty() ? "," : s) + id + ",";
@@ -412,6 +413,7 @@ public class LibraryActivity extends Activity {
                 .setNegativeButton("لا", null).show();
     }
     private void delete(String id, String name) {
+        if (Guest.on(this)) { android.widget.Toast.makeText(this, "الحذف متوقف في وضع الضيف", android.widget.Toast.LENGTH_SHORT).show(); return; }
         new android.app.AlertDialog.Builder(this)
                 .setTitle("حذف تلاوات " + name)
                 .setMessage("تُحذف من الشاشة " + Ui.ar(LibStore.count(this, id)) + " سورة (" + LibStore.gb(LibStore.bytes(this, id)) + "). تبقى تعمل عبر الإنترنت.")

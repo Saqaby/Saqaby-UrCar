@@ -31,6 +31,7 @@ final class Sound {
 
     private File adhanFile() { return new File(c.getFilesDir(), "adhan.mp3"); }
 
+    static boolean adhanKept(Context c) { return new File(c.getFilesDir(), "adhan.mp3").length() > 50_000; }
     /** Keeps the adhan on the screen, so it plays without the internet. */
     void cacheAdhan() {
         File f = adhanFile();

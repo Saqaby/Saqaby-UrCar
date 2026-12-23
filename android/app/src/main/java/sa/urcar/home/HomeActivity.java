@@ -68,26 +68,24 @@ public class HomeActivity extends Activity {
         builtFor = key;
         root.removeAllViews();
         int w = root.getWidth(), h = root.getHeight();
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        // the panel on the driver's side; LTR so that «left» means the screen's left
-        row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         Panel panel = new Panel(this, PanelService.live, h);
         PanelService s = PanelService.live;
         Drive drive = new Drive(this, h, () -> showFull("gauge"), () -> showFull("quote"), () -> s.goPlace("home", "البيت"), () -> s.goPlace("work", "العمل"), s::mosque, s::station, s::navApp, s::places);
         homePanel = panel; homeDrive = drive;
-        if (Ui.youth())   // the same contents, another structure
-            root.addView(new Cockpit(this, panel, drive, w, h, Prefs.side(this).equals("right"), s, () -> showFull("gauge"), () -> showFull("quote")), new FrameLayout.LayoutParams(-1, -1));
-        else {
-            LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(w * 2 / 5, ViewGroup.LayoutParams.MATCH_PARENT);
-            LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
-            if (Prefs.side(this).equals("right")) { row.addView(drive, dl); row.addView(panel, pl); }
-            else { row.addView(panel, pl); row.addView(drive, dl); }
-            root.addView(row, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        }
+        root.addView(halves(this, panel, drive, w, h, s, () -> showFull("gauge"), () -> showFull("quote")), new FrameLayout.LayoutParams(-1, -1));
         if (greeting != null && greeting.getParent() == null)   // the greeting came first: it stays over the screen just built
             root.addView(greeting, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         attach();
+    }
+    /** The two halves put together, in the design chosen (the demonstration has its own two). */
+    static View halves(android.content.Context c, Panel panel, Drive drive, int w, int h, Panel.Actions act, Runnable gauge, Runnable quote) {
+        boolean right = Prefs.side(c).equals("right");
+        if (Ui.youth()) return new Cockpit(c, panel, drive, w, h, right, act, gauge, quote);   // the same contents, another structure
+        LinearLayout row = new LinearLayout(c);
+        row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);   // the panel on the driver's side; LTR so that «left» means the screen's left
+        LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(w * 2 / 5, -1), dl = new LinearLayout.LayoutParams(0, -1, 1);
+        if (right) { row.addView(drive, dl); row.addView(panel, pl); } else { row.addView(panel, pl); row.addView(drive, dl); }
+        return row;
     }
     private Panel homePanel;
     private Drive homeDrive;

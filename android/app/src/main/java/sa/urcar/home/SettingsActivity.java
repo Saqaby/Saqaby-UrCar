@@ -89,12 +89,14 @@ public class SettingsActivity extends Activity {
 
     private void build() {
         String tab = Prefs.of(this).getString("set_tab", "screen");
+        if (!shown(tab)) tab = "screen";
         if (page != null) tabs(tab); else {
         side.removeAllViews();
         TextView title = Ui.text(this, 32, Ui.display(this), th.fg);
         title.setText("الإعدادات");
         side.addView(title, new LinearLayout.LayoutParams(-2, -2) {{ bottomMargin = 24; }});
         for (String[] t : TABS) {
+            if (!shown(t[0])) continue;
             boolean on = t[0].equals(tab);
             TextView b = Ui.text(this, 24, Ui.medium(this), on ? th.sandInk : th.fg);
             b.setText(t[1]);
@@ -120,7 +122,17 @@ public class SettingsActivity extends Activity {
         }
     }
 
+    /** A guest finds the look and the fault report; the rest tells of the owner, or changes what is his. */
+    private boolean shown(String tab) { return !Guest.on(this) || tab.equals("screen") || tab.equals("about"); }
+
     private void screen() {
+        if (Guest.on(this)) {
+            head("وضع الضيف يعمل");
+            LinearLayout gu = grid();
+            gu.addView(chip("أنهِه برمزك", true, () -> startActivity(new Intent(this, GuestActivity.class))));
+            list.addView(gu);
+            list.addView(note("بقية الإعدادات تعود بعد إنهائه."));
+        }
         head("التصميم");
         LinearLayout st = grid();
         for (String[] o : new String[][]{{"classic", "الكلاسيكي"}, {"youth", "العصري"}})
@@ -440,6 +452,13 @@ public class SettingsActivity extends Activity {
     }
 
     private void about() {
+        head("خدماتي");
+        LinearLayout hub = grid();
+        hub.addView(chip("التشخيص", false, () -> startActivity(new Intent(this, DiagActivity.class))));
+        if (!Guest.on(this)) hub.addView(chip("لماذا حدث هذا؟", false, () -> startActivity(new Intent(this, WhyActivity.class))));
+        hub.addView(chip("كل الخدمات", false, () -> startActivity(new Intent(this, HubActivity.class))));
+        list.addView(hub);
+
         head("أبلغ عن مشكلة");
         try {
             LinearLayout.LayoutParams ql = new LinearLayout.LayoutParams(-2, -2);
@@ -505,6 +524,7 @@ public class SettingsActivity extends Activity {
         for (int k = 0; k < TABS.length; k++) {
             int i = Round.right(this) ? k : TABS.length - 1 - k;   // from the right whichever side the way back is on
             final String id = TABS[i][0];
+            if (!shown(id)) continue;
             boolean on = id.equals(tab);
             LinearLayout b = new LinearLayout(this);
             b.setOrientation(LinearLayout.VERTICAL);

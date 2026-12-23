@@ -330,7 +330,7 @@ final class Ui {
     static final class Icon extends View {
         static final int PLAY = 1, PAUSE = 2, PREV = 3, NEXT = 4, YOUTUBE = 5, BT = 6, GEAR = 7, APPS = 8, RADIO = 9,
                 PIN = 10, SUN = 11, MOON = 12, CLOUD = 13, PHONES = 14, HOUSE = 15, BRIEFCASE = 16, MOSQUE = 17, FUEL = 18, DOWNLOAD = 19, TRASH = 20, DONE = 21, RAIN = 22, STORM = 23, FOG = 24, NAVI = 25, STAR = 26, CAR = 27, CLOCK = 28, STOP = 29, BACK15 = 30, FWD15 = 31, EDIT = 32,
-                BACK = 33, MAP = 34, NEXTUP = 35, MIC = 36, SCREEN = 37, BOOK = 38, INFO = 39;
+                BACK = 33, MAP = 34, NEXTUP = 35, MIC = 36, SCREEN = 37, BOOK = 38, INFO = 39, LOCK = 40, WHY = 41, PULSE = 42, SHOW = 43, ROAD = 44, GRID = 45;
         int kind;
         int[] four;   // APPS: a colour for each square; null: one colour
         boolean solid;   // YOUTUBE: filled, its arrow white, as its own sign is
@@ -451,6 +451,12 @@ final class Ui {
                 case BOOK: stroke(); path.moveTo(12, 6.5f); path.quadTo(8, 3.8f, 2.8f, 5); path.lineTo(2.8f, 18.5f); path.quadTo(8, 17.3f, 12, 20); path.quadTo(16, 17.3f, 21.2f, 18.5f); path.lineTo(21.2f, 5); path.quadTo(16, 3.8f, 12, 6.5f);
                     path.lineTo(12, 20); c.drawPath(path, p); break;
                 case INFO: stroke(); c.drawCircle(12, 12, 9, p); c.drawLine(12, 11, 12, 16.5f, p); fill(); c.drawCircle(12, 7.6f, 1.3f, p); break;
+                case LOCK: stroke(); c.drawRoundRect(5.5f, 10.5f, 18.5f, 20.5f, 2.4f, 2.4f, p); c.drawArc(8, 3.5f, 16, 13.5f, 180, 180, false, p); c.drawLine(8, 8.5f, 8, 10.5f, p); c.drawLine(16, 8.5f, 16, 10.5f, p); fill(); c.drawCircle(12, 15.4f, 1.5f, p); break;
+                case WHY: stroke(); c.drawCircle(12, 12, 9, p); c.drawArc(9, 6.6f, 15, 12.6f, 180, 230, false, p); c.drawLine(12, 12.6f, 12, 13.8f, p); fill(); c.drawCircle(12, 16.8f, 1.2f, p); break;
+                case PULSE: stroke(); c.drawLine(3, 13, 7.5f, 13, p); c.drawLine(7.5f, 13, 10, 5.5f, p); c.drawLine(10, 5.5f, 14, 18.5f, p); c.drawLine(14, 18.5f, 16.4f, 13, p); c.drawLine(16.4f, 13, 21, 13, p); break;
+                case SHOW: stroke(); c.drawRoundRect(3, 5, 21, 17, 2.4f, 2.4f, p); c.drawLine(9, 20, 15, 20, p); fill(); { Path tri = new Path(); tri.moveTo(10, 8); tri.lineTo(15.4f, 11); tri.lineTo(10, 14); tri.close(); c.drawPath(tri, p); } break;
+                case ROAD: stroke(); c.drawLine(8.5f, 4, 4.5f, 20, p); c.drawLine(15.5f, 4, 19.5f, 20, p); c.drawLine(12, 5, 12, 7.4f, p); c.drawLine(12, 11, 12, 13.6f, p); c.drawLine(12, 17, 12, 20, p); break;
+                case GRID: stroke(); c.drawRoundRect(4, 4, 20, 20, 3.4f, 3.4f, p); c.drawLine(8, 9, 16, 9, p); c.drawLine(8, 12.4f, 16, 12.4f, p); c.drawLine(8, 15.8f, 13, 15.8f, p); break;
                 default: break;
             }
             c.restore();

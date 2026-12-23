@@ -58,5 +58,11 @@ final class Prefs {
     /** p (the next prayer) or m (the music): the card's page */
     static String page(Context c) { return of(c).getString("page", "p"); }
 
+    /** Where «البيت» or «العمل» was saved, {lat, lon}; null when it was not, and while a guest has the car. */
+    static float[] spot(Context c, String key) {
+        float la = of(c).getFloat(key + "_lat", 999), lo = of(c).getFloat(key + "_lon", 999);
+        return la > 90 || ((key.equals("home") || key.equals("work")) && Guest.on(c)) ? null : new float[]{la, lo};
+    }
+
     static void put(Context c, String k, String v) { of(c).edit().putString(k, v).apply(); }
 }

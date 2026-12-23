@@ -29,6 +29,22 @@ final class DuaCard {
     private static final Handler H = new Handler(Looper.getMainLooper());
     private static View now;
 
+    /** The words of each, {title, words, source}, from duas.json: riding, travel, home, leave. */
+    static java.util.Map<String, String[]> texts(Context c) {
+        java.util.Map<String, String[]> out = new java.util.HashMap<>();
+        try (java.io.InputStream in = c.getAssets().open("duas.json")) {
+            java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            for (int n; (n = in.read(buf)) > 0; ) b.write(buf, 0, n);
+            org.json.JSONObject j = new org.json.JSONObject(b.toString("UTF-8"));
+            for (String k : new String[]{"riding", "travel", "home", "leave"}) {
+                org.json.JSONObject d = j.optJSONObject(k);
+                if (d != null) out.put(k, new String[]{d.getString("title"), d.getString("text"), d.getString("src")});
+            }
+        } catch (Exception ignored) { }
+        return out;
+    }
+
     /** d: {title, words, source}. */
     static View view(Context c, String[] d, boolean day) {
         Ui.Theme th = new Ui.Theme(day).on(Ui.PRAYER);
