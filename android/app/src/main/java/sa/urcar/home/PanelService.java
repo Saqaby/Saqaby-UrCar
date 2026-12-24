@@ -505,7 +505,7 @@ public class PanelService extends Service implements Panel.Actions {
                         if (khatma.on || Guest.hidesSound(this)) return;
                         if (!sound.radioOn && !library.on() && !othersPlay()) { khatma.start(); Why.note(this, "khatma", "بدأت الختمة", "بدأت رحلة ولا صوت آخر يعمل"); }   // YouTube loading counts as playing
                         else Why.note(this, "khatma", "لم تبدأ الختمة", "صوت آخر يعمل");
-                    }, leaving ? 36_000 : 20_000);
+                    }, leaving ? 42_000 : 20_000);
                 }
                 remind.trip(now);
                 duaUntil = now + 60_000;
@@ -549,7 +549,7 @@ public class PanelService extends Service implements Panel.Actions {
         saidDua("ذكر الركوب", "تحركت السيارة بعد وقوف ٢٥ دقيقة أو أكثر");
         if (Prefs.of(this).getBoolean("dua_sound", true)) sound.playDua("riding", Prefs.of(this).getFloat("adhan_vol", 1f));
     }
-    /** The app has no voice of its own for this one: a silent card for 13 seconds (8 while guiding), or as long as the owner's recording. */
+    /** As long as it is heard (the app's recording or the owner's); not heard (sound off, the adhan on), a silent card for 13 seconds (8 while guiding). */
     private boolean rideNext;
     /** For «لماذا حدث هذا؟»: a du'a began by itself, heard or only written. */
     private void saidDua(String name, String why) {
@@ -558,11 +558,10 @@ public class PanelService extends Service implements Panel.Actions {
     }
     private void leave(boolean trip) {
         saidDua("دعاء الخروج من المنزل", "تحركت السيارة من عند البيت بعد وقوف ٥ دقائق أو أكثر");
-        if (Prefs.of(this).getBoolean("dua_sound", true) && Sound.duaFile(this, "leave").exists()) {
-            sound.stopDua();
-            rideNext = trip;
-            sound.playDua("leave", Prefs.of(this).getFloat("adhan_vol", 1f));
-        } else {
+        sound.stopDua();
+        rideNext = false;
+        if (Prefs.of(this).getBoolean("dua_sound", true) && sound.playDua("leave", Prefs.of(this).getFloat("adhan_vol", 1f))) rideNext = trip;
+        else {
             int most = NotiListener.navigating() ? 8000 : 13_000;
             boolean seen = duaCard("leave", most);
             if (trip) h.postDelayed(this::ride, seen ? most + 800 : 0);

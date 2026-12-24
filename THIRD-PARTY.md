@@ -27,6 +27,7 @@
 | بيانات الطقس والغبار | تُطلب من open-meteo.com | Open-Meteo | CC BY 4.0: يُذكر «بيانات الطقس من Open-Meteo.com» (مذكور في إعدادات التطبيق) |
 | ترددات FM | `assets/shared/fm-quran.json` | مصادر عامة مذكورة في الملف | معلومات عامة |
 | تسجيلا ذكر الركوب ودعاء السفر | `android/app/src/main/assets/dua/` | صنعهما صاحب المشروع بأداة ذكاء اصطناعي | قدّمهما خاليين من حقوق الغير؛ تشملهما `LICENSE` |
+| تسجيل دعاء الخروج من المنزل | `android/app/src/main/assets/dua/leave.mp3` | elevenlabs.io، صوت «Mohammed - Deep Arabic Narrator» | وُلّد بالخطة المجانية: للاستخدام غير التجاري مع ذكر المصدر (مذكور في الإعدادات)؛ لا تشمله `LICENSE` |
 
 ## UrTV
 

@@ -109,6 +109,11 @@ final class Sound {
     /** The owner's own recording, if chosen in the settings; else the app's own in assets/dua (made for the app, free to use). */
     static File duaFile(Context c, String which) { return new File(c.getFilesDir(), "dua_" + which + ".mp3"); }
 
+    /** It can be heard: the owner's own recording, or the app's (assets/dua). */
+    static boolean hasDua(Context c, String which) {
+        if (duaFile(c, which).exists()) return true;
+        try { c.getAssets().openFd("dua/" + which + ".mp3").close(); return true; } catch (java.io.IOException e) { return false; }
+    }
     private MediaPlayer dua;
     /** The adhan, or a du'a, is heard. */
     boolean praying() { return adhan != null || dua != null; }
@@ -116,9 +121,10 @@ final class Sound {
     /** Which du'a is heard now; null: it ended. */
     java.util.function.Consumer<String> duaHeard = w -> { };
     /** Plays it once over what is playing (the music pauses for it and comes back), unless the adhan is on. */
-    void playDua(String which, float volume) {
+    /** False: it did not begin (the adhan is on, or the file could not be played). */
+    boolean playDua(String which, float volume) {
         File f = duaFile(c, which);
-        if (adhan != null) return;
+        if (adhan != null) return false;
         stopDua();
         AudioAttributes aa = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build();
         duaFocus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK).setAudioAttributes(aa).build();
@@ -138,7 +144,8 @@ final class Sound {
             dua.prepare();
             dua.start();
             duaHeard.accept(which);
-        } catch (Exception e) { stopDua(); }
+            return true;
+        } catch (Exception e) { stopDua(); return false; }
     }
     void stopDua() {
         if (dua != null) { try { dua.release(); } catch (Exception ignored) { } dua = null; duaHeard.accept(null); }

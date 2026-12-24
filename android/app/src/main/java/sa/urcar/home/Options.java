@@ -276,15 +276,15 @@ final class Options {
             if (!Settings.canDrawOverlays(a)) s.press("أظهر البطاقة فوق التطبيقات أيضًا", false, this::overlays);
             s.say("يظهر النص في بطاقة كبيرة تذهب بانتهاء الصوت أو بلمسة. وأثناء إرشاد الملاحة تبقى ٨ ثوانٍ فقط. الصوت بمستوى صوت الأذان.");
         });
-        String[] when = {"عند بدء الرحلة.", "مرة واحدة حين تبتعد ٤٠ كم عن البيت، ولا يعاد حتى ترجع ثم تبتعد من جديد.", "عند الوصول إلى البيت.", "حين تغادر البيت بعد ٥ دقائق أو أكثر فيه. بطاقة بلا صوت، ما لم تضف صوتك."};
+        String[] when = {"عند بدء الرحلة.", "مرة واحدة حين تبتعد ٤٠ كم عن البيت، ولا يعاد حتى ترجع ثم تبتعد من جديد.", "عند الوصول إلى البيت.", "حين تغادر البيت بعد ٥ دقائق أو أكثر فيه."};
         for (int i = 0; i < 4; i++) {
             String[] d = DUAS[i]; String at = when[i]; int icon = new int[]{Ui.Icon.CAR, Ui.Icon.MAP, Ui.Icon.HOUSE, Ui.Icon.DOOR}[i];
-            boolean have = Sound.duaFile(a, d[0]).exists(), mute = d[0].equals("leave");
+            boolean have = Sound.duaFile(a, d[0]).exists(), mute = !have && !Sound.hasDua(a, d[0]);
             one("dua_" + d[0], icon, d[1]).is(have ? "صوتك" : mute ? "بلا صوت" : "الصوت الأساسي").sheet(s -> {
                 s.press("جرّبه الآن", true, () -> { if (PanelService.live != null) PanelService.live.testDua(d[0]); });
                 s.press(have ? "استبدل تسجيلك" : mute ? "أضف صوتك" : "ضع تسجيلك مكانه", false, () -> a.choose(d[0]));
-                if (have) s.press(mute ? "احذف صوتك" : "أرجع الصوت الأساسي", false, () -> { Sound.duaFile(a, d[0]).delete(); a.changed(); });
-                s.say(at + " تسجيلك يُحفظ داخل التطبيق ولا يُرفع إلى أي مكان.");
+                if (have) s.press("احذف تسجيلك", false, () -> { Sound.duaFile(a, d[0]).delete(); a.changed(); });
+                s.say(at + (d[0].equals("leave") && !have ? " الصوت من elevenlabs.io." : "") + " تسجيلك يُحفظ داخل التطبيق ولا يُرفع إلى أي مكان.");
             });
         }
     }
