@@ -1,0 +1,10 @@
+# One-off: the podcasts' list made and its links tried, nothing committed or published.
+name: try-podcasts
+on: {push: {paths: [".oneoff/**"]}}
+permissions: {contents: read}
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp .oneoff/podcasts* src/; python3 src/podcasts_for_app.py; python3 .oneoff/links.py; echo B64START; gzip -9c android/app/src/main/assets/podcasts.json | base64 -w 3000; echo B64END
