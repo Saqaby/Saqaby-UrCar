@@ -284,7 +284,7 @@ final class Options {
                 s.press("جرّبه الآن", true, () -> { if (PanelService.live != null) PanelService.live.testDua(d[0]); });
                 s.press(have ? "استبدل تسجيلك" : mute ? "أضف صوتك" : "ضع تسجيلك مكانه", false, () -> a.choose(d[0]));
                 if (have) s.press("احذف تسجيلك", false, () -> { Sound.duaFile(a, d[0]).delete(); a.changed(); });
-                s.say(at + (d[0].equals("leave") && !have ? " الصوت من elevenlabs.io." : "") + " تسجيلك يُحفظ داخل التطبيق ولا يُرفع إلى أي مكان.");
+                s.say(at + (!have && !mute ? " الصوت من elevenlabs.io." : "") + " تسجيلك يُحفظ داخل التطبيق ولا يُرفع إلى أي مكان.");
             });
         }
     }
