@@ -1,0 +1,10 @@
+# One-off: a search in public directories, nothing committed or published.
+name: try-podcasts
+on: {push: {paths: [".oneoff/**"]}}
+permissions: {contents: read}
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 .oneoff/find.py
