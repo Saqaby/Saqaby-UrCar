@@ -8,11 +8,16 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    strategy: {fail-fast: false, matrix: {k: [0,1,2,3,4,5,6,7]}}
+    strategy: {fail-fast: false, matrix: {k: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]}}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.11"}
       - run: sudo apt-get install -y -q ffmpeg >/dev/null; pip install -q "setuptools<80" tensorflow-cpu tensorflow-hub
-      - run: python3 src/oneoff/probe_podcasts.py ${{ matrix.k }} 8 2>/dev/null
+      - run: python3 src/oneoff/probe_podcasts.py ${{ matrix.k }} 16 2>/dev/null
+  titles:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 src/oneoff/titles.py titles; python3 src/oneoff/titles.py search
