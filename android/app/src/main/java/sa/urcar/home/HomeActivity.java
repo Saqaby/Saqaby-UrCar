@@ -25,6 +25,7 @@ public class HomeActivity extends Activity {
     static HomeActivity live;   // while the home screen is in front: the welcome to a city shows on it
     private FrameLayout root;
     private String builtFor = "";
+    Freeze freeze;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -32,6 +33,7 @@ public class HomeActivity extends Activity {
         root = new FrameLayout(this);
         root.setBackgroundColor(new Ui.Theme(false).bg);
         setContentView(root);
+        freeze = new Freeze(root, this::cancelUnder);
         Safe.install(this);
         Safe.apply(this);
         root.addOnLayoutChangeListener((v, l, t, r, bo, ol, ot, or, ob) -> { if (homePanel != null && (r - l != or - ol || bo - t != ob - ot)) root.post(this::build); });   // the room changed under what is built
@@ -48,6 +50,7 @@ public class HomeActivity extends Activity {
     @Override protected void onPause() {
         resumed = false;
         live = null;
+        freeze.left();
         closeFull();
         if (PanelService.live != null) PanelService.live.attach(null, null);
         super.onPause();
@@ -243,10 +246,11 @@ public class HomeActivity extends Activity {
      * goes to the next or the previous track. From the moment they are seen, what is under them is not pressed.
      */
     @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) {
-        if (!Smart.on(this, "gestures", true) || full != null || clockFull != null) return super.dispatchTouchEvent(e);
-        int a = e.getActionMasked();
+        if (freeze.touch(e, homePanel != null)) return true;
         if (last != null) last.recycle();
         last = android.view.MotionEvent.obtain(e);
+        if (!Smart.on(this, "gestures", true) || full != null || clockFull != null) return super.dispatchTouchEvent(e);
+        int a = e.getActionMasked();
         if (a == android.view.MotionEvent.ACTION_DOWN) { two = false; return super.dispatchTouchEvent(e); }
         if (!two && a == android.view.MotionEvent.ACTION_POINTER_DOWN && e.getPointerCount() == 2) {
             two = true;
@@ -282,5 +286,5 @@ public class HomeActivity extends Activity {
                 .setNeutralButton("لاحقًا", null)
                 .setNegativeButton("ليس وجهة", (d, w) -> Smart.edit(this, index, null, true, false)).show();
     }
-    @Override public void onBackPressed() { closeFull(); /* the home screen stays */ }
+    @Override public void onBackPressed() { if (!Freeze.on) closeFull(); /* the home screen stays */ }
 }

@@ -132,6 +132,8 @@ final class Options {
         one("short", Ui.Icon.BOLT, "الاختصار المتغير").is(named(modes, mode)).sheet(s -> { s.say("سطر واحد تحت السرعة وأنت واقف. توقع الوجهة والتذكيرات تظهر فيه في كل حال."); for (String[] o : modes) s.pick(o[1], o.length > 2 ? o[2] : "", o[0].equals(mode), () -> put("short", o[0])); });
         smart(one("gestures", Ui.Icon.PAUSE, "إيماءات الصوت"), "gestures", true, null)
                 .sheet(s -> s.say("بإصبعين معًا في أي مكان من الشاشة الرئيسية:\nلمسة توقف الصوت أو تعيده.\nسحبة إلى اليسار للمقطع التالي، وإلى اليمين للسابق."));
+        smart(one("freeze", Ui.Icon.LOCK, "تجميد الشاشة"), "freeze", true, null)
+                .sheet(s -> s.say("بإصبعين معًا على الشاشة الرئيسية:\nسحبة إلى الأسفل تجمّدها على ما هي عليه، اللوحة أو البوصلة أو الساعة، فلا تستجيب للمس.\nسحبة إلى الأعلى تحررها.\nالوقت والسرعة والملاحة والصوت تستمر. ولا يشمل التطبيقات الأخرى ولا أزرار السيارة، وإعادة تشغيل الشاشة تحررها."));
         one("edges", Ui.Icon.SCREEN, "حدود الشاشة").is("إن غطّى الإطار شيئًا").go(() -> a.startActivity(new Intent(a, SetupActivity.class).putExtra("only", 3)));
     }
     private void size(int i) { p().edit().putFloat("page_scale", PageActivity.SIZES[i]).apply(); a.changed(); }
