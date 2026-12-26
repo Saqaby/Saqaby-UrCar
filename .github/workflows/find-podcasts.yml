@@ -1,13 +1,18 @@
-# One-off: candidates for the podcast library. Reads public directories only; publishes nothing.
+# One-off: candidates for the podcast library: the feeds, and samples of their sound. Reads only; publishes nothing.
 name: find-podcasts
 on:
   push:
-    paths: ["src/oneoff/find_podcasts.py"]
+    paths: ["src/oneoff/probe_podcasts.py", "src/oneoff/candidates.json"]
 permissions:
   contents: read
 jobs:
-  find:
+  probe:
     runs-on: ubuntu-latest
+    strategy: {fail-fast: false, matrix: {k: [0,1,2,3,4,5,6,7]}}
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - run: python3 src/oneoff/find_podcasts.py
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - run: sudo apt-get install -y -q ffmpeg >/dev/null; pip install -q "setuptools<80" tensorflow-cpu tensorflow-hub
+      - run: python3 src/oneoff/probe_podcasts.py ${{ matrix.k }} 8 2>/dev/null
