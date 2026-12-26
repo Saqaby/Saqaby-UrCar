@@ -1,0 +1,13 @@
+# One-off: candidates for the podcast library. Reads public directories only; publishes nothing.
+name: find-podcasts
+on:
+  push:
+    paths: ["src/oneoff/find_podcasts.py"]
+permissions:
+  contents: read
+jobs:
+  find:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 src/oneoff/find_podcasts.py
