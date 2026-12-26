@@ -17,6 +17,14 @@ def archive(s):
     d = json.loads(get('https://archive.org/metadata/' + s['archive']))
     fs = sorted((f for f in d['files'] if f['name'].lower().endswith('.mp3') and f.get('source') == 'original'), key=lambda f: f['name'])
     eps = []
+    if 'files' in s:   # some of the item's files, chosen by the number their names begin with, in this order and by these titles
+        for i, (k, title) in enumerate(s['files']):
+            f = [f for f in fs if re.match(k + r'\D', f['name'])]
+            if len(f) != 1: raise SystemExit('%d files begin with %s in %s' % (len(f), k, s['archive']))
+            f = f[0]; sec = int(float(f.get('length') or 0))
+            eps.append({'id': '%s-%s' % (s['id'], k), 'n': i + 1, 'title': title, 'url': 'https://archive.org/download/%s/%s' % (s['archive'], urllib.parse.quote(f['name'])),
+                        'at': i + 1, 'dur': '%d:%02d' % (sec // 60, sec % 60) if sec else ''})
+        fs = []
     for f in fs:
         m = re.match(r'(\d+)', f['name'])
         if not m: continue
