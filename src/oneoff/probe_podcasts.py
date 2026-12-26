@@ -22,6 +22,7 @@ if k==0:   # the detector itself: a synthetic tune must be called music
     print('CONTROL tune',score((.3*np.sin(2*np.pi*f*t)*np.exp(-3*((t*3)%1))).astype(np.float32)))
 for i,name,feed,many,*only in L:
     try:
+        if feed.startswith('itunes:'): feed=json.load(urllib.request.urlopen('https://itunes.apple.com/lookup?id='+feed[7:],timeout=60))['results'][0]['feedUrl']; print('feed',feed)
         if feed.startswith('archive:'):
             it=feed[8:]; F=json.load(urllib.request.urlopen('https://archive.org/metadata/'+it,timeout=60))['files']; ch=ET.Element('channel')
             for f in sorted(x['name'] for x in F if x['name'].endswith('.mp3')):
@@ -32,7 +33,7 @@ for i,name,feed,many,*only in L:
         ds=re.sub(r'<[^>]+>|\s+',' ',ch.findtext('description') or '')[:420]
         print('\n##',i,name,'|',len(E),'episodes\n   about:',ds)
         if not E: continue
-        for j in sorted({0,1,2,len(E)//2,len(E)//2+1,len(E)-2,len(E)-1}):
+        for j in range(min(len(E),40)) if only else sorted({0,1,2,len(E)//2,len(E)//2+1,len(E)-2,len(E)-1}):
             if 0<=j<len(E): print('   -',E[j][0][:90],'|',E[j][2],'|',E[j][3])
         pick=sorted({(len(E)-1)*q//(many-1) for q in range(many)})
         def one(j):

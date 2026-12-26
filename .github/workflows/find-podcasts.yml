@@ -16,8 +16,3 @@ jobs:
         with: {python-version: "3.11"}
       - run: sudo apt-get install -y -q ffmpeg >/dev/null; pip install -q "setuptools<80" tensorflow-cpu tensorflow-hub
       - run: python3 src/oneoff/probe_podcasts.py ${{ matrix.k }} 16 2>/dev/null
-  titles:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: python3 src/oneoff/titles.py titles; python3 src/oneoff/titles.py search
