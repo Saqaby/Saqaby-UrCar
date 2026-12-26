@@ -1,0 +1,29 @@
+# Builds android/app/src/main/assets/podcasts.json (the episodes of the podcasts in src/podcasts.json) and commits it.
+name: podcasts
+on:
+  workflow_dispatch:
+  schedule: [{cron: "23 2 * * 1"}]   # weekly: new episodes
+  push:
+    paths: ["src/podcasts_for_app.py", "src/podcasts.json", ".github/workflows/podcasts.yml"]
+concurrency: podcasts
+permissions:
+  contents: write
+  actions: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 src/podcasts_for_app.py
+      - run: |
+          cp android/app/src/main/assets/podcasts.json /tmp/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch -q origin "$GITHUB_REF_NAME" && git reset -q --hard "origin/$GITHUB_REF_NAME"
+          cp /tmp/podcasts.json android/app/src/main/assets/
+          git add android/app/src/main/assets/podcasts.json
+          if git commit -m "assets/podcasts.json from the podcasts' RSS feeds (src/podcasts_for_app.py)"; then
+            git push && gh workflow run app-apk.yml --ref "$GITHUB_REF_NAME"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -1,0 +1,16 @@
+name: find-reciters
+# One-off probes for the library's sources (run when this file changes): here, a YouTube playlist's title and videos.
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/find-reciters.yml']
+jobs:
+  find:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          for w in "في ظلال السيرة" "الدريهم" "صور من حياة الصحابة"; do
+            q="(title:($w) OR creator:($w)) AND mediatype:(audio)"
+            curl -sS -G --max-time 40 "https://archive.org/advancedsearch.php" --data-urlencode "q=$q" -d "fl[]=identifier" -d "fl[]=title" -d "fl[]=creator" -d rows=15 -d output=json -o a.json
+            python3 -c "import json,sys;d=json.load(open('a.json'))['response'];print('Q',sys.argv[1],d['numFound']);[print('  ',x['identifier'],'|',x.get('title'),'|',x.get('creator')) for x in d['docs'][:6]]" "$w"
+          done
