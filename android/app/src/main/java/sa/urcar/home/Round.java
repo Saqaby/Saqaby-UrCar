@@ -296,7 +296,7 @@ final class Round {
             if (sign.kind != k) sign.set(k, th.sandInk);
             main.setContentDescription(k == Ui.Icon.PAUSE ? "إيقاف مؤقت" : "تابع");
             if (on) {
-                set(title, l.episode() ? l.surah : "سورة " + l.surah);
+                set(title, l.episode() ? Ui.ar(l.surah) : "سورة " + l.surah);
                 set(sub, l.reciter);
                 if (l.episode()) { float sp = l.speed(); set(speed, (sp == 1f ? "١" : sp == 1.5f ? "١٫٥" : "٢") + "×"); }
                 int dur = l.duration();

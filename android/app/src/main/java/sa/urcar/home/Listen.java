@@ -120,7 +120,8 @@ final class Listen {
 
     private void start(AudioAttributes aa, String src, boolean stream, String url, File f) {
         try {
-            mp = new MediaPlayer();
+            again = () -> start(aa, src, stream, url, f);
+            mp = refuses && !paceFails && episode() && speed() != 1f ? new Pace() : new MediaPlayer();
             mp.setAudioAttributes(aa);
             if (stream) {
                 java.util.Map<String, String> hd = new java.util.HashMap<>();
@@ -138,7 +139,7 @@ final class Listen {
                 notifyChanged();
             });
             mp.setOnCompletionListener(m -> { if (episode() && !Guest.hidesSound(c) && !passing) Prefs.of(c).edit().remove("ep_" + rid.substring(4)).apply(); forget(); release(); ended.run(); });   // heard to its end: nothing to go on from
-            mp.setOnErrorListener((m, w, e) -> { if (stream) download(aa, url, f); else fail("الخطأ " + w + "/" + e); return true; });
+            mp.setOnErrorListener((m, w, e) -> { int at = position(); if (at > 0) startAt = at; if (m instanceof Pace && at <= 0) { paceFails = true; mp.release(); start(aa, src, stream, url, f); } else if (stream) download(aa, url, f); else fail("الخطأ " + w + "/" + e); return true; });
             mp.prepareAsync();
         } catch (Exception e) { if (stream) download(aa, url, f); else fail(e.getClass().getSimpleName()); }
     }
@@ -233,13 +234,20 @@ final class Listen {
         applySpeed();
         notifyChanged();
     }
+    private static boolean refuses, paceFails;   // the screen's player refused a speed (Pace plays then); and Pace could not play here
+    private Runnable again;   // the same source from «startAt»
     /** Set on the player only while it plays (on a paused one, Android would start it); the Quran always at its own pace. */
     private void applySpeed() {
         try {
             if (mp != null && mp.isPlaying())   // fresh parameters (the player's own can refuse a change), the voice's pitch kept
                 mp.setPlaybackParams(new android.media.PlaybackParams().setSpeed(episode() ? speed() : 1f).setPitch(1f));
         } catch (Exception e) {
-            if (episode() && speed() != 1f)   // the screen's player could not: said, not hidden (the owner saw the button change and nothing else)
+            if (episode() && speed() != 1f && !paceFails && again != null) {   // the screen's player refuses (the owner's does): the app's own goes on from here
+                refuses = true;
+                startAt = Math.max(1, position());
+                try { mp.release(); } catch (Exception ignored) { }
+                again.run();
+            } else if (episode() && speed() != 1f)   // neither could: said, not hidden (the owner saw the button change and nothing else)
                 Toast.makeText(c, "مشغّل الشاشة لا يغيّر السرعة: " + e.getClass().getSimpleName(), Toast.LENGTH_LONG).show();
         }
     }
