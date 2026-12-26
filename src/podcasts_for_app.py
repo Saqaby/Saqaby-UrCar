@@ -30,6 +30,8 @@ def archive(s):
         if not m: continue
         n = int(m.group(1))
         t = re.sub(r'^\d+[_\s.-]*', '', f.get('title') or '').strip() or 'الحلقة %d' % n
+        m = re.match(r'ح(\d+)(?:-(\d+))?\s*(.*)$', t)   # «ح119-142 كتاب الطهارة»: the book first, then its hadiths' numbers
+        if m: t = '، '.join(x for x in (re.sub(r' \+ ?', ' و', m.group(3)), 'الأحاديث %s–%s' % m.group(1, 2) if m.group(2) else '' if m.group(3) else 'الحديث ' + m.group(1)) if x)
         sec = int(float(f.get('length') or 0))
         eps.append({'id': '%s-%03d' % (s['id'], n), 'n': n, 'title': t, 'url': 'https://archive.org/download/%s/%s' % (s['archive'], urllib.parse.quote(f['name'])),
                     'at': n, 'dur': '%d:%02d' % (sec // 60, sec % 60) if sec else ''})
