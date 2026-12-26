@@ -47,14 +47,18 @@ public class PodcastActivity extends Activity {
     /** The app's own shows, without those added on this screen. */
     static JSONArray own(Context c) { JSONArray a = load(c), out = new JSONArray(); for (int i = 0; i < a.length(); i++) if (!a.optJSONObject(i).optBoolean("mine")) out.put(a.optJSONObject(i)); return out; }
     static JSONArray load(Context c) {
+        try { JSONArray a = new JSONArray(), app = app(c); for (int i = 0; i < app.length(); i++) a.put(app.optJSONObject(i)); for (JSONObject s : mine(c)) a.put(s); return a; }   // the ones added on this screen, after the app's own
+        catch (Exception e) { JSONArray a = new JSONArray(); for (JSONObject s : mine(c)) a.put(s); return a; }
+    }
+    private static JSONArray app;   // the app's own shows, read once: the page and the phone ask for them again and again, and nobody writes in them
+    private static synchronized JSONArray app(Context c) throws Exception {
+        if (app != null) return app;
         try (java.io.InputStream in = c.getAssets().open("podcasts.json")) {
             java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
             byte[] buf = new byte[16384];
             for (int n; (n = in.read(buf)) > 0; ) b.write(buf, 0, n);
-            JSONArray a = new JSONObject(b.toString("UTF-8")).getJSONArray("shows");
-            for (JSONObject s : mine(c)) a.put(s);   // the ones added on this screen, after the app's own
-            return a;
-        } catch (Exception e) { JSONArray a = new JSONArray(); for (JSONObject s : mine(c)) a.put(s); return a; }
+            return app = new JSONObject(b.toString("UTF-8")).getJSONArray("shows");
+        }
     }
     /** «قصة النور 3 في المدينة | 38 | الشيخ فهد الجريوي» → «الحلقة ٣٨»; one with a name of its own keeps it. */
     static String label(String title) {
@@ -143,6 +147,8 @@ public class PodcastActivity extends Activity {
             hs.setHorizontalScrollBarEnabled(false);
             hs.addView(st);
             list.addView(hs, new LinearLayout.LayoutParams(-1, -2) {{ bottomMargin = 14; }});
+            final View open = st.getChildAt(show);   // the row is built again at each choice: the open one stays in sight
+            hs.addOnLayoutChangeListener((v, l0, t0, r0, b0, ol, ot, or, ob) -> hs.scrollTo(open.getLeft() - (hs.getWidth() - open.getWidth()) / 2, 0));
         }
 
         TextView name = Ui.text(this, 30, Ui.display(this), th.sand);

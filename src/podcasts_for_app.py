@@ -32,11 +32,25 @@ def archive(s):
     print(s['name'], len(eps), 'episodes', file=sys.stderr)
     return {'name': s['name'], 'by': s['by'], 'source': s['source'], 'parts': parts}
 
+feeds = {}
+def items(url):
+    """A feed's episodes, the first first (feeds give the newest first; one whose dates are all the same is in order already)."""
+    if url not in feeds:
+        its = ET.fromstring(get(url)).find('channel').findall('item')
+        at = [email.utils.parsedate_to_datetime(i.findtext('pubDate')).timestamp() for i in its if i.findtext('pubDate')]
+        feeds[url] = its[::-1] if at and at[0] > at[-1] else its
+    return feeds[url]
+def clean(s, t):
+    """The show's name and its teacher out of the episode's title (they stand above it), with the marks left between."""
+    for c in s['clean']: t = re.sub(c, ' ', t)
+    t = re.sub(r'\s+', ' ', t.replace('|', ' ')).strip(' -–:،')
+    t = re.sub(r'^\(([^()]*)\)$', r'\1', t)
+    return 'الحلقة ' + t if re.fullmatch(r'\d+', t) else t
+
 for s in src['shows']:
     if 'archive' in s: out['shows'].append(archive(s)); continue
-    ch = ET.fromstring(get(s['feed'])).find('channel')
     parts = [{'name': p[0], 'episodes': []} for p in s.get('parts', [['', '']])]
-    for it in ch.findall('item'):
+    for it in items(s['feed']):
         t = (it.findtext('title') or '').strip()
         if not all(m in t for m in s['match']): continue
         enc = it.find('enclosure')
@@ -48,6 +62,7 @@ for s in src['shows']:
         when = email.utils.parsedate_to_datetime(it.findtext('pubDate')).timestamp() if it.findtext('pubDate') else 0
         dur = it.findtext('{http://www.itunes.com/dtds/podcast-1.0.dtd}duration') or ''
         url = enc.get('url')
+        url = re.sub('^http:', 'https:', url)   # Android refuses a link without TLS (both servers have it)
         # Anchor's link redirects to the file on CloudFront (https%3A… inside it): the file's own link, the screen's
         # player then has no redirect to follow and can stream it (it fell back to downloading 50 MB first)
         m = re.search(r'/podcast/play/\d+/(https%3A.+)$', url)
@@ -58,14 +73,26 @@ for s in src['shows']:
         e = {'id': (it.findtext('guid') or url)[-40:], 'title': t, 'url': url, 'at': int(when), 'dur': dur}
         if s.get('numbered'):   # the feed's own episode numbers (from 0): the order, and «n» from 1; the title kept whole
             e['n'] = int(it.findtext('{http://www.itunes.com/dtds/podcast-1.0.dtd}episode')) + 1; e['at'] = e['n']
+        if s.get('order'):   # published in another order than its own: by the number in the title, or in the file's name
+            m = re.search(r'\d+', t if s['order'] == 'title' else url.split('?')[0].rsplit('/', 1)[1])
+            if not m: raise SystemExit('no number: ' + t + ' ' + url)
+            e['at'] = int(m.group())
+        if 'clean' in s: e['title'] = clean(s, t) or t
         parts[which]['episodes'].append(e)
     if 'parts' not in s:   # one list, in parts of «per», named by their numbers
-        eps = sorted(parts[0]['episodes'], key=lambda e: e['at']); per = s.get('per', 100)
+        eps = sorted(parts[0]['episodes'], key=lambda e: e['at'])
+        if 'clean' in s:
+            for i, e in enumerate(eps): e['n'] = i + 1   # goes on counting over the parts, and keeps the title whole
+        per = s.get('per', 100)
         ar = lambda x: str(x).translate(str.maketrans('0123456789', '٠١٢٣٤٥٦٧٨٩'))
         parts = [{'name': ar(eps[i].get('n', i + 1)) + '–' + ar(eps[min(i + per, len(eps)) - 1].get('n', min(i + per, len(eps)))), 'episodes': eps[i:i + per]} for i in range(0, len(eps), per)]
     for p in parts:
         p['episodes'].sort(key=lambda e: e['at'])
+        if 'clean' in s and 'parts' in s:
+            for i, e in enumerate(p['episodes']): e['n'] = i + 1
         print(s['name'], p['name'], len(p['episodes']), file=sys.stderr)
         if not p['episodes']: raise SystemExit('no episodes in ' + p['name'])
     out['shows'].append({'name': s['name'], 'by': s['by'], 'source': s['source'], 'parts': parts})
+ids = [e['id'] for s in out['shows'] for p in s['parts'] for e in p['episodes']]
+if len(ids) != len(set(ids)): raise SystemExit('the same id twice: ' + str({i for i in ids if ids.count(i) > 1})[:400])
 json.dump(out, open('android/app/src/main/assets/podcasts.json', 'w'), ensure_ascii=False, separators=(',', ':'))
