@@ -92,7 +92,8 @@ public class PanelService extends Service implements Panel.Actions {
         sound = new Sound(this);
         sound.changed = () -> h.post(this::drawRadio);
         sound.duaHeard = this::duaCard;
-        hush = new Hush(this, () -> stopDua("ضغطت زر المقطع التالي أو السابق"), () -> stopDua("لمست الشاشة"));
+        hush = new Hush(this, () -> quiet("ضغطت زر المقطع التالي أو السابق"), () -> quiet("لمست الشاشة"));
+        sound.voices = () -> { if (sound.praying()) hush.on(); else hush.off(); };
         Journal.bring(this);
         Journal.trim(this);
         Fuel.load(this);
@@ -625,17 +626,18 @@ public class PanelService extends Service implements Panel.Actions {
     /** The words on a large card while they are heard. A guidance running: eight seconds only, the way must not stay covered. */
     private String duaUp = "";
     private Hush hush;
-    /** A touch or the wheel's «next» or «previous»: the du'a and its card go at once, and the dhikr that waited after it does not begin. */
-    void stopDua(String why) {
-        if (sound == null || !sound.duaOn() && !DuaCard.dua()) return;
+    /** A touch or the wheel's «next» or «previous»: the adhan goes at once, or the du'a and its card go at once, and the dhikr that waited after it does not begin. */
+    void quiet(String why) {
+        if (sound == null) return;
+        if (sound.adhanOn()) { Why.note(this, "adhan", "أُوقف الأذان", why); sound.hushAdhan(); }
+        if (!sound.duaOn() && !DuaCard.dua()) return;
         if (sound.duaOn()) Why.note(this, "dua", "أُوقف الذكر", why);
         rideNext = false;
         sound.stopDua();
         DuaCard.close();
     }
     private void duaCard(String which) {
-        if (which != null) { duaCard(which, NotiListener.navigating() ? 8000 : 0); if (hush != null) hush.on(); return; }
-        if (hush != null) hush.off();
+        if (which != null) { duaCard(which, NotiListener.navigating() ? 8000 : 0); return; }
         if (!duaUp.isEmpty()) DuaCard.end();
         if (rideNext) { rideNext = false; h.postDelayed(this::ride, 3300); }
     }

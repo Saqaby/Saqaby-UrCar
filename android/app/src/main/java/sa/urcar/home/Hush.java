@@ -12,7 +12,7 @@ import android.view.View;
 import android.view.WindowManager;
 
 /**
- * While a dhikr or a du'a is heard, a touch anywhere on the screen, or the wheel's «next» or «previous», stops it at once
+ * While the adhan, a dhikr or a du'a is heard, a touch anywhere on the screen, or the wheel's «next» or «previous», stops it at once
  * (the owner). The app's own pages tell of their touches (touch); over another app a window of one dot hears that the
  * screen was touched, not where, and the touch still reaches that app. The wheel's buttons come through a media session:
  * Android gives them to the app whose sound began last.
@@ -28,7 +28,7 @@ final class Hush {
     /** From an own page, before the touch goes on to what is under it. */
     static void touch(MotionEvent e) {
         PanelService s = PanelService.live;
-        if (e.getActionMasked() == MotionEvent.ACTION_DOWN && s != null) s.stopDua("لمست الشاشة");
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN && s != null) s.quiet("لمست الشاشة");
     }
 
     void on() {
@@ -37,7 +37,7 @@ final class Hush {
             if (ms == null) {
                 ms = new MediaSession(c, "UrCarDua");
                 ms.setCallback(new MediaSession.Callback() {
-                    @Override public boolean onMediaButtonEvent(Intent i) {   // not passed on: this press is only for the dhikr
+                    @Override public boolean onMediaButtonEvent(Intent i) {   // not passed on: this press is only for what is heard
                         KeyEvent e = i.getParcelableExtra(Intent.EXTRA_KEY_EVENT);
                         if (e != null && e.getAction() == KeyEvent.ACTION_DOWN) key.run();
                         return true;

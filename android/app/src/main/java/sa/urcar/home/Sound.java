@@ -56,6 +56,11 @@ final class Sound {
         hd.postDelayed(() -> { if (adhan == mp && completion != null) completion.run(); }, ms + 2200);
     }
     private Runnable completion;
+    /** The adhan or a du'a began or ended: praying() tells. */
+    Runnable voices = () -> { };
+    boolean adhanOn() { return adhan != null; }
+    /** Stopped by the driver: what was heard before it comes back, as at its end. */
+    void hushAdhan() { if (adhan != null) completion.run(); }
 
     void playAdhan() {
         boolean wasRadio = radioOn;
@@ -74,10 +79,11 @@ final class Sound {
             adhan.setOnErrorListener((mp, w, e) -> { stopAdhan(); return true; });
             adhan.setOnPreparedListener(MediaPlayer::start);
             adhan.prepareAsync();
+            voices.run();
         } catch (Exception e) { stopAdhan(); }
     }
     void stopAdhan() {
-        if (adhan != null) { try { adhan.release(); } catch (Exception ignored) { } adhan = null; }
+        if (adhan != null) { try { adhan.release(); } catch (Exception ignored) { } adhan = null; voices.run(); }
         if (adhanFocus != null) { am.abandonAudioFocusRequest(adhanFocus); adhanFocus = null; }
     }
 
@@ -145,11 +151,12 @@ final class Sound {
             dua.prepare();
             dua.start();
             duaHeard.accept(which);
+            voices.run();
             return true;
         } catch (Exception e) { stopDua(); return false; }
     }
     void stopDua() {
-        if (dua != null) { try { dua.release(); } catch (Exception ignored) { } dua = null; duaHeard.accept(null); }
+        if (dua != null) { try { dua.release(); } catch (Exception ignored) { } dua = null; duaHeard.accept(null); voices.run(); }
         if (duaFocus != null) { am.abandonAudioFocusRequest(duaFocus); duaFocus = null; }
     }
 
