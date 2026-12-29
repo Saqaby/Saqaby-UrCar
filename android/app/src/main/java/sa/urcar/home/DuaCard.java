@@ -20,14 +20,14 @@ import android.widget.TextView;
 
 /**
  * While the riding dhikr, the travel du'a or the du'a for entering the home is heard: its words on a large card over
- * the screen (the owner), in the letter of the mushaf, as large as they fit. It leaves with the voice; a tap closes it
- * at once (the voice goes on). On one of the app's own pages it lies in that page; over another app in a window of its
+ * the screen (the owner), in the letter of the mushaf, as large as they fit. It leaves with the voice; a touch
+ * stops both at once (Hush). On one of the app's own pages it lies in that page; over another app in a window of its
  * own, when Android allows it («العرض فوق التطبيقات»).
  */
 final class DuaCard {
     private DuaCard() {}
     private static final Handler H = new Handler(Looper.getMainLooper());
-    private static View now;
+    private static View now, dua;   // dua: the card up is a du'a's, not a reminder's
 
     /** The words of each, {title, words, source}, from duas.json: riding, travel, home, leave. */
     static java.util.Map<String, String[]> texts(Context c) {
@@ -98,7 +98,10 @@ final class DuaCard {
     static boolean show(Context c, String[] d, boolean day, ViewGroup host, long most) {
         View card = view(host != null ? host.getContext() : c, d, day);
         card.setOnClickListener(v -> drop());
-        return place(c, card, host, most, Math.round(c.getResources().getDisplayMetrics().widthPixels * .88f), false);
+        // over another app a touch beside it closes it too; an own page tells of its touches itself
+        boolean up = place(c, card, host, most, Math.round(c.getResources().getDisplayMetrics().widthPixels * .88f), host == null);
+        if (up) dua = card;
+        return up;
     }
     /** A card in the middle of the screen, in place of the one that is up. outside: a touch anywhere but on it takes it away at once (and still reaches what is there). */
     @android.annotation.SuppressLint("ClickableViewAccessibility")
@@ -143,11 +146,14 @@ final class DuaCard {
     }
     static void drop() {
         View card = now;
-        now = null;
+        now = dua = null;
         if (card == null) return;
         card.animate().cancel();
         if (card.getParent() instanceof ViewGroup) ((ViewGroup) card.getParent()).removeView(card);
         else if (card.getParent() != null) try { ((WindowManager) card.getContext().getSystemService(Context.WINDOW_SERVICE)).removeViewImmediate(card); } catch (Exception ignored) { }
     }
     static boolean up() { return now != null; }
+    static boolean dua() { return now != null && now == dua; }
+    /** Touched: gone, once the card itself has taken that touch, so that it presses nothing under it. */
+    static void close() { View card = now; if (card != null && card == dua) H.postDelayed(() -> { if (now == card) drop(); }, 120); }
 }

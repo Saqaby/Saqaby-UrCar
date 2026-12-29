@@ -33,6 +33,7 @@ public class LibraryActivity extends Activity {
     private final java.util.List<Object[]> rows = new java.util.ArrayList<>();   // {reciter id, progress text, delete cell, download icon}
     private JSONArray rec, sur;
 
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) { Hush.touch(e); return super.dispatchTouchEvent(e); }
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         th = new Ui.Theme(PanelService.live != null && PanelService.live.dayNow());

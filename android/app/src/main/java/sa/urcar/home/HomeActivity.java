@@ -246,6 +246,7 @@ public class HomeActivity extends Activity {
      * goes to the next or the previous track. From the moment they are seen, what is under them is not pressed.
      */
     @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+        Hush.touch(e);
         if (freeze.touch(e, homePanel != null)) return true;
         if (last != null) last.recycle();
         last = android.view.MotionEvent.obtain(e);

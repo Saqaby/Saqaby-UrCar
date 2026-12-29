@@ -28,6 +28,7 @@ public class PrompterActivity extends Activity {
     private WebView web;
     private PermissionRequest pending;
 
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) { Hush.touch(e); return super.dispatchTouchEvent(e); }
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         FrameLayout root = new FrameLayout(this);

@@ -38,6 +38,7 @@ public class DemoActivity extends Activity {
         }
     };
 
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) { Hush.touch(e); return super.dispatchTouchEvent(e); }
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         PanelService s = PanelService.live;

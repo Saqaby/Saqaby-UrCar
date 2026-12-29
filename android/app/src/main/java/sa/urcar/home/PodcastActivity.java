@@ -72,6 +72,7 @@ public class PodcastActivity extends Activity {
     /** An episode with its own number («n», archive.org) keeps its title as it is; a feed's is shortened by label(). */
     static String name(JSONObject e) { return e.has("n") ? Ui.ar(e.optString("title")) : label(e.optString("title")); }
 
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) { Hush.touch(e); return super.dispatchTouchEvent(e); }
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         th = new Ui.Theme(PanelService.live != null && PanelService.live.dayNow());

@@ -117,6 +117,7 @@ final class Sound {
     private MediaPlayer dua;
     /** The adhan, or a du'a, is heard. */
     boolean praying() { return adhan != null || dua != null; }
+    boolean duaOn() { return dua != null; }
     private AudioFocusRequest duaFocus;
     /** Which du'a is heard now; null: it ended. */
     java.util.function.Consumer<String> duaHeard = w -> { };

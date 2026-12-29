@@ -92,6 +92,7 @@ public class PanelService extends Service implements Panel.Actions {
         sound = new Sound(this);
         sound.changed = () -> h.post(this::drawRadio);
         sound.duaHeard = this::duaCard;
+        hush = new Hush(this, () -> stopDua("ضغطت زر المقطع التالي أو السابق"), () -> stopDua("لمست الشاشة"));
         Journal.bring(this);
         Journal.trim(this);
         Fuel.load(this);
@@ -124,6 +125,7 @@ public class PanelService extends Service implements Panel.Actions {
         Remote.end();
         Odo.keep(this);
         sound.release();
+        if (hush != null) hush.release();
         if (strip != null) strip.show(false);
         khatma.stop();
         library.stop();
@@ -622,8 +624,18 @@ public class PanelService extends Service implements Panel.Actions {
     }
     /** The words on a large card while they are heard. A guidance running: eight seconds only, the way must not stay covered. */
     private String duaUp = "";
+    private Hush hush;
+    /** A touch or the wheel's «next» or «previous»: the du'a and its card go at once, and the dhikr that waited after it does not begin. */
+    void stopDua(String why) {
+        if (sound == null || !sound.duaOn() && !DuaCard.dua()) return;
+        if (sound.duaOn()) Why.note(this, "dua", "أُوقف الذكر", why);
+        rideNext = false;
+        sound.stopDua();
+        DuaCard.close();
+    }
     private void duaCard(String which) {
-        if (which != null) { duaCard(which, NotiListener.navigating() ? 8000 : 0); return; }
+        if (which != null) { duaCard(which, NotiListener.navigating() ? 8000 : 0); if (hush != null) hush.on(); return; }
+        if (hush != null) hush.off();
         if (!duaUp.isEmpty()) DuaCard.end();
         if (rideNext) { rideNext = false; h.postDelayed(this::ride, 3300); }
     }

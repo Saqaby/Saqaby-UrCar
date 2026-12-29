@@ -32,6 +32,7 @@ abstract class PageActivity extends Activity {
     /** Everything on the page, again. */
     abstract void build();
 
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) { Hush.touch(e); return super.dispatchTouchEvent(e); }
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         Ui.palette(this);

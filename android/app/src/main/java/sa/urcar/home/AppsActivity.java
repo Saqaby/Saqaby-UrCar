@@ -18,6 +18,7 @@ import java.util.List;
 
 /** «التطبيقات»: every app that can be opened, alphabetically, six to a row. */
 public class AppsActivity extends Activity {
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) { Hush.touch(e); return super.dispatchTouchEvent(e); }
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         Ui.Theme th = new Ui.Theme(false);
