@@ -485,6 +485,7 @@ public class PanelService extends Service implements Panel.Actions {
                     tripStart = Prefs.of(this).getLong("trip_start", 0);
                     tripKm = Prefs.of(this).getFloat("trip_km", 0);
                     if (tripStart == 0) tripStart = now;   // a trip from before this version: counted from now
+                    owed = Prefs.of(this).getInt("dua_owed", 0);
                     if (!Guest.skipsTrips(this)) journal.resume(tripStart, lastMoveAt, now, l.getLatitude(), l.getLongitude(), Guest.on(this));
                 }
             }
@@ -500,24 +501,11 @@ public class PanelService extends Service implements Panel.Actions {
                 if (suggest != null) way.toward((Double) suggest[1], (Double) suggest[2], now);
                 if (suggest != null) Why.note(this, "guess", "اقتُرحت وجهة", "رحلاتك السابقة من هذا المكان في مثل هذا الوقت");
                 else if (Smart.on(this, "predict", true)) Why.note(this, "guess", "لم تُقترح وجهة", "لا نمط واضح في الرحلات من هذا المكان");
-                if (Prefs.of(this).getBoolean("khatma_auto", true) && !Guest.hidesSound(this) && !khatma.on && !sound.radioOn) {
-                    h.postDelayed(() -> {   // after the dhikr, and only if nothing else is playing
-                        if (khatma.on || Guest.hidesSound(this)) return;
-                        if (!sound.radioOn && !library.on() && !othersPlay()) { khatma.start(); Why.note(this, "khatma", "بدأت الختمة", "بدأت رحلة ولا صوت آخر يعمل"); }   // YouTube loading counts as playing
-                        else Why.note(this, "khatma", "لم تبدأ الختمة", "صوت آخر يعمل");
-                    }, leaving ? 42_000 : 20_000);
-                }
                 remind.trip(now);
-                duaUntil = now + 60_000;
-                duaKind = "riding";   // the travel du'a has its own moment: travelTick
-                if (!leaving) h.postDelayed(this::ride, 1500);
+                owe(RIDE);
             }
-            if (leaving) {   // first the du'a for leaving the home, then the riding dhikr if a trip starts
-                final boolean trip = tripStart == now;
-                duaUntil = now + 60_000;
-                duaKind = "leave";
-                h.postDelayed(() -> leave(trip), 1500);
-            }
+            if (leaving) owe(owed | LEAVE);
+            if (owed != 0 && Math.round(m.kmh) >= DUA_KMH) duas(now);
             lastMoveAt = now;
             journal.moved(now);
         }
@@ -535,6 +523,30 @@ public class PanelService extends Service implements Panel.Actions {
         }
     }
 
+    /** The du'as of setting out wait for this speed (the owner): the GPS, just switched on, can take a car at rest for one that
+     *  moves. Until then they are owed, over a restart of the screen too: a false move does not use them up. */
+    private static final int DUA_KMH = 20, RIDE = 1, LEAVE = 2;
+    private int owed;
+    private void owe(int what) { if (owed != what) Prefs.of(this).edit().putInt("dua_owed", owed = what).apply(); }
+    /** First the du'a for leaving the home, then the riding dhikr if a trip started, then the khatma. */
+    private void duas(long now) {
+        final boolean trip = (owed & RIDE) != 0, leaving = (owed & LEAVE) != 0;
+        owe(0);
+        duaUntil = now + 60_000;
+        duaKind = leaving ? "leave" : "riding";   // the travel du'a has its own moment: travelTick
+        if (leaving) h.postDelayed(() -> leave(trip), 1500); else h.postDelayed(this::ride, 1500);
+        if (trip) khatmaAfter(leaving ? 42_000 : 20_000);
+    }
+    private void khatmaAfter(long wait) {
+        if (Prefs.of(this).getBoolean("khatma_auto", true) && !Guest.hidesSound(this) && !khatma.on && !sound.radioOn) {
+            h.postDelayed(() -> {   // after the dhikr, and only if nothing else is playing
+                if (khatma.on || Guest.hidesSound(this)) return;
+                if (!sound.radioOn && !library.on() && !othersPlay()) { khatma.start(); Why.note(this, "khatma", "بدأت الختمة", "بدأت رحلة ولا صوت آخر يعمل"); }   // YouTube loading counts as playing
+                else Why.note(this, "khatma", "لم تبدأ الختمة", "صوت آخر يعمل");
+            }, wait);
+        }
+    }
+
     /** Leaving the home: moving again after 5 minutes or more at it, so a short stay counts too (a trip needs 25). */
     private static final long LEAVE_MS = 5 * 60_000L;
     /** Is the car at the saved home (200 m), or was it when last heard of: the first fix can come when it is already on its way? */
@@ -546,7 +558,7 @@ public class PanelService extends Service implements Panel.Actions {
     }
     private void ride() {
         duaKind = "riding";
-        saidDua("ذكر الركوب", "تحركت السيارة بعد وقوف ٢٥ دقيقة أو أكثر");
+        saidDua("ذكر الركوب", "بلغت السرعة ٢٠ كم/س بعد وقوف ٢٥ دقيقة أو أكثر");
         if (Prefs.of(this).getBoolean("dua_sound", true)) sound.playDua("riding", Prefs.of(this).getFloat("adhan_vol", 1f));
     }
     /** As long as it is heard (the app's recording or the owner's); not heard (sound off, the adhan on), a silent card for 13 seconds (8 while guiding). */
@@ -557,7 +569,7 @@ public class PanelService extends Service implements Panel.Actions {
         Why.note(this, "dua", (heard ? "بدأ " : "كُتب ") + name + (heard ? "" : " بلا صوت"), why + (heard ? "" : "، والصوت متوقف في الإعدادات"));
     }
     private void leave(boolean trip) {
-        saidDua("دعاء الخروج من المنزل", "تحركت السيارة من عند البيت بعد وقوف ٥ دقائق أو أكثر");
+        saidDua("دعاء الخروج من المنزل", "خرجت السيارة من عند البيت بعد وقوف ٥ دقائق أو أكثر، وبلغت السرعة ٢٠ كم/س");
         sound.stopDua();
         rideNext = false;
         if (Prefs.of(this).getBoolean("dua_sound", true) && sound.playDua("leave", Prefs.of(this).getFloat("adhan_vol", 1f))) rideNext = trip;

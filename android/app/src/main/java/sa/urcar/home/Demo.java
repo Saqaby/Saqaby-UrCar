@@ -63,7 +63,7 @@ final class Demo {
             case "prayer": near(PrayerMath.ASR, -12); note = "قبل الأذان بنصف ساعة يظهر شريط الصلاة ويبرز زر المسجد."; break;
             case "iqama": near(PrayerMath.ASR, 6); target = s.speed = 0; s.stoodAt = s.now - 60_000; note = "بعد الأذان يُعدّ وقت الإقامة بحسب مسجدك في الإعدادات. الأذان نفسه لا يُرفع هنا."; break;
             case "mosque": near(PrayerMath.ASR, 5); target = 60; s.limit = 60; s.mosqueKm = "٢٫١ كم"; s.mosqueMin = 3; note = "مسجد أمامك في طريقك قرب الصلاة، والوقتان بلا حكم: القرار لك."; break;
-            case "start": target = 35; s.speed = 0; km = 0; tripAt = s.now; s.quote = duas.get("riding"); card = "dua:riding"; note = "عند أول حركة بعد وقوف ٢٥ دقيقة: ذكر الركوب. صوته لا يُشغّل هنا."; break;
+            case "start": target = 35; s.speed = 0; km = 0; tripAt = s.now; s.quote = duas.get("riding"); card = "dua:riding"; note = "حين تبلغ السرعة ٢٠ كم/س بعد وقوف ٢٥ دقيقة: ذكر الركوب. صوته لا يُشغّل هنا."; break;
             case "travel": target = 120; s.limit = 120; km = 41; tripAt = s.now - 31 * 60_000L; s.quote = duas.get("travel"); card = "dua:travel"; note = "مرة واحدة حين تبتعد ٤٠ كم عن البيت."; break;
             case "city": target = 90; s.limit = 100; card = "city:الخبر"; note = "ترحيب بالمدينة عند دخولها، مرة كل ٣ ساعات على الأكثر."; break;
             case "home": target = 0; s.speed = 20; s.home = -1; card = "dua:home"; note = "دعاء دخول المنزل حين تقف عند البيت بعد رحلة."; break;
