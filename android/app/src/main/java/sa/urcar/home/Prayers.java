@@ -15,8 +15,8 @@ import android.widget.TextView;
 
 /**
  * The prayer's card opened to the whole screen: what is left to the next adhan (or to the iqama, after one) in numerals
- * read at a glance, and the day's five times. Each design its own way: «العصري» a disc like the home's wheel, its blocks
- * lit as the wait goes, beside five rounded bars; the classic a gold line under the count and five niches in a row.
+ * read at a glance, and the day's five times. Each design its own way: «العصري» a fine glowing ring that closes as the
+ * wait goes, beside five pillars as tall as the sun stands at each; the classic a gold line under the count and five niches in a row.
  * A tap anywhere or «رجوع» closes it.
  */
 final class Prayers extends FrameLayout {
@@ -24,7 +24,7 @@ final class Prayers extends FrameLayout {
     private final Ui.Theme th;
     private final float u;
     private final View face;
-    private TextView[] say;
+    private float grow = 1;
     private Scene.Prayer now;
 
     Prayers(Context c, boolean light, Runnable close) {
@@ -37,11 +37,17 @@ final class Prayers extends FrameLayout {
         setOnClickListener(v -> close.run());
         face = new Face(c);
         if (youth) {
-            Round.Page page = new Round.Page(c, th, close);
-            page.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR, Ui.block(th)));   // its shape is the disc
-            page.stage.addView(face, new LayoutParams(-1, -1));
-            say = page.say(th);
-            addView(page, new LayoutParams(-1, -1));
+            setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR, Ui.block(th)));
+            addView(face, new LayoutParams(-1, -1));
+            int z = Math.round(11.6f * u);   // the way back in the corner the ring leaves, at the driver's end
+            LayoutParams l = new LayoutParams(z, z, Gravity.BOTTOM | (right ? Gravity.RIGHT : Gravity.LEFT));
+            l.leftMargin = l.rightMargin = l.bottomMargin = Math.round(3 * u);
+            addView(Round.ball(c, Ui.Icon.BACK, th.sandInk, th.sand, z, "رجوع", close), l);
+            android.animation.ValueAnimator a = android.animation.ValueAnimator.ofFloat(0, 1);   // once, as it opens
+            a.setDuration(650);
+            a.setInterpolator(new android.view.animation.DecelerateInterpolator(2));
+            a.addUpdateListener(v -> { grow = (float) v.getAnimatedValue(); face.invalidate(); });
+            a.start();
         } else {
             Ui.ground(this, th);
             addView(face, new LayoutParams(-1, -1));
@@ -63,13 +69,8 @@ final class Prayers extends FrameLayout {
         PanelService s = PanelService.live;
         now = s == null ? null : s.prayerNow();
         if (now == null) return;
-        if (say != null) {
-            set(say[0], now.then.isEmpty() ? now.date : now.then);
-            set(say[1], now.then.isEmpty() ? now.line : now.date + "، " + now.line);
-        }
         face.invalidate();
     }
-    private static void set(TextView t, String s) { if (!s.contentEquals(t.getText())) t.setText(s); }
     private final Runnable tick = new Runnable() { @Override public void run() { fill(); postDelayed(this, 1000 - System.currentTimeMillis() % 1000); } };
     @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); post(tick); }
     @Override protected void onDetachedFromWindow() { removeCallbacks(tick); super.onDetachedFromWindow(); }
@@ -78,7 +79,7 @@ final class Prayers extends FrameLayout {
         private final Paint q = new Paint(Paint.ANTI_ALIAS_FLAG), t = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Typeface big = Ui.display(getContext()), mid = Ui.medium(getContext()), reg = Ui.regular(getContext());
         Face(Context c) { super(c); }
-        @Override protected void onDraw(Canvas c) { if (now == null) return; if (youth) disc(c); else niches(c); }
+        @Override protected void onDraw(Canvas c) { if (now == null) return; if (youth) ring(c); else niches(c); }
 
         /** One line, its middle at y, no wider than room. */
         private void text(Canvas c, String s, float x, float y, float size, float room, int color, Typeface f, Paint.Align al) {
@@ -91,41 +92,91 @@ final class Prayers extends FrameLayout {
         }
 
         // ---------------------------------------------------------------- «العصري»
-        private void disc(Canvas c) {
-            float w = getWidth(), h = getHeight(), gap = 1.8f * u, in = 3 * u, r = Math.min(h / 2 - in * .7f, w * .25f), y = h / 2, x = right ? w - in - r : in + r;
-            Ui.Theme s = light ? new Ui.Theme(true).on(Ui.SPEED) : new Ui.Theme(true);   // by night light, as the home's wheel, and dimmed late as it is
-            int[] b = light ? Ui.block(s) : new int[]{Ui.mix(0xffffffff, s.sand, .05f), Ui.mix(0xffffffff, s.sand, .16f)};
-            if (!light) for (int i = 0; i < 2; i++) b[i] = Ui.mix(b[i], 0xff000000, .2f * now.late);
+        /** The pillars' heights, of the tallest: the sun at its noon, low at the two ends of the day. */
+        private final float[] high = {.6f, 1, .84f, .66f, .54f};
+        private void ring(Canvas c) {
+            float w = getWidth(), h = getHeight(), in = 3 * u, r = Math.min(h * .4f, w * .235f), m = h / 2 - r, y = h / 2, x = right ? w - m - r : m + r;
+            boolean vivid = Ui.vivid();
+            int from = vivid ? th.sand : Ui.mix(th.sand, light ? 0xff000000 : 0xffffffff, light ? .12f : .5f), to = vivid ? 0xffff6f9f : light ? Ui.mix(th.sand, 0xffffffff, .4f) : th.sand;
+            // ---- its light on the ground, then its face
             q.setStyle(Paint.Style.FILL); q.setColor(0xff000000);
-            q.setShader(new LinearGradient(0, y - r, 0, y + r, b[0], b[1], Shader.TileMode.CLAMP));
+            q.setShader(new android.graphics.RadialGradient(x, y, r * 1.6f, new int[]{Ui.alpha(th.sand, light ? .3f : .34f), Ui.alpha(th.sand, light ? .2f : .2f), Ui.alpha(th.sand, 0)}, new float[]{0, .6f, 1}, Shader.TileMode.CLAMP));
+            c.drawCircle(x, y, r * 1.6f, q);
+            int face0 = light && !vivid ? 0xffffffff : Ui.mix(th.top, light ? 0xffffffff : 0xff000000, light ? .1f : .2f), face1 = light && !vivid ? Ui.mix(0xffffffff, th.sand, .08f) : Ui.mix(th.foot, 0xff000000, light ? .12f : .42f);
+            q.setShader(new LinearGradient(0, y - r, 0, y + r, face0, face1, Shader.TileMode.CLAMP));
             c.drawCircle(x, y, r, q);
             q.setShader(null);
-            float ar = r * .87f;
+            // ---- the wait, from the top round
+            float ar = r * .9f, wide = r * .055f, sweep = 360 * Math.max(.004f, Math.min(1, now.way)) * grow;
             RectF arc = new RectF(x - ar, y - ar, x + ar, y + ar);
-            q.setStyle(Paint.Style.STROKE); q.setStrokeWidth(r * .11f); q.setStrokeCap(Paint.Cap.BUTT);
-            int n = 60;
-            for (int i = 0; i < n; i++) {   // the whole round, from the top
-                boolean lit = i < Math.round(n * now.way);
-                q.setColor(lit ? light ? Ui.heat(s, i / (n - 1f)) : Ui.vivid() ? Ui.mix(s.sand, 0xffe0246e, i / (n - 1f)) : s.sand : light ? s.line : Ui.alpha(s.sand, .18f));
-                c.drawArc(arc, -90 + i * 6 + 1, 4, false, q);
-            }
-            q.setStyle(Paint.Style.FILL);
-            text(c, now.over, x, y - r * .43f, r * .15f, r * 1.2f, s.sand, mid, Paint.Align.CENTER);
-            text(c, now.big, x, y + r * .02f, r * .66f, r * 1.36f, s.fg, big, Paint.Align.CENTER);
-            text(c, now.under, x, y + r * .47f, r * .13f, r * 1.1f, light ? s.muted : s.fg, mid, Paint.Align.CENTER);
-            // ---- the day's five, each a bar as round as the home's buttons
-            float a = right ? in : x + r + in * 1.4f, e = right ? x - r - in * 1.4f : w - in, top = y - r, tall = (2 * r - 4 * gap) / 5;
+            q.setStyle(Paint.Style.STROKE); q.setStrokeWidth(wide); q.setColor(Ui.alpha(th.sand, .16f));
+            c.drawCircle(x, y, ar, q);
+            c.save();
+            c.rotate(-90, x, y);
+            q.setStrokeCap(Paint.Cap.ROUND); q.setColor(0xff000000);
+            q.setShader(new android.graphics.SweepGradient(x, y, new int[]{from, to, to, from}, new float[]{0, Math.max(.02f, sweep / 360 * .96f), .97f, 1}));   // the round cap before the top in the first colour
+            c.drawArc(arc, 0, sweep, false, q);
+            q.setShader(null); q.setStrokeCap(Paint.Cap.BUTT); q.setStyle(Paint.Style.FILL);
+            c.restore();
+            double a = Math.toRadians(sweep - 90);
+            float bx = x + (float) Math.cos(a) * ar, by = y + (float) Math.sin(a) * ar, b = r * .078f;
+            q.setColor(Ui.alpha(to, .28f)); c.drawCircle(bx, by, b * 1.75f, q);
+            q.setColor(light && !vivid ? th.sand : 0xffffffff); c.drawCircle(bx, by, b, q);
+            q.setColor(light && !vivid ? 0xffffffff : to); c.drawCircle(bx, by, b * .45f, q);
+            text(c, now.over, x, y - r * .42f, r * .145f, r * 1.2f, th.sand, mid, Paint.Align.CENTER);
+            text(c, now.big, x, y + r * .02f, r * .7f, r * 1.42f, th.fg, big, Paint.Align.CENTER);
+            text(c, now.under, x, y + r * .44f, r * .12f, r * 1.1f, th.muted, mid, Paint.Align.CENTER);
+            // ---- the day's five: from the right, as it is read; the one spoken of wider and in the accent
+            float l = right ? in : x + r + 5 * u, e = right ? x - r - 5 * u : w - in, gap = 1.6f * u, more = 1.4f;
+            float foot = h - 13.5f * u, tall = foot - (now.then.isEmpty() ? 5 : 15) * u, one = (e - l - 4 * gap) / (now.hot < 0 ? 5 : 4 + more), at = e;
+            if (!now.then.isEmpty()) text(c, now.then, e - .6f * u, 8 * u, 4.4f * u, e - l, th.fg, mid, Paint.Align.RIGHT);
             for (int i = 0; i < 5; i++) {
-                boolean hot = i == now.hot;
-                float yy = top + i * (tall + gap), my = yy + tall / 2;
-                q.setColor(hot ? th.sand : th.panel2);
-                if (!hot && i < now.past) q.setAlpha(120);
-                c.drawRoundRect(new RectF(a, yy, e, yy + tall), tall / 2, tall / 2, q);
-                q.setAlpha(255);
-                int name = hot ? th.sandInk : i < now.past ? th.muted : th.fg;
-                text(c, now.names[i], e - tall * .5f, my, 5.4f * u, (e - a) * .48f, name, hot ? big : mid, Paint.Align.RIGHT);
-                text(c, now.times[i], a + tall * .5f, my, 7 * u, (e - a) * .42f, name, big, Paint.Align.LEFT);
+                boolean hot = i == now.hot, over = !hot && i < now.past;
+                float pw = hot ? one * more : one, ph = tall * high[i] * (.55f + .45f * grow), cx = at - pw / 2, top = foot - ph, round = one * .42f;
+                RectF box = new RectF(at - pw, top, at, foot);
+                q.setColor(0xff000000);
+                q.setShader(hot ? new LinearGradient(0, top, 0, foot, from, vivid ? Ui.mix(th.sand, to, .55f) : th.sand, Shader.TileMode.CLAMP)
+                        : new LinearGradient(0, top, 0, foot, Ui.alpha(vivid ? 0xffffffff : th.sand, over ? .1f : light ? .24f : .3f), Ui.alpha(vivid ? 0xffffffff : th.sand, over ? .05f : .09f), Shader.TileMode.CLAMP));
+                c.drawRoundRect(box, round, round, q);
+                q.setShader(null);
+                int ink = hot ? th.sandInk : over ? th.muted : th.fg;
+                float s = Math.min(one * .3f, 5 * u);
+                sign(c, i, cx, top + round * .5f + s * 1.35f, hot ? s * 1.2f : s, hot ? th.sandInk : over ? th.muted : th.sand);
+                text(c, now.names[i], cx, foot - 13.6f * u, (hot ? 4.4f : 3.7f) * u, pw * .84f, hot || over ? ink : th.muted, mid, Paint.Align.CENTER);
+                text(c, now.times[i].substring(0, now.times[i].indexOf(' ')), cx, foot - 6.8f * u, (hot ? 7.2f : 5.4f) * u, pw * .84f, ink, big, Paint.Align.CENTER);
+                at -= pw + gap;
             }
+            text(c, now.date + "، " + now.line, (l + e) / 2, h - 6.4f * u, 3.1f * u, e - l, th.muted, reg, Paint.Align.CENTER);
+        }
+        /** The sky at each: the dawn's half sun, the noon's whole one, the afternoon's half lit, the sunset's going under, the moon. */
+        private void sign(Canvas c, int i, float x, float y, float s, int color) {
+            q.setColor(color); q.setStrokeWidth(s * .15f); q.setStrokeCap(Paint.Cap.ROUND);
+            float r = s * .46f;
+            q.setStyle(Paint.Style.FILL);
+            if (i == 4) {
+                Path a = new Path(), b = new Path();
+                a.addCircle(x, y, s * .8f, Path.Direction.CW); b.addCircle(x + s * .42f, y - s * .26f, s * .68f, Path.Direction.CW);
+                a.op(b, Path.Op.DIFFERENCE);
+                c.drawPath(a, q);
+            } else {
+                boolean low = i == 0 || i == 3;
+                float cy = low ? y + s * .3f : y;
+                if (i == 1) c.drawCircle(x, cy, r, q);
+                if (i == 2) c.drawArc(new RectF(x - r, cy - r, x + r, cy + r), 90, 180, true, q);
+                if (i == 3) c.drawArc(new RectF(x - r, cy - r, x + r, cy + r), 180, 180, true, q);
+                q.setStyle(Paint.Style.STROKE);
+                if (i == 2) c.drawCircle(x, cy, r - s * .07f, q);
+                if (i == 0) c.drawArc(new RectF(x - r, cy - r, x + r, cy + r), 180, 180, false, q);
+                for (int k = 0; k < 8; k++) {
+                    if (low && k > 0 && k < 4) continue;   // under the horizon
+                    if (low && k % 4 == 0) continue;
+                    double a = Math.PI / 4 * k;
+                    float dx = (float) Math.cos(a), dy = (float) Math.sin(a);
+                    c.drawLine(x + dx * s * .74f, cy + dy * s * .74f, x + dx * s, cy + dy * s, q);
+                }
+                if (low) c.drawLine(x - s, cy + s * .24f, x + s, cy + s * .24f, q);
+            }
+            q.setStyle(Paint.Style.FILL); q.setStrokeCap(Paint.Cap.BUTT);
         }
 
         // ---------------------------------------------------------------- the classic

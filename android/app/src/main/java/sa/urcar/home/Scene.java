@@ -131,7 +131,7 @@ final class Scene {
         String over, big, under, then = "", date, line;
         final String[] names = new String[5], times = new String[5];
         int hot = -1, past;   // the one it speaks of; how many before it are over
-        float way, late;
+        float way;
     }
     Prayer prayer(long now) {
         day.ensure(now);
@@ -162,7 +162,6 @@ final class Scene {
         String in = day.placeName(), ram = day.ramadan(now);
         r.date = Day.weekday(now) + "، " + Day.hijriText(now);
         r.line = day.ramadanDays(now) < 0 ? ram : "الشروق " + Day.clockOf(day.at(PrayerMath.SUNRISE)) + (in.isEmpty() ? "" : "، " + in);
-        r.late = lateNow(now);
         return r;
     }
     /** «٣:٥٩», and the minutes alone under an hour («٠:٠٨» is a heap of dots): no word under it (the owner). */
