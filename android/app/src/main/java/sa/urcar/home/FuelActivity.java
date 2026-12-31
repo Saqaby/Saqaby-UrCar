@@ -15,6 +15,8 @@ public class FuelActivity extends FormPage {
     private boolean fresh, here;        // a new one; its place to be kept as a station
     private double odo0;
     private String litres = "", amount = "", price = "", odo = "";
+    private char made;                  // which of the two the price gave: 'l' the litres, 'a' the money; 0: neither
+    private boolean filling;            // its field is being filled, not typed in
 
     @Override protected void onCreate(Bundle b) { super.onCreate(b); if (!isFinishing() && getIntent().getBooleanExtra("add", false)) add(); }
     @Override protected void onResume() { super.onResume(); if (!isFinishing()) load(); }
@@ -28,14 +30,14 @@ public class FuelActivity extends FormPage {
         fresh = true;
         f.at = now;
         f.odo = odo0 = Odo.now(this);
-        if (last != null) { f.grade = last.grade; f.price = last.price; }
+        if (last != null) { f.grade = last.grade; f.price = Fuel.price(last.grade); }   // the price stays until its owner changes it
         Parked p = PanelService.live == null ? null : PanelService.live.placeHere();
         here = p != null && !p.old() && !p.wide() && PanelService.live.m.standing(now);
         if (here) { f.lat = p.lat; f.lon = p.lon; Fuel.Fill s = Fuel.station(p.lat, p.lon, now); if (s != null) f.station = s.station; }
         texts();
     }
     private void change(Fuel.Fill f) { edit = f; fresh = false; here = f.lat < 90; odo0 = f.odo; texts(); build(); }
-    private void texts() { litres = put(edit.litres, 2); amount = put(edit.amount, 2); price = put(edit.price, 3); odo = edit.odo < 0 ? "" : put(Odo.shown(this, edit.odo), 0); }
+    private void texts() { made = 0; litres = put(edit.litres, 2); amount = put(edit.amount, 2); price = put(edit.price, 3); odo = edit.odo < 0 ? "" : put(Odo.shown(this, edit.odo), 0); }
 
     // ---------------------------------------------------------------- the log
     private void list() {
@@ -81,15 +83,26 @@ public class FuelActivity extends FormPage {
     // ---------------------------------------------------------------- writing one
     private void write() {
         final Fuel.Fill f = edit;
-        frame(fresh ? "تعبئة جديدة" : "تعديل التعبئة", "اكتب اثنين من الثلاثة، ويُحسب الثالث");
+        frame(fresh ? "تعبئة جديدة" : "تعديل التعبئة", "اكتب المبلغ أو اللترات، ويُحسب الآخر من سعر اللتر");
         act(Ui.Icon.DONE, "احفظ", true, this::save);
         act(Ui.Icon.BACK, "إلغاء", false, () -> { edit = null; load(); build(); });
         LinearLayout col = column(), a = line(col);
-        field(a, "المبلغ (" + Odo.money(this) + ")", amount, "١٠٠", true, 1, s -> amount = s);
-        field(a, "اللترات", litres, "٤٢٫٩", true, 1, s -> litres = s);
-        field(a, "سعر اللتر", price, "٢٫٣٣", true, 1, s -> price = s);
+        final android.widget.EditText p = field(a, "سعر اللتر", price, "٢٫٣٣", true, 1, s -> price = s),
+                m = field(a, "المبلغ (" + Odo.money(this) + ")", amount, "١٠٠", true, 1, s -> amount = s),
+                l = field(a, "أو اللترات", litres, "٤٢٫٩", true, 1, s -> litres = s);
+        Runnable show = () -> {
+            filling = true;
+            if (made == 'l' && !litres.contentEquals(l.getText())) l.setText(litres);
+            if (made == 'a' && !amount.contentEquals(m.getText())) m.setText(amount);
+            filling = false;
+            l.setTextColor(made == 'l' ? th.sand : th.fg); m.setTextColor(made == 'a' ? th.sand : th.fg);   // the worked out one in the accent
+        };
+        show.run();
+        hear(p, s -> { price = s; work(); show.run(); });
+        hear(m, s -> { amount = s; made = num(price) > 0 ? 'l' : 0; work(); show.run(); });
+        hear(l, s -> { litres = s; made = num(price) > 0 ? 'a' : 0; work(); show.run(); });
         LinearLayout g = group(col, "");
-        for (String x : Fuel.GRADES) g.addView(choose(x, f.grade.equals(x), () -> { if (!f.grade.equals(x)) price = ""; f.grade = x; if (all != null) for (Fuel.Fill o : all) if (o.grade.equals(x) && o.price > 0) { price = put(o.price, 3); break; } }));
+        for (String x : Fuel.GRADES) g.addView(choose(x, f.grade.equals(x), () -> { if (f.grade.equals(x)) return; f.grade = x; price = put(Fuel.price(x), 3); work(); }));
         g.addView(new View(this), new LinearLayout.LayoutParams(px(3), 1));
         g.addView(choose("الخزان كامل", f.full, () -> f.full = true));
         g.addView(choose("جزء منه", !f.full, () -> f.full = false));
@@ -103,12 +116,26 @@ public class FuelActivity extends FormPage {
         if (f.lat < 90) r.addView(choose("اسألني هنا مرة أخرى", here, () -> here = !here));
         col.addView(words("«نسيت تعبئة قبلها» تمنع حساب متوسط خاطئ." + (f.lat < 90 ? " و«اسألني هنا» يحفظ مكان المحطة على الشاشة ليعرض الاختصار حين تقف عندها." : ""), 2.5f, th.muted, false), new LinearLayout.LayoutParams(-1, -2) {{ topMargin = px(1.4f); }});
     }
+    /** The price with the money gives the litres, and with the litres the money; the last of the two typed is the one kept. */
+    private void work() {
+        double p = num(price), a = num(amount), l = num(litres);
+        if (made == 0 && p > 0) made = a > 0 ? 'l' : l > 0 ? 'a' : 0;
+        if (made == 'l') litres = p > 0 && a > 0 ? put(a / p, 2) : "";
+        if (made == 'a') amount = p > 0 && l > 0 ? put(l * p, 2) : "";
+    }
+    private void hear(android.widget.EditText in, java.util.function.Consumer<String> to) {
+        in.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void afterTextChanged(android.text.Editable s) { if (!filling) to.accept(s.toString()); }
+        });
+    }
     private void save() {
         keep();
         final Fuel.Fill f = edit;
         double l = num(litres), a = num(amount), p = num(price), o = num(odo);
-        // two of the three give the third; of all three typed, the money and the litres are what the pump said
-        if (l > 0 && a > 0) p = a / l; else if (a > 0 && p > 0) l = a / p; else if (l > 0 && p > 0) a = l * p;
+        // whole again from what was typed, not from the two digits shown; the price stays as written, and is worked out only when it was not
+        if (a > 0 && p > 0 && (made == 'l' || l <= 0)) l = a / p; else if (l > 0 && p > 0 && (made == 'a' || a <= 0)) a = Math.round(l * p * 100) / 100.0; else if (l > 0 && a > 0 && p <= 0) p = a / l;
         if (a <= 0 && l <= 0) { toast("اكتب المبلغ أو اللترات"); return; }
         if (l > 400 || p > 100) { toast("راجع الأرقام: اللترات أو السعر كبير جدًا"); return; }
         double km = o < 0 ? -1 : Odo.toKm(this, o);

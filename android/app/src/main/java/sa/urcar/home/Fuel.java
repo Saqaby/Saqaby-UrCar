@@ -124,5 +124,7 @@ final class Fuel {
         }
         return at;
     }
+    /** The last price written for this grade; 0: none. */
+    static double price(String grade) { for (Fill f : fills) if (f.price > 0 && f.grade.equals(grade)) return f.price; return 0; }
     static Fill last() { return fills.isEmpty() ? null : fills.get(0); }
 }
