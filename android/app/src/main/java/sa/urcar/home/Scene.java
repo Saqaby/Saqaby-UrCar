@@ -64,9 +64,7 @@ final class Scene {
             long[] n = day.next(now);
             panel.showPrayer("الصلاة القادمة", day.name((int) n[0], now), Day.clockOf(n[1]),
                     "باقٍ " + Ui.remaining(Math.max(60, Math.round((n[1] - now) / 1000.0))), day.ramadan(now), day.ramadanDays(now), false);
-            long before = day.at(PrayerMath.ISHA) - 24 * 3600_000L;   // before the Fajr: last night's Isha, near enough
-            for (int k : Day.FIVE) if (day.at(k) <= now) before = Math.max(before, day.at(k));
-            panel.showWay(way = n[1] > before ? (now - before) / (float) (n[1] - before) : -1);
+            panel.showWay(way = gone(now, n[1]));
             // half an hour before an adhan the card turns back to the prayer, once
             String key = n[0] + "@" + n[1];
             if (n[1] - now <= Day.BEFORE_MIN * 60_000L && !key.equals(turnedFor)) { turnedFor = key; panel.showPage("p", keep); }
@@ -121,6 +119,51 @@ final class Scene {
         long[] n = day.next(now);
         long s = Math.max(60, Math.round((n[1] - now) / 1000.0));
         return new String[]{"باقٍ على " + day.name((int) n[0], now), span((int) (s / 60))};
+    }
+    /** How much of the wait for the next adhan has gone (0 to 1), from the adhan before it; -1: not known. */
+    private float gone(long now, long next) {
+        long before = day.at(PrayerMath.ISHA) - 24 * 3600_000L;   // before the Fajr: last night's Isha, near enough
+        for (int k : Day.FIVE) if (day.at(k) <= now) before = Math.max(before, day.at(k));
+        return next > before ? (now - before) / (float) (next - before) : -1;
+    }
+    /** The prayer's page (Prayers): the words over and under the great numerals, the next adhan while an iqama is awaited, and the day's five. */
+    static final class Prayer {
+        String over, big, under, then = "", date, line;
+        final String[] names = new String[5], times = new String[5];
+        int hot = -1, past;   // the one it speaks of; how many before it are over
+        float way, late;
+    }
+    Prayer prayer(long now) {
+        day.ensure(now);
+        Prayer r = new Prayer();
+        int cur = day.current(now);
+        int[] iq = awaitingIqama(now);
+        long[] n = day.next(now);
+        String[] w = parkedNow(now, cur);
+        r.over = w[0]; r.big = w[1];
+        int k0 = iq != null ? iq[0] : cur;
+        boolean tomorrow = n[1] != day.at((int) n[0]);
+        if (k0 >= 0) {
+            r.under = "الأذان " + Day.clockOf(day.at(k0));
+            r.then = day.name((int) n[0], now) + " بعد " + Ui.remaining(Math.max(60, Math.round((n[1] - now) / 1000.0)));
+            r.way = Math.min(1, (now - day.at(k0)) / 60_000f / Math.max(1, iq != null ? Smart.iqama(c, k0) : Day.AFTER_MIN));
+        } else {
+            r.under = "الأذان " + Day.clockOf(n[1]);
+            r.way = Math.max(0, gone(now, n[1]));
+        }
+        for (int i = 0; i < 5; i++) {
+            int k = Day.FIVE[i];
+            boolean next = k0 < 0 && tomorrow && i == 0;   // after the Isha: the Fajr that comes
+            r.names[i] = next ? "الفجر غدًا" : day.name(k, now);
+            r.times[i] = Day.clockOf(next ? n[1] : day.at(k));
+            if (next || k == (k0 >= 0 ? k0 : tomorrow ? -1 : (int) n[0])) r.hot = i;
+            if (day.at(k) <= now) r.past = i + 1;
+        }
+        String in = day.placeName(), ram = day.ramadan(now);
+        r.date = Day.weekday(now) + "، " + Day.hijriText(now);
+        r.line = day.ramadanDays(now) < 0 ? ram : "الشروق " + Day.clockOf(day.at(PrayerMath.SUNRISE)) + (in.isEmpty() ? "" : "، " + in);
+        r.late = lateNow(now);
+        return r;
     }
     /** «٣:٥٩», and the minutes alone under an hour («٠:٠٨» is a heap of dots): no word under it (the owner). */
     private static String span(int m) { return Ui.ar(m < 60 ? "" + m : m / 60 + ":" + Ui.pad(m % 60)); }

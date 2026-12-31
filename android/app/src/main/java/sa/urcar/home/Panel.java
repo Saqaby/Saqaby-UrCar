@@ -16,7 +16,7 @@ import android.widget.TextView;
  * the screen is 1280×720 at density 1.0, so sizes are pixels of a 720-high panel (H = 1% of it, the preview's cqh).
  */
 final class Panel extends LinearLayout {
-    interface Actions { void youtube(); void bluetooth(); void settings(); void apps(); void hub(); void radio(); void khatma(); void openMusic(); void library(); void clock(); }
+    interface Actions { void youtube(); void bluetooth(); void settings(); void apps(); void hub(); void radio(); void khatma(); void openMusic(); void library(); void clock(); void prayer(); }
 
     private final Actions act;
     private final float H, tight, round;
@@ -104,6 +104,7 @@ final class Panel extends LinearLayout {
         bar = Ui.text(c, px(3.6f), med, 0);
         bar.setGravity(Gravity.CENTER);
         bar.setVisibility(GONE);
+        if (!Ui.youth()) bar.setOnClickListener(v -> act.prayer());   // there it lies on the card, whose touch it is
         addView(bar, new LayoutParams(LayoutParams.MATCH_PARENT, px(7)) {{ topMargin = px(1.6f); }});
 
         // ---- the card: tabs, then the prayer page or the music page
@@ -113,7 +114,7 @@ final class Panel extends LinearLayout {
         tabs = row();
         tabP = Ui.text(c, px(2.9f), reg, 0); tabP.setPadding(px(1.8f), px(.7f), px(1.8f), px(.7f));
         tabM = Ui.text(c, px(2.9f), reg, 0); tabM.setPadding(px(1.8f), px(.7f), px(1.8f), px(.7f));
-        tabP.setOnClickListener(v -> showPage("p"));
+        tabP.setOnClickListener(v -> { if (page.equals("p")) act.prayer(); else showPage("p"); });
         tabM.setOnClickListener(v -> showPage("m"));
         tabs.addView(tabP); tabs.addView(tabM);
         card.addView(tabs);
@@ -278,7 +279,7 @@ final class Panel extends LinearLayout {
         paintTabs();
     }
 
-    /** A horizontal swipe on the card turns the page, as in the preview. */
+    /** A horizontal swipe on the card turns the page, as in the preview; a tap on the prayer opens it to the whole screen. */
     OnTouchListener swipe() { return new SwipeTouch(); }
     private final class SwipeTouch implements OnTouchListener {
         float x0, y0;
@@ -287,6 +288,7 @@ final class Panel extends LinearLayout {
             if (e.getAction() == MotionEvent.ACTION_UP) {
                 float dx = e.getX() - x0, dy = e.getY() - y0;
                 if (Math.abs(dx) > px(6) && Math.abs(dx) > Math.abs(dy)) showPage(page.equals("p") ? "m" : "p");
+                else if (page.equals("p") && Math.abs(dx) < px(3) && Math.abs(dy) < px(3)) act.prayer();
                 return true;
             }
             return true;

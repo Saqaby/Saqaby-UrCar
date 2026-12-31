@@ -176,11 +176,11 @@ public class HomeActivity extends Activity {
 
     /** A card opened to the whole screen; «رجوع», a tap or the back key closes it. */
     private View full;
-    private void showFull(String kind) {
+    void showFull(String kind) {
         closeFull();
         PanelService s = PanelService.live;
         Runnable nav = () -> { closeFull(); if (PanelService.live != null) PanelService.live.openNav(); };
-        full = Ui.youth() ? new Wide(this, kind, s != null && s.dayNow(), this::closeFull, nav) : new Full(this, kind, s != null && s.dayNow(), this::closeFull, nav);
+        full = kind.equals("prayer") ? new Prayers(this, s != null && s.dayNow(), this::closeFull) : Ui.youth() ? new Wide(this, kind, s != null && s.dayNow(), this::closeFull, nav) : new Full(this, kind, s != null && s.dayNow(), this::closeFull, nav);
         root.addView(full, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }
     private void closeFull() {

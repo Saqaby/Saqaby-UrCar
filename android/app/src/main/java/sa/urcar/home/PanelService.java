@@ -721,6 +721,7 @@ public class PanelService extends Service implements Panel.Actions {
     }
     @Override public void settings() { launch(new Intent(this, SettingsActivity.class)); }
     @Override public void clock() { if (HomeActivity.live != null) HomeActivity.live.showClock(); }
+    @Override public void prayer() { if (HomeActivity.live != null) HomeActivity.live.showFull("prayer"); }
     @Override public void hub() { launch(new Intent(this, HubActivity.class)); }
     @Override public void apps() { launch(new Intent(this, AppsActivity.class)); }
     /** «البيت» / «العمل»: the place saved in the settings, in the chosen navigation app. */
@@ -1118,6 +1119,8 @@ public class PanelService extends Service implements Panel.Actions {
     }
     /** The settings: the strip's switch or its place changed. */
     void stripReset() { if (strip != null) { strip.show(false); strip = null; } }
+    /** For the prayer's page. */
+    Scene.Prayer prayerNow() { return scene == null ? null : scene.prayer(System.currentTimeMillis()); }
     /** Where the car is (the last fix): {lat, lon}. */
     /** The day for the clock's page: the five prayers' names and times, and where the moment stands among them (0 at Fajr, 4 at Isha). */
     Object[] dayPath() {
