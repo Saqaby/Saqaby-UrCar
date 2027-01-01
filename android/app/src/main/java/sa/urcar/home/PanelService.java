@@ -82,6 +82,8 @@ public class PanelService extends Service implements Panel.Actions {
             boolean before = pr.contains("lat") || pr.contains("trip_start") || pr.contains("k_surah");
             pr.edit().putString("channel", "stable").putBoolean("setup_done", before).apply();
         }
+        // the khatma's voice: Abdullah Al-Mousa on a screen being set up (the owner's choice); one already in use keeps the voice it has been hearing
+        if (!pr.contains("k_reciter")) pr.edit().putString("k_reciter", pr.getBoolean("setup_done", true) ? "asim-luhaidan" : "abdullah-mousa").apply();
         // as a location service (the manifest's type): the GPS keeps coming while the navigation app is in front
         if (android.os.Build.VERSION.SDK_INT >= 29) startForeground(1, notification(), android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
         else startForeground(1, notification());

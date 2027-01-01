@@ -150,7 +150,7 @@ final class Khatma {
         for (int i = 0; i < reciters.length(); i++) if (!reciters.optJSONObject(i).has("surahs")) a.put(reciters.optJSONObject(i));
         return a;
     }
-    String reciterId() { return p().getString("k_reciter", "asim-luhaidan"); }   // the first choice stays Asim Al-Luhaidan
+    String reciterId() { return p().getString("k_reciter", "asim-luhaidan"); }   // the first choice is written by PanelService
     String reciterName() {
         for (int i = 0; i < reciters.length(); i++) if (reciters.optJSONObject(i).optString("id").equals(reciterId())) return reciters.optJSONObject(i).optString("name");
         return "";
