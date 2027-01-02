@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><title>سيارتك</title>
+<style>
+:root{--bg:#edf3ee;--box:#fff;--ink:#16211b;--dim:#5b6b62;--key:#2f6d45;--on:#fff;--soft:#dfe9e2}
+@media(prefers-color-scheme:dark){:root{--bg:#0c120e;--box:#18211b;--ink:#eef4ef;--dim:#9db0a4;--key:#86c795;--on:#0c120e;--soft:#243029}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Noto Sans Arabic",sans-serif;padding:16px 14px calc(100px + env(safe-area-inset-bottom))}
+h1{font-size:22px;margin:0 4px 12px}button,input{font:inherit;color:inherit;border:0;border-radius:16px;min-height:50px}
+button{background:var(--box);padding:10px 16px;cursor:pointer}button.k{background:var(--key);color:var(--on);font-weight:600}button:disabled{opacity:.5}
+:focus-visible{outline:3px solid var(--key);outline-offset:2px}
+.tabs{display:flex;gap:8px;margin-bottom:12px}.tabs button{flex:1;padding:10px 6px}.tabs [aria-pressed=true]{background:var(--key);color:var(--on)}
+.row{display:flex;gap:8px;margin-bottom:8px}.row>.g{flex:1;min-width:0;text-align:start;overflow-wrap:anywhere}.row small,.dim{color:var(--dim)}small{display:block;font-size:14px}
+input{width:100%;background:var(--box);padding:10px 16px;margin-bottom:10px}
+.mid{text-align:center;padding:18vh 10px}.mid b{display:block;font-size:56px;letter-spacing:6px;direction:ltr;margin:10px}
+#bar{position:fixed;inset:auto 0 0;background:var(--box);padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:flex;gap:10px;align-items:center;box-shadow:0 -1px 0 var(--soft)}#bar .g{flex:1;min-width:0}#bar .g div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#msg{position:fixed;inset:auto 14px calc(92px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);border-radius:14px;padding:12px 16px;text-align:center}[hidden]{display:none!important}
+</style></head><body><main id="m"></main><div id="bar" hidden></div><div id="msg" role="status" hidden></div>
+<script>
+'use strict';
+// SHA-256 and HMAC (FIPS 180-4, RFC 2104): a page without https has no crypto.subtle
+function sha(b){const K=sha.K||(sha.K=(()=>{const k=[],h=[];let n=2;const f=x=>((x-Math.floor(x))*4294967296)|0;while(k.length<64){let p=true;for(let i=2;i*i<=n;i++)if(n%i===0){p=false;break}if(p){if(h.length<8)h.push(f(Math.sqrt(n)));k.push(f(Math.cbrt(n)))}n++}sha.H=h;return k})());
+const H=sha.H.slice(),l=b.length,z=new Uint8Array(((l+8>>6)+1)*64);z.set(b);z[l]=128;const d=new DataView(z.buffer);d.setUint32(z.length-4,l*8);const w=new Int32Array(64),r=(x,n)=>x>>>n|x<<32-n;
+for(let o=0;o<z.length;o+=64){for(let i=0;i<16;i++)w[i]=d.getInt32(o+i*4);for(let i=16;i<64;i++){const a=w[i-15],c=w[i-2];w[i]=w[i-16]+(r(a,7)^r(a,18)^a>>>3)+w[i-7]+(r(c,17)^r(c,19)^c>>>10)|0}
+let[a,c,e,f,g,h,i,j]=H;for(let t=0;t<64;t++){const x=j+(r(g,6)^r(g,11)^r(g,25))+(g&h^~g&i)+K[t]+w[t]|0,y=(r(a,2)^r(a,13)^r(a,22))+(a&c^a&e^c&e)|0;j=i;i=h;h=g;g=f+x|0;f=e;e=c;c=a;a=x+y|0}
+[a,c,e,f,g,h,i,j].forEach((v,n)=>H[n]=H[n]+v|0)}const o=new Uint8Array(32),v=new DataView(o.buffer);H.forEach((x,n)=>v.setInt32(n*4,x));return o}
+const U=s=>new TextEncoder().encode(s),hex=b=>Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
+function mac(k,s){if(k.length>64)k=sha(k);const a=new Uint8Array(64).fill(54),b=new Uint8Array(64).fill(92);k.forEach((x,i)=>{a[i]^=x;b[i]^=x});const t=U(s),c=new Uint8Array(64+t.length);c.set(a);c.set(t,64);const d=new Uint8Array(96);d.set(b);d.set(sha(c),64);return hex(sha(d))}
+
+const $=i=>document.getElementById(i),S=location.hash.slice(1),ar=n=>String(n).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
+function el(t,c,x,f){const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;if(f)e.onclick=f;return e}
+let store={};try{store=JSON.parse(sessionStorage.getItem('u')||'{}')}catch(e){}
+if(store.s!==S){store={s:S,n:hex(crypto.getRandomValues(new Uint8Array(16))),i:0}}
+const keep=()=>{try{sessionStorage.setItem('u',JSON.stringify(store))}catch(e){}};keep();
+let key,line=Promise.resolve(),tab='q',data=null,shows=null,who=null,show=null,find='',st={},over=false,lost=0;
+async function post(p,o){const a=new AbortController(),t=setTimeout(()=>a.abort(),8000);try{const r=await fetch(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o),signal:a.signal,cache:'no-store'});if(!r.ok)throw 0;return await r.json()}finally{clearTimeout(t)}}
+function ask(o){const f=async()=>{store.i=Math.max(store.i+1,Date.now());keep();const b=JSON.stringify(o);const r=await post('/a',{i:store.i,b,h:mac(key,store.i+'|'+b)});lost=0;if(r.e==='no'){end('انتهى الاتصال. اطلب رمزًا جديدًا من الشاشة.');throw 0}return r};return line=line.catch(()=>{}).then(f)}
+function mid(t,b,s){const d=el('div','mid');d.append(el('div',0,t));if(b)d.append(el('b',0,b));if(s)d.append(el('div','dim',s));$('m').replaceChildren(d)}
+function end(t){over=true;$('bar').hidden=true;mid(t)}
+let mt;function say(t){$('msg').textContent=t;$('msg').hidden=false;clearTimeout(mt);mt=setTimeout(()=>$('msg').hidden=true,3500)}
+async function act(o,ok){try{const r=await ask(o);if(r.e)say(r.e==='?'?'لم يُقبل الطلب':r.e);else{if('q'in r){st=r;bar();if(tab==='l')draw()}if(ok)say(ok==='أُضيفت'&&!(r.q||[]).length?'بدأ التشغيل':ok)}}catch(e){if(!over)say('لم يصل الطلب إلى الشاشة')}}
+
+async function pair(){
+ if(!/^[0-9a-f]{32}$/.test(S)){end('افتح هذه الصفحة بمسح الرمز الظاهر على شاشة السيارة.');return}
+ const k=U(S),n=store.n;try{const r=await post('/p',{n,h:mac(k,'pair|'+n)});if(r.e){end(r.e==='busy'?'جوال آخر متصل بالشاشة.':'انتهى هذا الرمز. اطلب رمزًا جديدًا من الشاشة.');return}
+ mid('تأكد أن الرقم نفسه على الشاشة، ثم اضغط «اسمح» هناك',ar(String(parseInt(mac(k,'code|'+n).slice(0,6),16)%10000).padStart(4,'0')));
+ for(;;){const w=await post('/w',{n,h:mac(k,'wait|'+n)});if(w.s==='yes')break;if(w.s==='no'||w.e){end('لم يُسمح بالاتصال من الشاشة.');return}await new Promise(r=>setTimeout(r,1500))}
+ }catch(e){end('تعذّر الوصول إلى الشاشة. تأكد أن جوالك على شبكتها نفسها.');return}
+ const h=mac(k,'key|'+n);key=U(h);data=await ask({c:'reciters'});shows=(await ask({c:'shows'})).shows;draw();poll()}
+async function poll(){while(!over){if(!document.hidden)try{st=await ask({c:'now'});bar();if(tab==='l')draw()}catch(e){if(!over&&++lost>4){end('انقطع الاتصال بالشاشة.');return}}await new Promise(r=>setTimeout(r,4000))}}
+
+function bar(){const b=$('bar'),g=el('div','g');b.hidden=over;g.append(el('div',0,st.t||(st.k?'ختمة السيارة تعمل':'لا شيء يعمل')));if(st.by||st.wait)g.append(el('small',0,st.wait?'يُحمَّل…':st.by));const a=[g];if(st.t){a.push(el('button','k',st.p?'تشغيل':'إيقاف',()=>act({c:'pause'})))}if((st.q||[]).length)a.push(el('button',0,'التالي',()=>act({c:'next'})));b.replaceChildren(...a)}
+function item(t,by,play,add){const r=el('div','row'),g=el('button','g',t,play);if(by)g.append(el('small',0,by));r.append(g);if(add){const a=el('button',0,'+',add);a.setAttribute('aria-label','أضف «'+t+'» إلى القائمة');r.append(a)}return r}
+const flat=s=>s.replace(/[ً-ْـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي');
+function draw(){if(over)return;const m=$('m'),f=document.createDocumentFragment(),typing=document.activeElement&&document.activeElement.tagName==='INPUT';if(typing&&m.dataset.t===tab&&tab==='l')return;m.dataset.t=tab;
+ f.append(el('h1',0,'صوت السيارة'));const t=el('div','tabs');[['q','القرآن'],['p','بودكاست'],['l','القائمة'],['d','وجهة']].forEach(([k,n])=>{const b=el('button',0,n,()=>{tab=k;find='';draw();scrollTo(0,0)});b.setAttribute('aria-pressed',tab===k);t.append(b)});f.append(t);
+ const list=el('div');
+ if(tab==='q'){const r=who&&data.reciters.find(x=>x.id===who);if(r)f.append(item('‹ كل القراء',r.t,()=>{who=null;find='';draw()}));
+  const i=el('input');i.placeholder=r?'ابحث عن سورة':'ابحث عن قارئ';i.value=find;i.setAttribute('aria-label',i.placeholder);f.append(i,list);
+  const fill=()=>{const q=flat(find),o=[];if(!r)data.reciters.forEach(x=>{if(flat(x.t).includes(q))o.push(item(x.t,0,()=>{who=x.id;find='';draw();scrollTo(0,0)}))});else data.surahs.forEach((n,k)=>{if((!r.s||r.s.includes(k+1))&&flat(n).includes(q))o.push(item(ar(k+1)+'. '+n,0,()=>act({c:'play',r:r.id,s:k+1}),()=>act({c:'add',r:r.id,s:k+1},'أُضيفت')))});list.replaceChildren(...(o.length?o:[el('p','dim','لا نتيجة')]))};i.oninput=()=>{find=i.value;fill()};fill()}
+ if(tab==='p'){f.append(list);if(!show)shows.forEach((s,k)=>list.append(item(s.t,s.by,async()=>{try{const r=await ask({c:'episodes',i:k});show={k,t:s.t,parts:r.parts};draw();scrollTo(0,0)}catch(e){if(!over)say('لم يصل الطلب')}})));
+  else{list.append(item('‹ كل البرامج',show.t,()=>{show=null;draw()}));show.parts.forEach((p,a)=>{list.append(el('p','dim',p.t));p.e.forEach((n,e)=>list.append(item(n,0,()=>act({c:'play',show:show.k,part:a,e}),()=>act({c:'add',show:show.k,part:a,e},'أُضيفت'))))})}}
+ if(tab==='l'){f.append(list);const q=st.q||[];if(!q.length)list.append(el('p','dim','لا شيء في الانتظار. اضغط + بجانب سورة أو حلقة. تُمسح القائمة مع نهاية الاتصال.'));q.forEach((x,i)=>{const r=item(x.t,x.by),b=el('button',0,'احذف',()=>act({c:'drop',i}));r.append(b);list.append(r)});const b=el('button',0,'اقطع الاتصال',async()=>{try{await ask({c:'bye'})}catch(e){}end('انتهى الاتصال.')});b.style.marginTop='24px';list.append(b)}
+ if(tab==='d'){const i=el('input');i.placeholder='اسم المكان، أو إحداثياته';i.maxLength=300;i.setAttribute('aria-label',i.placeholder);f.append(i,el('button','k','اقترحها على السائق',()=>act({c:'go',t:i.value},'أُرسلت، والقرار للسائق')),el('p','dim','لا يتغير المسار إلا إذا وافق السائق من الشاشة.'));const w=el('p',0,st.wish?'تنتظر موافقة السائق: '+st.wish:st.ans||'');f.append(w)}
+ m.replaceChildren(f)}
+pair();
+</script></body></html>

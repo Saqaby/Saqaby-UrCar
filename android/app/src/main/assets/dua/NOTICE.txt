@@ -1,0 +1,6 @@
+All four were made with elevenlabs.io (free plan: non-commercial use, with the source named), voice "Mohammed - Deep Arabic Narrator".
+Each begins with 2 s of silence, which lets the screen's sound wake up before the first word. Their texts are in assets/duas.json with their sources.
+riding.mp3 (11.9 s): the riding dhikr (Az-Zukhruf 43:13-14) (2026-12-26).
+travel.mp3 (20.1 s): the travel du'a (Sunan Abi Dawud 2598) (2026-12-26).
+home.mp3 (13.7 s): the du'a for entering the home (Sunan Abi Dawud 5096) (2026-12-26).
+leave.mp3 (22.1 s): the du'a for leaving the home (Sunan Abi Dawud 5095 and 5094) (2026-12-24).
